@@ -10,6 +10,9 @@ RUN npm run build
 
 FROM node:22.23.5-alpine AS worker-build
 WORKDIR /worker
+# better-sqlite3 (pulled in by the Actual SDK) has no prebuilt musl binary for this
+# Node version: compile it here. Build tools stay in this stage only.
+RUN apk add --no-cache python3 make g++
 COPY finance-worker/package.json finance-worker/package-lock.json* ./
 RUN npm ci --include=dev
 COPY finance-worker/tsconfig.json ./
