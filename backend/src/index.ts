@@ -9,12 +9,14 @@ import { startAutomationLoop } from "./engines/automation.js";
 import { startAnomalyLoop } from "./engines/anomaly.js";
 import { dispatchAlert } from "./integrations/notifications.js";
 import { setAlertListener } from "./engines/monitoring.js";
+import { ensureDefaultHousehold } from "./engines/households.js";
 import { createApp } from "./app.js";
 import { applyAllIntegrationSettings } from "./integrations/settings.js";
 
 runMigrations();
 applyAllIntegrationSettings();
 seedAdmin();
+ensureDefaultHousehold();
 const app = createApp();
 const server = http.createServer(app);
 const broadcaster = createSnapshotBroadcaster(server);

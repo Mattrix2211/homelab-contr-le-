@@ -5,7 +5,8 @@ import { filterSnapshot } from "../engines/authz.js";
 export const searchRouter = Router();
 
 const PAGES = [
-  { id: "cockpit", label: "Cockpit", path: "/" },
+  { id: "home", label: "Accueil", path: "/" },
+  { id: "cockpit", label: "Cockpit Homelab", path: "/homelab" },
   { id: "infrastructure", label: "Infrastructure", path: "/infrastructure" },
   { id: "services", label: "Services", path: "/services" },
   { id: "storage", label: "Stockage", path: "/storage" },
@@ -31,7 +32,7 @@ searchRouter.get("/", (req, res) => {
   );
   const pages = PAGES.filter((p) => p.label.toLowerCase().includes(q));
   // Pages of full-scope-only modules are not suggested to restricted accounts.
-  const allowedPages = req.auth!.user.tech_scope === "all" ? pages : pages.filter((p) => ["cockpit", "infrastructure", "services", "settings"].includes(p.id));
+  const allowedPages = req.auth!.user.tech_scope === "all" ? pages : pages.filter((p) => ["home", "cockpit", "infrastructure", "services", "settings"].includes(p.id));
 
   res.json({ hosts, services, containers, pages: allowedPages });
 });

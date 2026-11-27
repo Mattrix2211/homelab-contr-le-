@@ -177,7 +177,7 @@ button {
   padding: 0 var(--space-5);
   position: sticky;
   top: 0;
-  background: rgba(10, 12, 16, 0.85);
+  background: var(--color-overlay);
   backdrop-filter: blur(8px);
   z-index: 20;
 }
@@ -511,7 +511,7 @@ button {
 .btn--primary {
   background: var(--color-signal);
   border-color: var(--color-signal);
-  color: #04141f;
+  color: var(--color-on-accent);
   font-weight: 600;
 }
 .btn--primary:hover { background: var(--color-wake); border-color: var(--color-wake); }
@@ -553,7 +553,7 @@ button {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--color-scrim);
   backdrop-filter: blur(2px);
   z-index: 100;
   display: flex;
@@ -746,7 +746,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(ellipse at top, rgba(0, 180, 216, 0.08), transparent 60%), var(--color-background);
+  background: radial-gradient(ellipse at top, var(--tint-signal), transparent 60%), var(--color-background);
 }
 .login-card {
   width: min(360px, 92vw);
@@ -830,3 +830,39 @@ button {
     padding: var(--space-4);
   }
 }
+
+/* ---------- Navigation groups, segmented control, widgets (Master Dashboard) ---------- */
+.sidebar__group { display: grid; gap: 2px; margin-bottom: var(--space-3); }
+.sidebar__group-title {
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--color-text-tertiary); padding: var(--space-2) var(--space-3) 2px;
+}
+.seg { display: inline-flex; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; }
+.seg button {
+  background: transparent; border: 0; color: var(--color-text-secondary);
+  padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px;
+}
+.seg button + button { border-left: 1px solid var(--color-border); }
+.seg button[aria-pressed="true"] { background: var(--tint-signal); color: var(--color-text-primary); font-weight: 600; }
+.seg button:focus-visible, .swatch:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; }
+.swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.swatch[aria-pressed="true"] { border-color: var(--color-text-primary); }
+.widget-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.widget--s { grid-column: span 1; }
+.widget--m { grid-column: span 2; }
+.widget--l { grid-column: span 3; }
+.widget__head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.widget__head .section-title { flex: 1; margin: 0; }
+.stat { font-family: var(--font-display); font-size: 28px; font-weight: 600; line-height: 1.1; }
+.stat__label { font-size: 12px; color: var(--color-text-tertiary); }
+.stat-row { display: flex; gap: var(--space-5); flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .widget-grid { grid-template-columns: minmax(0, 1fr); }
+  .widget--s, .widget--m, .widget--l { grid-column: span 1; }
+}
+.field { display: grid; gap: 4px; font-size: 13px; }
+.field input, .field select {
+  background: var(--color-background); border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm); padding: 8px 10px; color: var(--color-text-primary); font: inherit;
+}
+.field input:focus-visible, .field select:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 1px; }

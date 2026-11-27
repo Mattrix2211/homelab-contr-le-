@@ -3,8 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
-    <title>MK HomeLab Control Center</title>
+    <meta name="color-scheme" content="dark light" />
+    <title>Master Dashboard</title>
+    <script>
+      // Apply the last known appearance before first paint (no theme flash).
+      try {
+        var a = JSON.parse(localStorage.getItem("md.appearance") || "null");
+        var r = document.documentElement;
+        if (a) {
+          var dark = a.theme === "dark" || (a.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+          r.setAttribute("data-theme", dark ? "dark" : "light");
+          if (a.accent) r.style.setProperty("--accent", a.accent);
+          if (a.density) r.setAttribute("data-density", a.density);
+        }
+      } catch (e) {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

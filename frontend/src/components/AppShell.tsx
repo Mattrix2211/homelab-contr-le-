@@ -4,11 +4,13 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { CommandPalette } from "./CommandPalette";
 import { useLiveSnapshot } from "../api/hooks";
+import { useApplyAppearance } from "../lib/appearance";
 
 export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   useLiveSnapshot();
+  useApplyAppearance();
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

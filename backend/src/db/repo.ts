@@ -336,6 +336,8 @@ export const notificationChannelsRepo = {
 
 export interface UserPreferencesRow {
   user_id: string;
+  appearance: string | null;
+  home_layout: string | null;
   cockpit_layout: string | null;
   display_settings: string | null;
   notifications_last_seen_at: string | null;
@@ -359,6 +361,18 @@ export const userPreferencesRepo = {
       `INSERT INTO user_preferences (user_id, display_settings, updated_at) VALUES (?, ?, datetime('now'))
        ON CONFLICT(user_id) DO UPDATE SET display_settings = excluded.display_settings, updated_at = datetime('now')`
     ).run(userId, JSON.stringify(settings));
+  },
+  setAppearance(userId: string, v: unknown) {
+    db.prepare(
+      `INSERT INTO user_preferences (user_id, appearance, updated_at) VALUES (?, ?, datetime('now'))
+       ON CONFLICT(user_id) DO UPDATE SET appearance = excluded.appearance, updated_at = datetime('now')`
+    ).run(userId, JSON.stringify(v));
+  },
+  setHomeLayout(userId: string, v: unknown) {
+    db.prepare(
+      `INSERT INTO user_preferences (user_id, home_layout, updated_at) VALUES (?, ?, datetime('now'))
+       ON CONFLICT(user_id) DO UPDATE SET home_layout = excluded.home_layout, updated_at = datetime('now')`
+    ).run(userId, JSON.stringify(v));
   },
   markNotificationsSeen(userId: string) {
     db.prepare(

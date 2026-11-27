@@ -30,6 +30,7 @@ import { notificationsRouter } from "./routes/notifications.js";
 import { preferencesRouter } from "./routes/preferences.js";
 import { uptimeKumaRouter } from "./routes/uptimeKuma.js";
 import { anomaliesRouter } from "./routes/anomalies.js";
+import { householdsRouter } from "./routes/households.js";
 import { integrationsRouter } from "./routes/integrations.js";
 
 export function createApp() {
@@ -74,6 +75,7 @@ app.use("/api/notification-channels", requireAuth, requireFullTech, notification
 app.use("/api/preferences", requireAuth, preferencesRouter);
 app.use("/api/uptime-kuma", requireAuth, requireFullTech, uptimeKumaRouter);
 app.use("/api/integrations", requireAuth, requireFullTech, integrationsRouter);
+app.use("/api/households", requireAuth, householdsRouter);
 app.use("/api/anomalies", requireAuth, requireFullTech, anomaliesRouter);
 
 app.use("/api", notFoundHandler);

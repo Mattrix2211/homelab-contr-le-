@@ -3,6 +3,8 @@ import { useAuth } from "./store/auth";
 import { AppShell } from "./components/AppShell";
 import { Login } from "./pages/Login";
 import { Cockpit } from "./pages/Cockpit";
+import { Home } from "./pages/Home";
+import { Household } from "./pages/Household";
 import { Infrastructure } from "./pages/Infrastructure";
 import { Services } from "./pages/Services";
 import { Storage } from "./pages/Storage";
@@ -31,7 +33,9 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route path="/" element={<Cockpit />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/homelab" element={<Cockpit />} />
+        <Route path="/foyer" element={<Household />} />
         <Route path="/infrastructure" element={<Infrastructure />} />
         <Route path="/services" element={<Services />} />
         <Route path="/storage" element={<Storage />} />

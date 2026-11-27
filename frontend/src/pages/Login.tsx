@@ -28,7 +28,7 @@ export function Login() {
         <div className="login-card__brand">
           <span className="sidebar__brand-mark">MK</span>
           <div>
-            <div style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}>HomeLab Control Center</div>
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}>Master Dashboard</div>
             <div className="text-tertiary" style={{ fontSize: 11 }}>Surveiller · Comprendre · Agir</div>
           </div>
         </div>

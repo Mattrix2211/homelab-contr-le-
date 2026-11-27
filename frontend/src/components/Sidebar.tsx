@@ -1,41 +1,49 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../store/auth";
+import { useHouseholds } from "../api/hooks";
+import { useAppearance } from "../lib/appearance";
+import { GROUP_LABELS, visibleNav, type NavGroup } from "../lib/nav";
 
-const NAV = [
-  { index: "01", label: "Cockpit", path: "/" },
-  { index: "02", label: "Infrastructure", path: "/infrastructure" },
-  { index: "03", label: "Services", path: "/services" },
-  { index: "04", label: "Stockage", path: "/storage" },
-  { index: "05", label: "Réseau", path: "/network" },
-  { index: "06", label: "Home Assistant", path: "/home-assistant" },
-  { index: "07", label: "Supervision", path: "/monitoring" },
-  { index: "08", label: "Événements", path: "/events" },
-  { index: "09", label: "Administration", path: "/administration" },
-  { index: "10", label: "Paramètres", path: "/parametres" },
-];
+const GROUP_ORDER: NavGroup[] = ["home", "modules", "homelab", "system"];
 
 export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () => void }) {
   const { user, logout } = useAuth();
+  const { data } = useHouseholds();
+  const appearance = useAppearance();
+  const items = visibleNav({
+    isAdmin: user?.role === "admin",
+    restricted: user?.techScope === "restricted",
+    households: data?.households ?? [],
+    appearance,
+  });
 
   return (
     <aside className={`sidebar ${open ? "open" : ""}`}>
       <div className="sidebar__brand">
-        <span className="sidebar__brand-mark">MK</span>
-        <span>HomeLab Control Center</span>
+        <span className="sidebar__brand-mark">MD</span>
+        <span>Master Dashboard</span>
       </div>
-      <nav className="sidebar__nav">
-        {NAV.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === "/"}
-            onClick={onNavigate}
-            className={({ isActive }) => `sidebar__link${isActive ? " active" : ""}`}
-          >
-            <span className="sidebar__link-index">{item.index}</span>
-            {item.label}
-          </NavLink>
-        ))}
+      <nav className="sidebar__nav" aria-label="Navigation principale">
+        {GROUP_ORDER.map((group) => {
+          const groupItems = items.filter((i) => i.group === group);
+          if (groupItems.length === 0) return null;
+          return (
+            <div key={group} className="sidebar__group">
+              {GROUP_LABELS[group] && <div className="sidebar__group-title">{GROUP_LABELS[group]}</div>}
+              {groupItems.map((item) => (
+                <NavLink
+                  key={item.id}
+                  to={item.path}
+                  end={item.path === "/"}
+                  onClick={onNavigate}
+                  className={({ isActive }) => `sidebar__link${isActive ? " active" : ""}`}
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
+          );
+        })}
       </nav>
       <div className="sidebar__footer">
         <div className="text-secondary" style={{ fontSize: 12 }}>

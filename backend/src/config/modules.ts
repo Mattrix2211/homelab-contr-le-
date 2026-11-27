@@ -1,0 +1,21 @@
+// Business modules of Master Dashboard. `implemented: false` modules are
+// listed honestly as "coming" and cannot be enabled: no fake screens.
+export interface ModuleDef {
+  id: string;
+  label: string;
+  description: string;
+  implemented: boolean;
+}
+
+export const MODULES: ModuleDef[] = [
+  { id: "finance", label: "Finances", description: "Comptes, transactions, budgets, abonnements (Actual Budget).", implemented: false },
+  { id: "food", label: "Alimentation", description: "Stocks, recettes, courses (Grocy, Mealie).", implemented: false },
+  { id: "organization", label: "Organisation", description: "Calendrier Apple, tâches, rappels, projets.", implemented: false },
+  { id: "home", label: "Maison & énergie", description: "Home Assistant, consommation, scénarios.", implemented: false },
+  { id: "property", label: "Immobilier", description: "Biens, loyers, crédits, travaux.", implemented: false },
+  { id: "vehicles", label: "Véhicules", description: "Kilométrage, entretien, assurances.", implemented: false },
+  { id: "pets", label: "Animaux", description: "Santé, poids, rendez-vous.", implemented: false },
+  { id: "subscriptions", label: "Abonnements & contrats", description: "Renouvellements et coûts.", implemented: false },
+];
+
+export const moduleById = (id: string) => MODULES.find((m) => m.id === id);

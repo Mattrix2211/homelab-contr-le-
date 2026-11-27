@@ -304,3 +304,26 @@ export interface IntegrationState {
   fields: IntegrationField[];
   lastTest: { at: string; ok: boolean; message: string | null } | null;
 }
+
+export interface HouseholdModule {
+  id: string;
+  label: string;
+  description: string;
+  implemented: boolean;
+  enabled: boolean;
+  level: "none" | "read" | "write";
+}
+export interface HouseholdInfo {
+  id: string;
+  name: string;
+  role: "owner" | "member";
+  spaces: { id: string; kind: "common" | "private"; name: string }[];
+  modules: HouseholdModule[];
+}
+export interface HouseholdMember {
+  id: string;
+  displayName: string;
+  role: "owner" | "member";
+  email?: string;
+  permissions?: Record<string, "none" | "read" | "write">;
+}

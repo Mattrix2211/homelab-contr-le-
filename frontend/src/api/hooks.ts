@@ -7,6 +7,8 @@ import type {
   ResourceGrant,
   ManagedUser,
   IntegrationState,
+  HouseholdInfo,
+  HouseholdMember,
   HostStatus,
   ServiceStatus,
   ContainerInfo,
@@ -662,4 +664,57 @@ export function useTestIntegration() {
 
 export function useRotateSecrets() {
   return useMutation({ mutationFn: () => api.post<{ ok: true; keyId: string; reencrypted: number }>("/integrations/secrets/rotate") });
+}
+
+export function useHouseholds() {
+  return useQuery({
+    queryKey: ["households"],
+    queryFn: () => api.get<{ households: HouseholdInfo[] }>("/households/me"),
+  });
+}
+
+export function useHouseholdMembers(id: string | undefined) {
+  return useQuery({
+    queryKey: ["households", id, "members"],
+    queryFn: () => api.get<{ members: HouseholdMember[] }>(`/households/${id}/members`),
+    enabled: !!id,
+  });
+}
+
+export function useHouseholdMutations(id: string) {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["households"] });
+  return {
+    addMember: useMutation({ mutationFn: (email: string) => api.post(`/households/${id}/members`, { email }), onSuccess: refresh }),
+    removeMember: useMutation({ mutationFn: (userId: string) => api.delete(`/households/${id}/members/${userId}`), onSuccess: refresh }),
+    setPermission: useMutation({
+      mutationFn: (v: { userId: string; moduleId: string; level: "none" | "read" | "write" }) =>
+        api.put(`/households/${id}/members/${v.userId}/permissions`, { moduleId: v.moduleId, level: v.level }),
+      onSuccess: refresh,
+    }),
+    setModule: useMutation({
+      mutationFn: (v: { moduleId: string; enabled: boolean }) => api.put(`/households/${id}/modules/${v.moduleId}`, { enabled: v.enabled }),
+      onSuccess: refresh,
+    }),
+  };
+}
+
+export interface HomeWidgetPref {
+  id: string;
+  visible: boolean;
+  size: "s" | "m" | "l";
+}
+export function useHomeLayout() {
+  return useQuery({
+    queryKey: ["preferences", "home-layout"],
+    queryFn: () => api.get<{ layout: { widgets: HomeWidgetPref[] } | null }>("/preferences/home-layout"),
+  });
+}
+export function useSetHomeLayout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (widgets: HomeWidgetPref[]) => api.put("/preferences/home-layout", { widgets }),
+    onMutate: (widgets) => qc.setQueryData(["preferences", "home-layout"], { layout: { widgets } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["preferences", "home-layout"] }),
+  });
 }

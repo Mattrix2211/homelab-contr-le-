@@ -59,3 +59,49 @@ preferencesRouter.post("/notifications-seen", (req, res) => {
   userPreferencesRepo.markNotificationsSeen(req.auth.user.id);
   res.json({ ok: true });
 });
+
+const appearanceSchema = z.object({
+  theme: z.enum(["system", "light", "dark"]),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  density: z.enum(["comfortable", "compact"]),
+  navHidden: z.array(z.string().max(40)).max(40),
+  navOrder: z.array(z.string().max(40)).max(40),
+});
+
+preferencesRouter.get("/appearance", (req, res) => {
+  const prefs = userPreferencesRepo.get(req.auth!.user.id);
+  res.json({ appearance: prefs?.appearance ? JSON.parse(prefs.appearance) : null });
+});
+
+preferencesRouter.put("/appearance", (req, res) => {
+  const parsed = appearanceSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  userPreferencesRepo.setAppearance(req.auth!.user.id, parsed.data);
+  res.json({ ok: true });
+});
+
+// Home dashboard: ordered widget list. Widget ids are opaque strings so that
+// a widget removed later does not invalidate saved layouts.
+const homeLayoutSchema = z.object({
+  widgets: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(40),
+        visible: z.boolean(),
+        size: z.enum(["s", "m", "l"]),
+      })
+    )
+    .max(40),
+});
+
+preferencesRouter.get("/home-layout", (req, res) => {
+  const prefs = userPreferencesRepo.get(req.auth!.user.id);
+  res.json({ layout: prefs?.home_layout ? JSON.parse(prefs.home_layout) : null });
+});
+
+preferencesRouter.put("/home-layout", (req, res) => {
+  const parsed = homeLayoutSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  userPreferencesRepo.setHomeLayout(req.auth!.user.id, parsed.data);
+  res.json({ ok: true });
+});

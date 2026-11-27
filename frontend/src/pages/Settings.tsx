@@ -11,6 +11,63 @@ import {
 } from "../lib/displaySettings";
 import { formatCategory } from "../lib/format";
 import { useToast } from "../store/toast";
+import { useAuth } from "../store/auth";
+import { ACCENT_PRESETS, DEFAULT_APPEARANCE, useAppearance, useSetAppearance, type Appearance } from "../lib/appearance";
+import { NAV_ITEMS } from "../lib/nav";
+
+function AppearancePanel() {
+  const a = useAppearance();
+  const set = useSetAppearance();
+  const save = (patch: Partial<Appearance>) => set.mutate({ ...a, ...patch });
+  const THEMES = [["system", "Système"], ["light", "Clair"], ["dark", "Sombre"]] as const;
+  const DENSITIES = [["comfortable", "Confortable"], ["compact", "Compacte"]] as const;
+  return (
+    <Panel title="Apparence" hint="Ces choix s’appliquent à votre compte, sur tous vos appareils.">
+      <div style={{ display: "grid", gap: 16 }}>
+        <div className="field">
+          Thème
+          <div className="seg" role="group" aria-label="Thème">
+            {THEMES.map(([v, l]) => <button key={v} aria-pressed={a.theme === v} onClick={() => save({ theme: v })}>{l}</button>)}
+          </div>
+        </div>
+        <div className="field">
+          Couleur d’accent
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            {ACCENT_PRESETS.map((c) => (
+              <button key={c} className="swatch" style={{ background: c }} aria-label={`Accent ${c}`} aria-pressed={a.accent.toLowerCase() === c} onClick={() => save({ accent: c })} />
+            ))}
+            <input type="color" aria-label="Couleur personnalisée" value={a.accent} onChange={(e) => save({ accent: e.target.value })} style={{ width: 36, height: 28, padding: 0, border: 0, background: "none" }} />
+          </div>
+        </div>
+        <div className="field">
+          Densité
+          <div className="seg" role="group" aria-label="Densité">
+            {DENSITIES.map(([v, l]) => <button key={v} aria-pressed={a.density === v} onClick={() => save({ density: v })}>{l}</button>)}
+          </div>
+        </div>
+        <div><button className="btn btn--sm btn--ghost" onClick={() => set.mutate({ ...DEFAULT_APPEARANCE, navHidden: a.navHidden, navOrder: a.navOrder })}>Rétablir l’apparence par défaut</button></div>
+      </div>
+    </Panel>
+  );
+}
+
+function NavigationPanel() {
+  const a = useAppearance();
+  const set = useSetAppearance();
+  const { user } = useAuth();
+  const items = NAV_ITEMS.filter((i) => !i.pinned && (!i.admin || user?.role === "admin"));
+  const toggle = (id: string) =>
+    set.mutate({ ...a, navHidden: a.navHidden.includes(id) ? a.navHidden.filter((x) => x !== id) : [...a.navHidden, id] });
+  return (
+    <Panel title="Navigation" hint="Masquez les pages que vous n’utilisez pas (l’accès aux données n’en est pas modifié).">
+      <div className="row-list">
+        {items.map((i) => (
+          <CheckRow key={i.id} checked={!a.navHidden.includes(i.id)} onChange={() => toggle(i.id)} label={i.label} />
+        ))}
+      </div>
+    </Panel>
+  );
+}
 
 // Every change is saved immediately (no Save button) and applies to the
 // signed-in user only; nothing here touches the backend configuration.
@@ -151,6 +208,8 @@ export function Settings() {
         <button className="btn btn--sm btn--ghost" onClick={resetAll}>Tout réinitialiser</button>
       </div>
 
+      <AppearancePanel />
+
       <Panel title="Sections du Cockpit" hint="Affichez, masquez et réordonnez les blocs de la page d’accueil.">
         <div className="row-list">
           {sections.map((s, i) => (
@@ -220,6 +279,8 @@ export function Settings() {
         Les intégrations (Home Assistant, Proxmox, TrueNAS…), les utilisateurs, les règles d’automatisation et les notifications se gèrent dans{" "}
         <Link to="/administration">Administration</Link>.
       </p>
+
+      <NavigationPanel />
     </div>
   );
 }
