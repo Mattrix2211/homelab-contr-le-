@@ -22,7 +22,9 @@ Un échec initial du mock navigateur interceptait /src/api au lieu de /api : cor
 
 La sauvegarde testée concerne SQLite fictif, WAL et restauration d’état ; pas un backup chiffré complet des moteurs et clés. Les tests navigateur utilisent des API simulées, pas une preuve d’intégration navigateur/backend. Les contrats API exercent le véritable Express et la vraie base fictive. Les connecteurs restants ne sont pas qualifiés. Les réserves L0-B restent applicables.
 
-CI GitHub Actions : qualification Linux, Chromium, build Docker et démarrage avec --network none, /data éphémère et sans socket ; résultat et lien seront ajoutés après exécution distante. Les étapes de qualification n’ignorent aucun code d’échec ; seuls logs/cleanup tolèrent l’absence du conteneur.
+CI GitHub Actions **réussie le 27 novembre 2026** sur `770da422eab4404c2fe10d0db550e6eaad4c5e06` : [run 46018794915](https://github.com/Mattrix2211/homelab-contr-le-/actions/runs/46018794915). Trois installations npm ci, lint, typechecks, builds, 21 tests HTTP/SQLite, deux parcours Chromium, build Docker et démarrage avec --network none, /data éphémère et sans socket réussis. Artefact playwright-report disponible dans ce run. Les étapes de qualification n’ignorent aucun code d’échec ; seuls logs/cleanup tolèrent l’absence du conteneur. La réserve Linux de L0-B est levée pour ce périmètre, pas pour les intégrations réelles ni la restauration applicative complète.
+
+Revalidation locale du 27 novembre : 21 tests et deux parcours réussis ; la sandbox Windows empêchait le lancement Chromium, puis l'exécution autorisée hors sandbox a réussi. 70 contrats API inventoriés. Le corps Express extrait a été comparé à la baseline : routes et ordre des middlewares inchangés. Empreintes du référentiel normalisées en LF pour vérification identique Windows/Linux.
 
 ## Runtime et retour arrière
 
