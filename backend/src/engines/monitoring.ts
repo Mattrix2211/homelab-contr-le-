@@ -184,6 +184,44 @@ function buildServiceStatus(svc: ServiceDef, containers: ContainerInfo[]): Servi
   return { ...base, status: "unknown", unavailableReason: "Aucune source de données en direct associée" };
 }
 
+// A single failed poll is a connector error, not a confirmed outage: it must
+// not raise a critical alert or drive host_down automations. A host is only
+// reported "offline" after OFFLINE_CONFIRM_TICKS consecutive failed polls;
+// until then it is "unknown" with the reason and the failure count.
+export const OFFLINE_CONFIRM_TICKS = 3;
+const failStreak = new Map<string, number>();
+
+export function confirmHostStatuses(hosts: HostStatus[]): HostStatus[] {
+  return hosts.map((h) => {
+    if (h.status !== "offline") {
+      failStreak.delete(h.id);
+      return h;
+    }
+    const n = (failStreak.get(h.id) ?? 0) + 1;
+    failStreak.set(h.id, n);
+    if (n >= OFFLINE_CONFIRM_TICKS) return h;
+    return {
+      ...h,
+      status: "unknown" as Status,
+      unavailableReason: `${h.unavailableReason ?? "Injoignable"} — échec ${n}/${OFFLINE_CONFIRM_TICKS}, panne non confirmée`,
+    };
+  });
+}
+
+// Services that only mirror their host's management API (Home Assistant,
+// TrueNAS) inherit the *host's* confirmed state instead of claiming "online"
+// merely because an integration is configured.
+export function inheritHostState(services: ServiceStatus[], hosts: HostStatus[]): ServiceStatus[] {
+  return services.map((s) => {
+    if (s.id !== "home-assistant" && s.id !== "truenas") return s;
+    const host = hosts.find((h) => h.id === s.hostId);
+    if (!host || s.status === "unknown") return s; // not configured: keep the explicit reason
+    return { ...s, status: host.status, unavailableReason: host.status === "online" ? undefined : host.unavailableReason };
+  });
+}
+
+let dockerFailTicks = 0;
+
 const CRITICAL_STATUSES: Status[] = ["offline"];
 const WARNING_STATUSES: Status[] = ["degraded", "warning"];
 
@@ -233,7 +271,7 @@ function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) {
   // being up (e.g. the LXC is up but the Docker service inside it crashed):
   // also rolls all Docker-hosted critical services into one alert.
   const dockerHost = hosts.find((h) => h.id === DOCKER_HOST_ID);
-  const dockerDown = !downHostIds.has(DOCKER_HOST_ID) && dockerAvailable() && !!dockerLastError();
+  const dockerDown = !downHostIds.has(DOCKER_HOST_ID) && dockerAvailable() && !!dockerLastError() && dockerFailTicks >= OFFLINE_CONFIRM_TICKS;
   const dockerSource = "integration:docker";
   if (dockerDown) {
     const affected = services.filter((s) => s.hostId === DOCKER_HOST_ID && s.critical).map((s) => s.name);
@@ -275,10 +313,11 @@ export async function refreshSnapshot(): Promise<Snapshot> {
     lastGoodContainersAt = Date.now();
   }
 
-  const hosts = await Promise.all(
-    HOSTS.map(async (h) => ({ ...(await buildHostStatus(h, containers)), promInstance: promInstanceFor(h) }))
+  dockerFailTicks = fetchFailed ? dockerFailTicks + 1 : 0;
+  const hosts = confirmHostStatuses(
+    await Promise.all(HOSTS.map(async (h) => ({ ...(await buildHostStatus(h, containers)), promInstance: promInstanceFor(h) })))
   );
-  const services = SERVICES.map((s) => buildServiceStatus(s, containers));
+  const services = inheritHostState(SERVICES.map((s) => buildServiceStatus(s, containers)), hosts);
 
   reconcileAlerts(hosts, services);
 

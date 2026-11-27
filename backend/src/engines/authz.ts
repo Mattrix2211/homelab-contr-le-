@@ -13,6 +13,7 @@
 // per-user spaces and never inherit from the technical role.
 
 import type { Request } from "express";
+import { ACTIONS } from "./actions.js";
 import { grantsRepo, type GrantLevel, type ResourceGrantRow, type Role, type TechScope } from "../db/repo.js";
 import type { ContainerInfo, HostStatus, ServiceStatus } from "../types.js";
 
@@ -112,4 +113,15 @@ export function requireFullTech(req: Request, res: any, next: () => void) {
   if (!req.auth) return res.status(401).json({ error: "unauthenticated" });
   if (!isFullTech(req.auth.user)) return res.status(403).json({ error: "scope_restricted" });
   next();
+}
+
+// Can this principal run `actionKey` against `target` right now? Used by
+// automations (identity = author) so a rule never outlives its author's rights.
+// container.* targets are checked per resource; every other action family has
+// no per-resource model yet and requires full technical scope.
+export function canActOnTarget(p: Principal, actionKey: string, target: string, snap: SnapshotLike): boolean {
+  const def = ACTIONS[actionKey];
+  if (!def || ROLE_RANK[p.role] < ROLE_RANK[def.minRole]) return false;
+  if (actionKey.startsWith("container.")) return canOperateContainer(p, snap, target);
+  return isFullTech(p);
 }

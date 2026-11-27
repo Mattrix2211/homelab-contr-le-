@@ -3,14 +3,17 @@
 // N minutes, run <existing level 1/2 action>". Runs on the same cadence as
 // the monitoring loop, evaluated against its snapshot.
 
-import { automationRulesRepo, type AutomationRuleRow } from "../db/repo.js";
+import { auditRepo, automationRulesRepo, usersRepo, type AutomationRuleRow } from "../db/repo.js";
+import { canActOnTarget } from "./authz.js";
 import { getSnapshot } from "./monitoring.js";
 import { runAction, ACTIONS, dispatchAction } from "./actions.js";
 
-// Rules run with a fixed least-privilege role, independent of whoever created
-// them (and of that person later being demoted or deleted: deleting the author
-// also disables the rule, see usersRepo.remove).
-const AUTOMATION_ROLE = "operator" as const;
+// Identity model: a rule executes with the *current* permissions of its
+// author, re-checked on every firing (role for the action + scope for the
+// target). A demoted, scoped-down or deleted author therefore silently loses
+// the rule's reach; a denial is audited and the rule is disabled.
+// Monitoring data older than this is never trusted to fire anything.
+const MAX_SNAPSHOT_AGE_MS = 60_000;
 const CRITICAL_STATUSES = new Set(["offline"]);
 const DEGRADED_STATUSES = new Set(["offline", "degraded", "warning"]);
 
@@ -22,6 +25,10 @@ const downSince = new Map<string, number>();
 
 async function evaluateRule(rule: AutomationRuleRow): Promise<void> {
   const snapshot = getSnapshot();
+  if (Date.now() - new Date(snapshot.generatedAt).getTime() > MAX_SNAPSHOT_AGE_MS) {
+    downSince.delete(rule.id); // stale data proves nothing: restart the sustained-period clock
+    return;
+  }
   const isDown =
     rule.trigger_kind === "service_down"
       ? DEGRADED_STATUSES.has(snapshot.services.find((s) => s.id === rule.trigger_target)?.status ?? "unknown")
@@ -46,10 +53,24 @@ async function evaluateRule(rule: AutomationRuleRow): Promise<void> {
   if (!ACTIONS[rule.action_key]) return; // unknown action, skip silently rather than throw in the loop
 
   automationRulesRepo.markTriggered(rule.id);
+  const author = rule.created_by ? usersRepo.findById(rule.created_by) : undefined;
+  const display = `Automation: ${rule.name}`;
+  if (!author || !canActOnTarget(author, rule.action_key, rule.action_target, snapshot)) {
+    auditRepo.record({
+      userId: null,
+      userDisplayName: display,
+      action: rule.action_key,
+      target: rule.action_target,
+      params: { automationRuleId: rule.id, author: author?.email ?? null },
+      result: "denied",
+      error: author ? "author_not_permitted" : "author_missing",
+    });
+    automationRulesRepo.setEnabled(rule.id, false);
+    return;
+  }
   try {
     await runAction(
-      // Explicit, bounded identity: never admin. Levels 1-2 only need operator.
-      { userId: null, userDisplayName: `Automation: ${rule.name}`, userRole: AUTOMATION_ROLE },
+      { userId: null, userDisplayName: `${display} (${author.display_name})`, userRole: author.role },
       rule.action_key,
       rule.action_target,
       { automationRuleId: rule.id },

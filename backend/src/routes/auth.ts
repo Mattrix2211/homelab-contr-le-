@@ -45,6 +45,13 @@ authRouter.post("/login", loginLimiter, (req, res) => {
     return res.status(401).json({ error: "invalid_credentials" });
   }
 
+  // Same browser, another account: the session the browser still presents
+  // is ended server-side so it can never be reused or leak across accounts.
+  if (req.auth) {
+    sessionsRepo.delete(req.auth.session.id);
+    emitRevocation({ sessionId: req.auth.session.id });
+  }
+
   const csrfToken = randomBytes(24).toString("hex");
   const session = sessionsRepo.create(user.id, csrfToken, req.get("user-agent"), env.sessionTtlHours);
   issueSessionCookie(res, session.id, env.sessionTtlHours);
