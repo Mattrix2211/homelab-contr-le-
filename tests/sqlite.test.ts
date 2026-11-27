@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -6,7 +7,7 @@ import { db, runMigrations } from '../backend/src/db/client.js';
 import { usersRepo } from '../backend/src/db/repo.js';
 it('applies every migration once and enforces transactions and foreign keys', () => {
  runMigrations(); runMigrations();
- expect(db.prepare('SELECT count(*) n FROM _migrations').get()).toEqual({n:4});
+ expect(db.prepare('SELECT count(*) n FROM _migrations').get()).toEqual({n:readdirSync('backend/src/db/migrations').filter(f=>f.endsWith('.sql')).length});
  expect(db.prepare('PRAGMA table_info(user_preferences)').all().some((r:any)=>r.name==='display_settings')).toBe(true);
  expect(()=>db.prepare('INSERT INTO user_preferences(user_id) VALUES (?)').run('missing')).toThrow();
  expect(()=>db.transaction(()=>{usersRepo.create('rollback@example.invalid','fake','viewer','rollback');throw new Error('abort');})()).toThrow('abort');

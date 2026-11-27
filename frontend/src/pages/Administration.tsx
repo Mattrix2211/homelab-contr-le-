@@ -1,7 +1,6 @@
 import { Fragment, useState, type CSSProperties } from "react";
 import { useAuth } from "../store/auth";
 import {
-  useIntegrationsConfig,
   useUsersList,
   useCreateUser,
   useSetUserRole,
@@ -27,6 +26,7 @@ import {
 } from "../api/hooks";
 import type { Role, ManagedUser, ResourceGrant, GrantLevel, TechScope } from "../api/types";
 import { StatusBadge } from "../components/StatusBadge";
+import { IntegrationsPanel } from "../components/IntegrationsPanel";
 import { EmptyState } from "../components/EmptyState";
 import { useToast } from "../store/toast";
 import type { TriggerKind, NotificationKind } from "../api/types";
@@ -599,7 +599,6 @@ const selectStyle: CSSProperties = { ...inputStyle };
 export function Administration() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const { data: integrations } = useIntegrationsConfig(isAdmin);
 
   return (
     <div className="page">
@@ -614,22 +613,7 @@ export function Administration() {
         <EmptyState title="Accès administrateur requis" description="Connectez-vous avec un compte administrateur pour gérer les intégrations et les utilisateurs." />
       ) : (
         <>
-          <div className="card">
-            <div className="section-title" style={{ marginBottom: 12 }}>Intégrations</div>
-            <div className="row-list">
-              {integrations &&
-                Object.entries(integrations).map(([key, cfg]) => (
-                  <div className="row" key={key}>
-                    <span className="row__primary" style={{ textTransform: "capitalize" }}>{key}</span>
-                    <StatusBadge status={cfg.enabled ? "online" : "unknown"} label={cfg.enabled ? "Configurée" : "Non configurée"} />
-                  </div>
-                ))}
-            </div>
-            <p className="text-tertiary" style={{ fontSize: 12, marginTop: 12 }}>
-              Les intégrations se configurent via les variables d’environnement (voir <code className="mono">.env.example</code>), puis on
-              redémarre le conteneur backend. Les secrets ne sont jamais exposés dans cette interface (section 28).
-            </p>
-          </div>
+          <IntegrationsPanel />
 
           <UsersPanel />
 

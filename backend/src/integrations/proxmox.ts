@@ -11,15 +11,21 @@ export function proxmoxLastError(): string | null {
   return lastError;
 }
 
-const agent = new Agent({
-  connect: { rejectUnauthorized: !env.proxmox.insecureTls },
-});
+// Built lazily and rebuilt when the (GUI-editable) TLS setting changes.
+let agentCache: { insecure: boolean; agent: Agent } | null = null;
+function getAgent(): Agent {
+  const insecure = env.proxmox.insecureTls;
+  if (!agentCache || agentCache.insecure !== insecure) {
+    agentCache = { insecure, agent: new Agent({ connect: { rejectUnauthorized: !insecure } }) };
+  }
+  return agentCache.agent;
+}
 
 async function pve<T = any>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const url = new URL(path, env.proxmox.baseUrl);
   const res = await undiciFetch(url, {
     method: init?.method ?? "GET",
-    dispatcher: agent,
+    dispatcher: getAgent(),
     headers: {
       Authorization: `PVEAPIToken=${env.proxmox.tokenId}=${env.proxmox.tokenSecret}`,
       "Content-Type": "application/json",

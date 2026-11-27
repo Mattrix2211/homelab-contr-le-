@@ -6,6 +6,7 @@ import type {
   TechScope,
   ResourceGrant,
   ManagedUser,
+  IntegrationState,
   HostStatus,
   ServiceStatus,
   ContainerInfo,
@@ -632,4 +633,33 @@ export function useLiveSnapshot() {
       ws?.close();
     };
   }, [qc]);
+}
+
+export function useIntegrationSettings(enabled: boolean) {
+  return useQuery({
+    queryKey: ["integrations"],
+    queryFn: () => api.get<{ integrations: IntegrationState[] }>("/integrations"),
+    enabled,
+  });
+}
+
+export function useSaveIntegration() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; enabled?: boolean; config?: Record<string, string | boolean>; secrets?: Record<string, string | null> }) =>
+      api.put(`/integrations/${id}`, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["integrations"] }),
+  });
+}
+
+export function useTestIntegration() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post<{ ok: boolean; message: string }>(`/integrations/${id}/test`),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["integrations"] }),
+  });
+}
+
+export function useRotateSecrets() {
+  return useMutation({ mutationFn: () => api.post<{ ok: true; keyId: string; reencrypted: number }>("/integrations/secrets/rotate") });
 }

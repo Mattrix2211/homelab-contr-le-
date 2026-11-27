@@ -285,3 +285,22 @@ export interface AnomalyInfo {
   zScore: number;
   detectedAt: string;
 }
+
+export interface IntegrationField {
+  key: string;
+  label: string;
+  kind: "url" | "text" | "secret" | "bool";
+  required: boolean;
+  help: string | null;
+  value: string | boolean | null;
+  secretSet?: boolean;
+}
+export interface IntegrationState {
+  id: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  source: "ui" | "env";
+  fields: IntegrationField[];
+  lastTest: { at: string; ok: boolean; message: string | null } | null;
+}

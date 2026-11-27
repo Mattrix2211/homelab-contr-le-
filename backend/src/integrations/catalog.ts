@@ -1,0 +1,108 @@
+// Catalogue of integrations configurable from the UI. Each field maps to a
+// property of `env.<integration>` which the adapters already read at call
+// time; DB values (decrypted) are applied over the environment defaults.
+// "Installation" settings (port, JWT secret, DB path, Docker socket) stay in
+// the environment; everything an operator tunes day to day lives here.
+
+import { env } from "../config/env.js";
+import { getStatus as getHaStatus, homeAssistantLastError } from "./homeassistant.js";
+import { getNodeStatus, proxmoxLastError } from "./proxmox.js";
+import { listPools, truenasLastError } from "./truenas.js";
+import { prometheusLastError, promMetrics } from "./prometheus.js";
+import { getStats as getAdguardStats, adguardLastError } from "./adguard.js";
+import { listProxies, npmLastError } from "./npm.js";
+import { listPeers, wireguardLastError } from "./wireguard.js";
+import { getStatus as getFrigateStatus, frigateLastError } from "./frigate.js";
+import { getDeviceCount, zigbee2mqttLastError } from "./zigbee2mqtt.js";
+import { getMonitors, uptimeKumaLastError } from "./uptimeKuma.js";
+
+export type FieldKind = "url" | "text" | "secret" | "bool";
+export interface FieldDef {
+  key: string; // property under env.<integration>
+  label: string;
+  kind: FieldKind;
+  required?: boolean;
+  help?: string;
+}
+export interface TestResult {
+  ok: boolean;
+  message: string;
+}
+export interface IntegrationDef {
+  id: keyof typeof env & string;
+  label: string;
+  description: string;
+  fields: FieldDef[];
+  test: () => Promise<TestResult>;
+}
+
+// A connector "never throws": failure is signalled by null/[] plus a
+// *LastError(). Both are inspected, so a reachable-but-empty answer and a
+// dead endpoint are distinguished.
+function verdict(value: unknown, lastError: string | null, okMessage: string): TestResult {
+  if (lastError) return { ok: false, message: lastError };
+  if (value === null || value === undefined) return { ok: false, message: "Aucune réponse exploitable" };
+  return { ok: true, message: okMessage };
+}
+
+const url = (label = "Adresse (URL)"): FieldDef => ({ key: "baseUrl", label, kind: "url", required: true, help: "Ex. http://192.168.1.10:8123" });
+
+export const INTEGRATIONS: IntegrationDef[] = [
+  {
+    id: "proxmox", label: "Proxmox VE", description: "État de l'hôte, VM et conteneurs LXC.",
+    fields: [url(), { key: "tokenId", label: "Identifiant du jeton API", kind: "text", required: true, help: "user@realm!nom" },
+      { key: "tokenSecret", label: "Secret du jeton", kind: "secret", required: true },
+      { key: "node", label: "Nom du nœud", kind: "text" },
+      { key: "insecureTls", label: "Accepter un certificat auto-signé", kind: "bool" }],
+    test: async () => { const n = await getNodeStatus(); return verdict(n, proxmoxLastError(), "Nœud Proxmox joignable"); },
+  },
+  {
+    id: "homeassistant", label: "Home Assistant", description: "États, services et notifications mobiles.",
+    fields: [url(), { key: "token", label: "Jeton d'accès longue durée", kind: "secret", required: true }],
+    test: async () => { const s = await getHaStatus(); return verdict(s, homeAssistantLastError(), "Home Assistant joignable"); },
+  },
+  {
+    id: "truenas", label: "TrueNAS", description: "Pools, disques, snapshots.",
+    fields: [url(), { key: "apiKey", label: "Clé API", kind: "secret", required: true }],
+    test: async () => { const p = await listPools(); const e = truenasLastError(); return e ? { ok: false, message: e } : { ok: true, message: `${p.length} pool(s) lu(s)` }; },
+  },
+  {
+    id: "prometheus", label: "Prometheus", description: "Métriques et détection d'anomalies.",
+    fields: [url()],
+    test: async () => { const v = await promMetrics.up("localhost:9090"); const e = prometheusLastError(); return e ? { ok: false, message: e } : { ok: true, message: v === null ? "Joignable (cible de test absente)" : "Joignable" }; },
+  },
+  {
+    id: "adguard", label: "AdGuard Home", description: "Statistiques DNS et protection.",
+    fields: [url(), { key: "username", label: "Utilisateur", kind: "text" }, { key: "password", label: "Mot de passe", kind: "secret" }],
+    test: async () => { const s = await getAdguardStats(); return verdict(s, adguardLastError(), "AdGuard joignable"); },
+  },
+  {
+    id: "npm", label: "Nginx Proxy Manager", description: "Hôtes proxy et certificats.",
+    fields: [url(), { key: "identity", label: "E-mail", kind: "text" }, { key: "secret", label: "Mot de passe", kind: "secret" }],
+    test: async () => { const p = await listProxies(); const e = npmLastError(); return e ? { ok: false, message: e } : { ok: true, message: `${p.length} hôte(s) proxy` }; },
+  },
+  {
+    id: "wireguard", label: "WireGuard (wg-easy)", description: "Pairs VPN.",
+    fields: [url(), { key: "password", label: "Mot de passe", kind: "secret" }],
+    test: async () => { const p = await listPeers(); const e = wireguardLastError(); return e ? { ok: false, message: e } : { ok: true, message: `${p.length} pair(s)` }; },
+  },
+  {
+    id: "frigate", label: "Frigate", description: "Caméras et événements.",
+    fields: [url()],
+    test: async () => { const s = await getFrigateStatus(); return verdict(s, frigateLastError(), "Frigate joignable"); },
+  },
+  {
+    id: "zigbee2mqtt", label: "Zigbee2MQTT", description: "Appareils Zigbee.",
+    fields: [url()],
+    test: async () => { const n = await getDeviceCount(); return verdict(n, zigbee2mqttLastError(), `${n} appareil(s)`); },
+  },
+  {
+    id: "uptimeKuma", label: "Uptime Kuma", description: "Sondes de disponibilité.",
+    fields: [url(), { key: "apiKey", label: "Clé API", kind: "secret" }],
+    test: async () => { const m = await getMonitors(); const e = uptimeKumaLastError(); return e ? { ok: false, message: e } : { ok: true, message: `${m.length} sonde(s)` }; },
+  },
+];
+
+export function findIntegration(id: string): IntegrationDef | undefined {
+  return INTEGRATIONS.find((i) => i.id === id);
+}

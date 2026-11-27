@@ -10,8 +10,10 @@ import { startAnomalyLoop } from "./engines/anomaly.js";
 import { dispatchAlert } from "./integrations/notifications.js";
 import { setAlertListener } from "./engines/monitoring.js";
 import { createApp } from "./app.js";
+import { applyAllIntegrationSettings } from "./integrations/settings.js";
 
 runMigrations();
+applyAllIntegrationSettings();
 seedAdmin();
 const app = createApp();
 const server = http.createServer(app);
