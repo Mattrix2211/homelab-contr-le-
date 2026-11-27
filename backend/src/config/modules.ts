@@ -8,7 +8,7 @@ export interface ModuleDef {
 }
 
 export const MODULES: ModuleDef[] = [
-  { id: "finance", label: "Finances", description: "Comptes, transactions, budgets, abonnements (Actual Budget).", implemented: false },
+  { id: "finance", label: "Finances", description: "Comptes, transactions, budgets, abonnements (Actual Budget).", implemented: true },
   { id: "food", label: "Alimentation", description: "Stocks, recettes, courses (Grocy, Mealie).", implemented: false },
   { id: "organization", label: "Organisation", description: "Calendrier Apple, tâches, rappels, projets.", implemented: false },
   { id: "home", label: "Maison & énergie", description: "Home Assistant, consommation, scénarios.", implemented: false },

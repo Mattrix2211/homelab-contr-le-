@@ -33,6 +33,19 @@ Homelab devient un module). Même dépôt, historique conservé, branche de trav
 - **Docs** : `docs/PROGRESS.md` est l'unique suivi (état, prochaines tâches, risques) ; ne pas créer un rapport par tâche.
 - **Comptes rendus** : format Réalisé / Qualification / Git / Blocages / Suite ; jamais de pourcentage d'avancement inventé.
 
+- **Accès aux données métier (foyers)** : uniquement via `engines/households.ts` (`canAccessSpace`) — espace privé =
+  son propriétaire seul (ni admin technique, ni responsable du foyer), espace commun = membres selon niveau par
+  module. `users.role` et `tech_scope` (même « all » hérité) ne donnent JAMAIS accès aux espaces métier. Tout futur
+  module métier filtre par `spaceId` et passe par `canAccessSpace`.
+- **Composants isolés** : `agent/` (seul à monter le socket Docker, protocole HMAC fermé), `finance-worker/` (un process
+  Actual Budget par espace, IPC, sans secrets). Le backend n'a ni socket Docker ni SDK Actual en processus.
+- **Secrets & intégrations** : coffre `secrets/vault.ts` (AES-GCM, trousseau hors DB), config par l'UI
+  (`integrations/catalog.ts` + `settings.ts`), secrets en écriture seule. Ajouter une intégration = l'ajouter au catalogue.
+- **Automatisations** : s'exécutent avec les droits *actuels* de leur auteur (rôle + périmètre sur la cible), refus =
+  audit + règle désactivée. Aucune panne n'est « confirmée » avant 3 sondages en échec (`confirmHostStatuses`).
+- **UI** : thème/accent/densité via tokens (`--accent`, `[data-theme]`, `[data-density]`), navigation pilotée par
+  `lib/nav.ts` (modules activés), accueil à widgets (`pages/Home.tsx`). Pas de couleur en dur.
+
 ---
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.

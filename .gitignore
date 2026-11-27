@@ -1,6 +1,7 @@
 node_modules/
 dist/
 agent/node_modules/
+finance-worker/node_modules/
 .env
 *.log
 

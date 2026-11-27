@@ -718,3 +718,59 @@ export function useSetHomeLayout() {
     onSettled: () => qc.invalidateQueries({ queryKey: ["preferences", "home-layout"] }),
   });
 }
+
+// ---------- Finance (per space; every call is authorised server-side) ----------
+export interface FinanceSpace { spaceId: string; householdId: string; household: string; kind: "common" | "private"; name: string; canWrite: boolean }
+export interface FinanceAccount { id: string; name: string; offbudget: boolean; balance: number }
+export interface FinanceTx { id: string; date: string; amount: number; payee: string; category: string | null; notes: string }
+export interface FinanceGroup { id: string; name: string; isIncome: boolean; categories: { id: string; name: string }[] }
+export interface BudgetMonth {
+  month: string; toBudget: number; totalBudgeted: number; totalIncome: number; totalSpent: number;
+  groups: { id: string; name: string; categories: { id: string; name: string; budgeted: number; spent: number; balance: number }[] }[];
+}
+export interface CsvMappingInput {
+  dateCol: number; dateFormat: "DMY" | "YMD" | "MDY"; amountMode: "single" | "split";
+  amountCol?: number; debitCol?: number; creditCol?: number; labelCol: number; notesCol?: number;
+  decimal: "," | "."; hasHeader: boolean;
+}
+export interface ImportPreview {
+  header: string[]; sample: string[][]; rowCount: number;
+  parsed: { ok: number; errorCount: number; errors: { line: number; reason: string }[]; rows: { date: string; amount: number; payee: string }[] } | null;
+}
+
+export function useFinanceSpaces() {
+  return useQuery({ queryKey: ["finance", "spaces"], queryFn: () => api.get<{ spaces: FinanceSpace[] }>("/finance/spaces") });
+}
+export function useFinanceAccounts(spaceId: string | undefined) {
+  return useQuery({ queryKey: ["finance", spaceId, "accounts"], enabled: !!spaceId, queryFn: () => api.get<{ accounts: FinanceAccount[] }>(`/finance/${spaceId}/accounts`) });
+}
+export function useFinanceCategories(spaceId: string | undefined) {
+  return useQuery({ queryKey: ["finance", spaceId, "categories"], enabled: !!spaceId, queryFn: () => api.get<{ groups: FinanceGroup[] }>(`/finance/${spaceId}/categories`) });
+}
+export function useFinanceTransactions(spaceId: string | undefined, accountId: string | undefined, from: string, to: string) {
+  return useQuery({
+    queryKey: ["finance", spaceId, "tx", accountId, from, to], enabled: !!spaceId && !!accountId,
+    queryFn: () => api.get<{ transactions: FinanceTx[] }>(`/finance/${spaceId}/transactions?accountId=${encodeURIComponent(accountId!)}&from=${from}&to=${to}`),
+  });
+}
+export function useBudgetMonth(spaceId: string | undefined, month: string) {
+  return useQuery({ queryKey: ["finance", spaceId, "budget", month], enabled: !!spaceId, queryFn: () => api.get<BudgetMonth>(`/finance/${spaceId}/budget/${month}`) });
+}
+export function useFinanceMutations(spaceId: string) {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["finance", spaceId] });
+  return {
+    createAccount: useMutation({ mutationFn: (v: { name: string; openingBalance: number }) => api.post(`/finance/${spaceId}/accounts`, v), onSuccess: refresh }),
+    createCategory: useMutation({ mutationFn: (v: { group: string; name: string }) => api.post(`/finance/${spaceId}/categories`, v), onSuccess: refresh }),
+    addTransaction: useMutation({
+      mutationFn: (v: { accountId: string; date: string; amount: number; payee: string; categoryId: string | null }) => api.post(`/finance/${spaceId}/transactions`, v),
+      onSuccess: refresh,
+    }),
+    setBudget: useMutation({ mutationFn: (v: { month: string; categoryId: string; amount: number }) => api.put(`/finance/${spaceId}/budget`, v), onSuccess: refresh }),
+    preview: useMutation({ mutationFn: (v: { csv: string; mapping?: CsvMappingInput }) => api.post<ImportPreview>(`/finance/${spaceId}/import/preview`, v) }),
+    importCsv: useMutation({
+      mutationFn: (v: { accountId: string; csv: string; mapping: CsvMappingInput }) => api.post<{ added: number; duplicates: number; updated: number }>(`/finance/${spaceId}/import`, v),
+      onSuccess: refresh,
+    }),
+  };
+}

@@ -19,12 +19,14 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             agent/package-lock.json
+            finance-worker/package-lock.json
             backend/package-lock.json
             frontend/package-lock.json
       - run: npm ci
       - run: npm ci --prefix backend
       - run: npm ci --prefix frontend
       - run: npm ci --prefix agent
+      - run: npm ci --prefix finance-worker
       - run: npm run qualify
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
@@ -36,7 +38,7 @@ jobs:
       - name: Build agent image
         run: docker build -t master-dashboard-agent-test ./agent
       - name: Build backend image
-        run: docker build -t master-dashboard-test ./backend
+        run: docker build -t master-dashboard-test -f backend/Dockerfile .
       - name: Start isolated backend (no network, no socket, ephemeral data)
         run: |
           docker run -d --name md-test --network none --tmpfs /data:rw,mode=1777 -e DOCKER_ENABLED=false -e UPDATE_CHECK_ENABLED=false -e ANOMALY_DETECTION_ENABLED=false -e JWT_SECRET=fictional-ci-key -e ADMIN_PASSWORD=fictional-ci-password master-dashboard-test

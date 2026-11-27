@@ -866,3 +866,17 @@ button {
   border-radius: var(--radius-sm); padding: 8px 10px; color: var(--color-text-primary); font: inherit;
 }
 .field input:focus-visible, .field select:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 1px; }
+
+/* Budget rows: name | budgeted (editable) | spent | left. Labels are shown per cell on narrow screens. */
+.budget-list { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+.budget-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 110px 110px; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); }
+.budget-row + .budget-row { border-top: 1px solid var(--color-border); }
+.budget-row__cell { display: grid; gap: 2px; justify-items: end; }
+.budget-row__cell input { width: 100%; text-align: right; background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 6px 8px; color: var(--color-text-primary); font: inherit; font-family: var(--font-mono); }
+.budget-row__label { display: none; font-size: 11px; color: var(--color-text-tertiary); }
+@media (max-width: 700px) {
+  .budget-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .budget-row__name { grid-column: 1 / -1; font-weight: 500; }
+  .budget-row__label { display: block; }
+  .budget-row__cell { justify-items: start; }
+}
