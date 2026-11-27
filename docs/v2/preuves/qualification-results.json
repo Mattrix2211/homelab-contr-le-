@@ -1,0 +1,62 @@
+{
+  "date": "2026-11-26T16:42:55.511Z",
+  "node": "v22.23.5",
+  "platform": "win32",
+  "abi": "127",
+  "betterSqlite3": "11.10.0",
+  "sqlite": "3.49.2",
+  "commit": "a1a9ae87c689ee7fd372c90b2542006665bca77e",
+  "fixtureDirectory": "C:\\Users\\matth\\Documents\\Codex\\2026-11-24\\files-mentioned-by-the-user-mk\\work\\l0b\\sqlite-1795711374787",
+  "results": [
+    {
+      "name": "native-binding",
+      "status": "passed"
+    },
+    {
+      "name": "migrations-001-002-003",
+      "status": "passed"
+    },
+    {
+      "name": "migration-replay",
+      "status": "passed"
+    },
+    {
+      "name": "fictional-user-preferences",
+      "status": "passed"
+    },
+    {
+      "name": "foreign-key-enforced",
+      "status": "passed"
+    },
+    {
+      "name": "transaction-rollback",
+      "status": "passed"
+    },
+    {
+      "name": "online-backup",
+      "status": "passed"
+    },
+    {
+      "name": "persistence-new-process",
+      "status": "passed"
+    },
+    {
+      "name": "restore-integrity",
+      "status": "passed"
+    },
+    {
+      "name": "restore-foreign-keys",
+      "status": "passed"
+    },
+    {
+      "name": "restore-content",
+      "status": "passed"
+    }
+  ],
+  "limits": [
+    "No Docker/Linux runtime",
+    "No HTTP application startup",
+    "No production data",
+    "Backup is unencrypted database-only; not full recovery qualification"
+  ]
+}
