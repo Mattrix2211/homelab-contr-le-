@@ -1,0 +1,10 @@
+{
+  "name": "master-dashboard-docker-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22 <23" },
+  "scripts": { "build": "tsc", "typecheck": "tsc --noEmit", "start": "node dist/index.js" },
+  "dependencies": { "dockerode": "^4.0.2" },
+  "devDependencies": { "@types/dockerode": "^3.3.31", "@types/node": "^22.10.0", "typescript": "5.9.3" }
+}

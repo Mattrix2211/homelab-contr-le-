@@ -12,7 +12,7 @@ export const configRouter = Router();
 // Secrets are never returned - only booleans and non-sensitive metadata.
 configRouter.get("/integrations", requireRole("admin"), (_req, res) => {
   res.json({
-    docker: { enabled: env.docker.enabled, socketPath: env.docker.socketPath },
+    docker: { enabled: env.docker.enabled, agentConfigured: !!env.docker.agentUrl && !!env.docker.agentKey },
     prometheus: { enabled: env.prometheus.enabled, baseUrl: env.prometheus.baseUrl ? "configured" : null },
     proxmox: {
       enabled: env.proxmox.enabled,

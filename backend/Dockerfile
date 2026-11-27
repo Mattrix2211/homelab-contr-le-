@@ -9,26 +9,22 @@ RUN npm run build
 FROM node:22.23.5-alpine
 ENV NODE_ENV=production
 WORKDIR /app
-RUN apk add --no-cache tini su-exec
+RUN apk add --no-cache tini
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY src/db/migrations ./dist/db/migrations
-COPY docker-entrypoint.sh /docker-entrypoint.sh
 
 RUN mkdir -p /data && addgroup -S homelab && adduser -S homelab -G homelab \
-    && chown -R homelab:homelab /data /app \
-    && sed -i 's/\r$//' /docker-entrypoint.sh \
-    && chmod +x /docker-entrypoint.sh
+    && chown -R homelab:homelab /data /app
 
-# Stays root here deliberately - docker-entrypoint.sh aligns the "homelab"
-# user with the host's docker.sock GID (unknown at build time) before
-# dropping to it via su-exec. Nothing application-level ever runs as root.
+# No Docker socket in this container (L1-D): Docker goes through docker-agent.
+USER homelab
 VOLUME ["/data"]
 EXPOSE 4000
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-ENTRYPOINT ["/sbin/tini", "--", "/docker-entrypoint.sh"]
+ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "dist/index.js"]

@@ -27,9 +27,12 @@ export const env = {
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
 
   // Integrations - all optional, cockpit degrades gracefully when unset.
+  // The backend never touches the Docker socket: it talks to the isolated
+  // docker-agent (agent/), authenticated with a shared key.
   docker: {
     enabled: bool(process.env.DOCKER_ENABLED, true),
-    socketPath: process.env.DOCKER_SOCKET_PATH ?? "/var/run/docker.sock",
+    agentUrl: process.env.DOCKER_AGENT_URL ?? "",
+    agentKey: process.env.DOCKER_AGENT_KEY ?? "",
   },
   prometheus: {
     enabled: bool(process.env.PROMETHEUS_ENABLED, false),

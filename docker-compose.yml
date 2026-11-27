@@ -16,7 +16,8 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
 
       DOCKER_ENABLED: ${DOCKER_ENABLED:-true}
-      DOCKER_SOCKET_PATH: /var/run/docker.sock
+      DOCKER_AGENT_URL: http://docker-agent:4100
+      DOCKER_AGENT_KEY: ${AGENT_KEY:?AGENT_KEY is required (32+ characters, shared with docker-agent)}
 
       PROMETHEUS_ENABLED: ${PROMETHEUS_ENABLED:-false}
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
@@ -77,11 +78,7 @@ services:
       LINK_UPTIME_KUMA_URL: ${LINK_UPTIME_KUMA_URL:-}
     volumes:
       - hcc-data:/data
-      # Read-write is required for container start/stop/restart actions
-      # (section 9). The socket is mounted only into this backend
-      # container, never into the frontend or exposed to the browser
-      # (section 28).
-      - /var/run/docker.sock:/var/run/docker.sock
+    # No Docker socket here: container operations go through docker-agent.
     networks:
       - hcc-net
     healthcheck:
@@ -90,6 +87,27 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 5
+
+  # The ONLY service that touches /var/run/docker.sock. It speaks a closed,
+  # HMAC-authenticated protocol (list, logs, start/stop/restart/pause/unpause,
+  # image digest) - no create/exec/remove - and has no published port.
+  docker-agent:
+    build:
+      context: ./agent
+    image: homelab-control-center-docker-agent:local
+    restart: unless-stopped
+    environment:
+      AGENT_KEY: ${AGENT_KEY:?AGENT_KEY is required (32+ characters)}
+      AGENT_ALLOWED_ACTIONS: ${AGENT_ALLOWED_ACTIONS:-start,stop,restart,pause,unpause}
+      AGENT_ALLOWED_CONTAINERS: ${AGENT_ALLOWED_CONTAINERS:-*}
+      AGENT_PROTECTED_CONTAINERS: ${AGENT_PROTECTED_CONTAINERS:-*docker-agent*,*backend*}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - hcc-net
 
   frontend:
     build:

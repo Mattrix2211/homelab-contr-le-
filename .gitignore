@@ -1,5 +1,6 @@
 node_modules/
 dist/
+agent/node_modules/
 .env
 *.log
 

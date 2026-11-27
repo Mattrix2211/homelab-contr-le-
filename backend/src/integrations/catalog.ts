@@ -14,6 +14,7 @@ import { listProxies, npmLastError } from "./npm.js";
 import { listPeers, wireguardLastError } from "./wireguard.js";
 import { getStatus as getFrigateStatus, frigateLastError } from "./frigate.js";
 import { getDeviceCount, zigbee2mqttLastError } from "./zigbee2mqtt.js";
+import { listContainers, dockerLastError } from "./docker.js";
 import { getMonitors, uptimeKumaLastError } from "./uptimeKuma.js";
 
 export type FieldKind = "url" | "text" | "secret" | "bool";
@@ -48,6 +49,12 @@ function verdict(value: unknown, lastError: string | null, okMessage: string): T
 const url = (label = "Adresse (URL)"): FieldDef => ({ key: "baseUrl", label, kind: "url", required: true, help: "Ex. http://192.168.1.10:8123" });
 
 export const INTEGRATIONS: IntegrationDef[] = [
+  {
+    id: "docker", label: "Docker (agent isolé)", description: "Conteneurs : lecture, journaux et actions limitées, via l'agent Docker isolé (le serveur n'a pas accès au socket).",
+    fields: [{ key: "agentUrl", label: "Adresse de l'agent", kind: "url", required: true, help: "Ex. http://docker-agent:4100" },
+      { key: "agentKey", label: "Clé partagée de l'agent", kind: "secret", required: true, help: "Même valeur que AGENT_KEY côté agent (32 caractères minimum)" }],
+    test: async () => { const c = await listContainers(); const e = dockerLastError(); return e ? { ok: false, message: e } : { ok: true, message: `${c.length} conteneur(s) vu(s) par l'agent` }; },
+  },
   {
     id: "proxmox", label: "Proxmox VE", description: "État de l'hôte, VM et conteneurs LXC.",
     fields: [url(), { key: "tokenId", label: "Identifiant du jeton API", kind: "text", required: true, help: "user@realm!nom" },

@@ -23,7 +23,7 @@ open-ended Phase 3 items).
   `ws` for live push updates. No ORM: plain SQL migrations run on boot.
 - **Frontend** — React + TypeScript + Vite, TanStack Query, plain CSS built
   on MK Design System tokens (no UI framework).
-- **Integrations** — Docker (`dockerode`), Proxmox VE (REST + token),
+- **Integrations** — Docker (isolated agent), Proxmox VE (REST + token),
   Prometheus (query API), Home Assistant (REST), TrueNAS Scale (REST),
   AdGuard Home, Nginx Proxy Manager, WireGuard (via wg-easy), Frigate,
   Zigbee2MQTT (best-effort), Docker Hub (update checks), Discord webhooks.
@@ -43,15 +43,12 @@ docker compose up -d
 Then open `http://localhost:8080` (or `WEB_PORT` if you changed it) and log
 in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env`.
 
-The backend mounts `/var/run/docker.sock` read-write so it can list,
-start/stop/restart and read logs from containers on the same host as the
-`LXC 100` Docker services (Portainer, AdGuard, Frigate, Prometheus, …). The
-socket is **only** mounted into the backend container — the browser never
-talks to it directly (section 28 of the spec). The backend container starts
-as root just long enough for `docker-entrypoint.sh` to align its
-unprivileged `homelab` user with the host's `docker.sock` group (that GID
-varies per host and can't be baked into the image), then drops to that user
-via `su-exec` before running any application code.
+Docker access is isolated: only the `docker-agent` service mounts
+`/var/run/docker.sock` (read-only filesystem, no capabilities, no published
+port). The backend talks to it over the internal network with HMAC-signed,
+single-use requests, and the agent only implements list / logs /
+start-stop-restart-pause-unpause / image digest. Set `AGENT_KEY`
+(`openssl rand -hex 32`) in `.env` for both services.
 
 ## Local development (without Docker)
 
