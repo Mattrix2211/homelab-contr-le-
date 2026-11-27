@@ -7,6 +7,10 @@ import { automationRulesRepo, type AutomationRuleRow } from "../db/repo.js";
 import { getSnapshot } from "./monitoring.js";
 import { runAction, ACTIONS, dispatchAction } from "./actions.js";
 
+// Rules run with a fixed least-privilege role, independent of whoever created
+// them (and of that person later being demoted or deleted: deleting the author
+// also disables the rule, see usersRepo.remove).
+const AUTOMATION_ROLE = "operator" as const;
 const CRITICAL_STATUSES = new Set(["offline"]);
 const DEGRADED_STATUSES = new Set(["offline", "degraded", "warning"]);
 
@@ -44,7 +48,8 @@ async function evaluateRule(rule: AutomationRuleRow): Promise<void> {
   automationRulesRepo.markTriggered(rule.id);
   try {
     await runAction(
-      { userId: null, userDisplayName: `Automation: ${rule.name}`, userRole: "admin" },
+      // Explicit, bounded identity: never admin. Levels 1-2 only need operator.
+      { userId: null, userDisplayName: `Automation: ${rule.name}`, userRole: AUTOMATION_ROLE },
       rule.action_key,
       rule.action_target,
       { automationRuleId: rule.id },

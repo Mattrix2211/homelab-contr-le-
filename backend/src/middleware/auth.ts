@@ -44,7 +44,7 @@ export function loadAuth(req: Request, _res: Response, next: NextFunction) {
     if (!user) return next();
 
     req.auth = {
-      user: { id: user.id, email: user.email, role: user.role, display_name: user.display_name },
+      user: { id: user.id, email: user.email, role: user.role, display_name: user.display_name, tech_scope: user.tech_scope },
       session,
     };
   } catch {

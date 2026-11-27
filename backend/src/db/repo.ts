@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "./client.js";
 
 export type Role = "viewer" | "operator" | "admin";
+export type TechScope = "all" | "restricted";
 
 export interface UserRow {
   id: string;
@@ -9,6 +10,7 @@ export interface UserRow {
   password_hash: string;
   role: Role;
   display_name: string;
+  tech_scope: TechScope;
   created_at: string;
   last_login_at: string | null;
 }
@@ -30,12 +32,15 @@ export const usersRepo = {
   list(): UserRow[] {
     return db.prepare("SELECT * FROM users ORDER BY created_at").all() as UserRow[];
   },
-  create(email: string, passwordHash: string, role: Role, displayName: string): string {
+  create(email: string, passwordHash: string, role: Role, displayName: string, techScope: TechScope = "all"): string {
     const id = randomUUID();
     db.prepare(
-      `INSERT INTO users (id, email, password_hash, role, display_name) VALUES (?, ?, ?, ?, ?)`
-    ).run(id, email, passwordHash, role, displayName);
+      `INSERT INTO users (id, email, password_hash, role, display_name, tech_scope) VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(id, email, passwordHash, role, displayName, techScope);
     return id;
+  },
+  setTechScope(id: string, scope: TechScope) {
+    db.prepare("UPDATE users SET tech_scope = ? WHERE id = ?").run(scope, id);
   },
   setRole(id: string, role: Role) {
     db.prepare("UPDATE users SET role = ? WHERE id = ?").run(role, id);
@@ -50,6 +55,10 @@ export const usersRepo = {
   remove(id: string) {
     const tx = db.transaction(() => {
       db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
+      db.prepare("DELETE FROM user_preferences WHERE user_id = ?").run(id);
+      db.prepare("DELETE FROM resource_grants WHERE user_id = ?").run(id);
+      // A rule must not outlive the identity that authored it.
+      db.prepare("UPDATE automation_rules SET enabled = 0 WHERE created_by = ?").run(id);
       db.prepare("UPDATE audit_log SET user_id = NULL WHERE user_id = ?").run(id);
       db.prepare("UPDATE quick_actions SET created_by = NULL WHERE created_by = ?").run(id);
       db.prepare("UPDATE backups SET created_by = NULL WHERE created_by = ?").run(id);
@@ -89,6 +98,9 @@ export const sessionsRepo = {
   },
   delete(id: string) {
     db.prepare("DELETE FROM sessions WHERE id = ?").run(id);
+  },
+  deleteByUser(userId: string): number {
+    return db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId).changes;
   },
   deleteExpired() {
     db.prepare("DELETE FROM sessions WHERE expires_at < datetime('now')").run();
@@ -381,5 +393,29 @@ export const quickActionsRepo = {
   },
   remove(id: string) {
     db.prepare("DELETE FROM quick_actions WHERE id = ?").run(id);
+  },
+};
+
+export type ResourceType = "host" | "service" | "container";
+export type GrantLevel = "view" | "operate";
+export interface ResourceGrantRow {
+  user_id: string;
+  resource_type: ResourceType;
+  resource_id: string;
+  level: GrantLevel;
+}
+
+export const grantsRepo = {
+  listForUser(userId: string): ResourceGrantRow[] {
+    return db.prepare("SELECT user_id, resource_type, resource_id, level FROM resource_grants WHERE user_id = ?").all(userId) as ResourceGrantRow[];
+  },
+  // Replaces the whole grant set atomically (the admin UI edits it as one form).
+  replaceForUser(userId: string, grants: Array<{ resourceType: ResourceType; resourceId: string; level: GrantLevel }>) {
+    const tx = db.transaction(() => {
+      db.prepare("DELETE FROM resource_grants WHERE user_id = ?").run(userId);
+      const ins = db.prepare("INSERT OR REPLACE INTO resource_grants (user_id, resource_type, resource_id, level) VALUES (?, ?, ?, ?)");
+      for (const g of grants) ins.run(userId, g.resourceType, g.resourceId, g.level);
+    });
+    tx();
   },
 };

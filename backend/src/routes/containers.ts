@@ -3,15 +3,17 @@ import { z } from "zod";
 import { getSnapshot, refreshSnapshot } from "../engines/monitoring.js";
 import { getContainerLogs, performContainerAction, type ContainerAction } from "../integrations/docker.js";
 import { runAction } from "../engines/actions.js";
+import { canOperateContainer, canViewContainer, filterSnapshot } from "../engines/authz.js";
 
 export const containersRouter = Router();
 
-containersRouter.get("/", (_req, res) => {
-  const snapshot = getSnapshot();
+containersRouter.get("/", (req, res) => {
+  const snapshot = filterSnapshot(req.auth!.user, getSnapshot());
   res.json({ containers: snapshot.containers, generatedAt: snapshot.generatedAt });
 });
 
 containersRouter.get("/:id/logs", async (req, res) => {
+  if (!canViewContainer(req.auth!.user, getSnapshot(), req.params.id)) return res.status(404).json({ error: "not_found" });
   try {
     const tail = Number(req.query.tail ?? 200);
     const logs = await getContainerLogs(req.params.id, Number.isFinite(tail) ? tail : 200);
@@ -37,6 +39,11 @@ containersRouter.post("/:id/actions", async (req, res) => {
   const parsed = actionSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
   if (!req.auth) return res.status(401).json({ error: "unauthenticated" });
+
+  if (!canViewContainer(req.auth.user, getSnapshot(), req.params.id)) return res.status(404).json({ error: "not_found" });
+  if (req.auth.user.role !== "viewer" && !canOperateContainer(req.auth.user, getSnapshot(), req.params.id)) {
+    return res.status(403).json({ error: "scope_restricted" });
+  }
 
   const { action } = parsed.data;
   const actionKey = ACTION_KEY[action];

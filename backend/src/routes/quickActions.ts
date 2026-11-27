@@ -11,7 +11,8 @@ export const quickActionsRouter = Router();
 // signed-in user on the Cockpit) - curating the list is an admin action even
 // though *running* one only requires the action's own minRole (checked by
 // runAction below), same as automation rules and notification channels.
-quickActionsRouter.get("/", (_req, res) => {
+quickActionsRouter.get("/", (req, res) => {
+  if (req.auth!.user.tech_scope !== "all") return res.json({ quickActions: [] });
   const quickActions = quickActionsRepo.list().map((qa) => ({
     ...qa,
     level: ACTIONS[qa.action_key]?.level ?? 2,
@@ -42,6 +43,7 @@ quickActionsRouter.delete("/:id", requireRole("admin"), (req, res) => {
 
 quickActionsRouter.post("/:id/run", async (req, res) => {
   if (!req.auth) return res.status(401).json({ error: "unauthenticated" });
+  if (req.auth.user.tech_scope !== "all") return res.status(403).json({ error: "scope_restricted" });
   const quickAction = quickActionsRepo.findById(req.params.id);
   if (!quickAction) return res.status(404).json({ error: "not_found" });
 

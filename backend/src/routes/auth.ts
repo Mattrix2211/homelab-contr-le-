@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { sessionsRepo, usersRepo, auditRepo } from "../db/repo.js";
+import { emitRevocation } from "../engines/revocation.js";
 import { clearSessionCookie, issueSessionCookie, requireAuth } from "../middleware/auth.js";
 
 export const authRouter = Router();
@@ -58,7 +59,7 @@ authRouter.post("/login", loginLimiter, (req, res) => {
   });
 
   res.json({
-    user: { id: user.id, email: user.email, role: user.role, displayName: user.display_name },
+    user: { id: user.id, email: user.email, role: user.role, displayName: user.display_name, techScope: user.tech_scope },
     csrfToken,
   });
 });
@@ -66,6 +67,7 @@ authRouter.post("/login", loginLimiter, (req, res) => {
 authRouter.post("/logout", requireAuth, (req, res) => {
   if (req.auth) {
     sessionsRepo.delete(req.auth.session.id);
+    emitRevocation({ sessionId: req.auth.session.id });
     auditRepo.record({
       userId: req.auth.user.id,
       userDisplayName: req.auth.user.display_name,
@@ -86,6 +88,7 @@ authRouter.get("/me", (req, res) => {
       email: req.auth.user.email,
       role: req.auth.user.role,
       displayName: req.auth.user.display_name,
+      techScope: req.auth.user.tech_scope,
     },
     csrfToken: req.auth.session.csrf_token,
   });

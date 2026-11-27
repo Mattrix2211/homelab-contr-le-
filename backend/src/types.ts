@@ -3,7 +3,7 @@ import type { Role, UserRow, SessionRow } from "./db/repo.js";
 export type { Role };
 
 export interface AuthContext {
-  user: Pick<UserRow, "id" | "email" | "role" | "display_name">;
+  user: Pick<UserRow, "id" | "email" | "role" | "display_name" | "tech_scope">;
   session: SessionRow;
 }
 

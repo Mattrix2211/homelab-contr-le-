@@ -1,9 +1,10 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { requireRole } from "../middleware/auth.js";
-import { usersRepo } from "../db/repo.js";
+import { auditRepo, grantsRepo, sessionsRepo, usersRepo } from "../db/repo.js";
+import { emitRevocation } from "../engines/revocation.js";
 
 export const configRouter = Router();
 
@@ -31,6 +32,8 @@ configRouter.get("/users", requireRole("admin"), (_req, res) => {
     role: u.role,
     displayName: u.display_name,
     lastLoginAt: u.last_login_at,
+    techScope: u.tech_scope,
+    grants: grantsRepo.listForUser(u.id).map((g) => ({ resourceType: g.resource_type, resourceId: g.resource_id, level: g.level })),
   }));
   res.json({ users });
 });
@@ -40,6 +43,9 @@ const createUserSchema = z.object({
   password: z.string().min(8).max(200),
   role: z.enum(["viewer", "operator", "admin"]),
   displayName: z.string().min(1).max(80),
+  // Deny by default: a non-admin account created from the UI sees no
+  // technical resource until grants are added. Admins are always 'all'.
+  techScope: z.enum(["all", "restricted"]).optional(),
 });
 
 configRouter.post("/users", requireRole("admin"), (req, res) => {
@@ -52,7 +58,9 @@ configRouter.post("/users", requireRole("admin"), (req, res) => {
   }
 
   const passwordHash = bcrypt.hashSync(password, 12);
-  const id = usersRepo.create(email, passwordHash, role, displayName);
+  const techScope = role === "admin" ? "all" : (parsed.data.techScope ?? "restricted");
+  const id = usersRepo.create(email, passwordHash, role, displayName, techScope);
+  audit(req, "user.create", email, { role, techScope });
   res.status(201).json({ id });
 });
 
@@ -70,6 +78,9 @@ configRouter.patch("/users/:id/role", requireRole("admin"), (req, res) => {
   }
 
   usersRepo.setRole(target.id, parsed.data.role);
+  if (parsed.data.role === "admin") usersRepo.setTechScope(target.id, "all");
+  revokeUser(target.id); // permissions changed: force a fresh login, close live sockets
+  audit(req, "user.role", target.email, { from: target.role, to: parsed.data.role });
   res.json({ ok: true });
 });
 
@@ -87,5 +98,62 @@ configRouter.delete("/users/:id", requireRole("admin"), (req, res) => {
   }
 
   usersRepo.remove(target.id);
+  emitRevocation({ userId: target.id });
+  audit(req, "user.delete", target.email);
   res.json({ ok: true });
 });
+
+const scopeSchema = z.object({
+  techScope: z.enum(["all", "restricted"]),
+  grants: z
+    .array(
+      z.object({
+        resourceType: z.enum(["host", "service", "container"]),
+        resourceId: z.string().min(1).max(200),
+        level: z.enum(["view", "operate"]),
+      })
+    )
+    .max(500),
+});
+
+configRouter.put("/users/:id/scope", requireRole("admin"), (req, res) => {
+  const parsed = scopeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  const target = usersRepo.findById(req.params.id);
+  if (!target) return res.status(404).json({ error: "not_found" });
+  if (target.role === "admin" && parsed.data.techScope !== "all") {
+    return res.status(400).json({ error: "admin_scope_must_be_all" });
+  }
+  usersRepo.setTechScope(target.id, parsed.data.techScope);
+  grantsRepo.replaceForUser(target.id, parsed.data.grants);
+  // Live sockets recompute their view on the next push; closing them here
+  // makes the change effective immediately.
+  emitRevocation({ userId: target.id });
+  audit(req, "user.scope", target.email, { techScope: parsed.data.techScope, grants: parsed.data.grants.length });
+  res.json({ ok: true });
+});
+
+configRouter.post("/users/:id/revoke-sessions", requireRole("admin"), (req, res) => {
+  const target = usersRepo.findById(req.params.id);
+  if (!target) return res.status(404).json({ error: "not_found" });
+  const revoked = revokeUser(target.id);
+  audit(req, "user.revoke-sessions", target.email, { revoked });
+  res.json({ ok: true, revoked });
+});
+
+function revokeUser(userId: string): number {
+  const n = sessionsRepo.deleteByUser(userId);
+  emitRevocation({ userId });
+  return n;
+}
+
+function audit(req: Request, action: string, target: string, params?: Record<string, unknown>) {
+  auditRepo.record({
+    userId: req.auth?.user.id ?? null,
+    userDisplayName: req.auth?.user.display_name ?? "system",
+    action,
+    target,
+    params,
+    result: "success",
+  });
+}

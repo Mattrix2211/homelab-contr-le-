@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { getSnapshot } from "../engines/monitoring.js";
+import { filterSnapshot } from "../engines/authz.js";
 
 export const searchRouter = Router();
 
@@ -20,7 +21,7 @@ searchRouter.get("/", (req, res) => {
   const q = String(req.query.q ?? "").trim().toLowerCase();
   if (!q) return res.json({ hosts: [], services: [], containers: [], pages: [] });
 
-  const snapshot = getSnapshot();
+  const snapshot = filterSnapshot(req.auth!.user, getSnapshot());
   const hosts = snapshot.hosts.filter(
     (h) => h.name.toLowerCase().includes(q) || h.ip.toLowerCase().includes(q)
   );
@@ -29,6 +30,8 @@ searchRouter.get("/", (req, res) => {
     (c) => c.name.toLowerCase().includes(q) || c.image.toLowerCase().includes(q) || c.ports.some((p) => p.includes(q))
   );
   const pages = PAGES.filter((p) => p.label.toLowerCase().includes(q));
+  // Pages of full-scope-only modules are not suggested to restricted accounts.
+  const allowedPages = req.auth!.user.tech_scope === "all" ? pages : pages.filter((p) => ["cockpit", "infrastructure", "services", "settings"].includes(p.id));
 
-  res.json({ hosts, services, containers, pages });
+  res.json({ hosts, services, containers, pages: allowedPages });
 });

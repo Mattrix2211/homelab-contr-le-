@@ -6,7 +6,7 @@ import { db, runMigrations } from '../backend/src/db/client.js';
 import { usersRepo } from '../backend/src/db/repo.js';
 it('applies every migration once and enforces transactions and foreign keys', () => {
  runMigrations(); runMigrations();
- expect(db.prepare('SELECT count(*) n FROM _migrations').get()).toEqual({n:3});
+ expect(db.prepare('SELECT count(*) n FROM _migrations').get()).toEqual({n:4});
  expect(db.prepare('PRAGMA table_info(user_preferences)').all().some((r:any)=>r.name==='display_settings')).toBe(true);
  expect(()=>db.prepare('INSERT INTO user_preferences(user_id) VALUES (?)').run('missing')).toThrow();
  expect(()=>db.transaction(()=>{usersRepo.create('rollback@example.invalid','fake','viewer','rollback');throw new Error('abort');})()).toThrow('abort');
@@ -25,9 +25,10 @@ it('backs up a live WAL database, persists across processes and restores its sna
  expect(restored.prepare("SELECT display_name FROM users WHERE email='backup@example.invalid'").get()).toEqual({display_name:'Before'});
  } finally {restored.close();}
 });
-it('characterizes historical deletion defect: preferences prevent user deletion (L1-B follow-up)', () => {
+it('deletes a user that owns preferences (historical FK defect fixed in L1-B)', () => {
  const id=usersRepo.create('historical@example.invalid','fake','viewer','Historical');
  db.prepare('INSERT INTO user_preferences(user_id) VALUES (?)').run(id);
- expect(()=>usersRepo.remove(id)).toThrow(/FOREIGN KEY/);
- expect(usersRepo.findById(id)).toBeDefined();
+ expect(()=>usersRepo.remove(id)).not.toThrow();
+ expect(usersRepo.findById(id)).toBeUndefined();
+ expect(db.prepare('SELECT count(*) n FROM user_preferences WHERE user_id=?').get(id)).toEqual({n:0});
 });

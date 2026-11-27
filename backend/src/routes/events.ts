@@ -13,11 +13,13 @@ function clampLimit(raw: unknown, fallback: number, cap: number): number {
 }
 
 eventsRouter.get("/", (req, res) => {
+  if (req.auth!.user.tech_scope !== "all") return res.json({ events: [] });
   const limit = clampLimit(req.query.limit, 200, 500);
   res.json({ events: eventsRepo.list(limit) });
 });
 
-eventsRouter.get("/alerts", (_req, res) => {
+eventsRouter.get("/alerts", (req, res) => {
+  if (req.auth!.user.tech_scope !== "all") return res.json({ alerts: [] });
   res.json({ alerts: eventsRepo.activeAlerts() });
 });
 
