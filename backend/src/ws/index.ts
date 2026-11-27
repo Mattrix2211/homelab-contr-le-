@@ -22,13 +22,13 @@ export function createSnapshotBroadcaster(server: HttpServer) {
   // user. Both the server-level and per-client listeners below exist only
   // to swallow that event; cleanup still happens via 'close'.
   wss.on("error", (err) => {
-    // eslint-disable-next-line no-console
+
     console.error("[ws] server error", err);
   });
 
   wss.on("connection", (ws, req) => {
     ws.on("error", (err) => {
-      // eslint-disable-next-line no-console
+
       console.error("[ws] client error", err);
     });
 
@@ -60,7 +60,7 @@ export function createSnapshotBroadcaster(server: HttpServer) {
         if (client.readyState !== client.OPEN) continue;
         client.send(payload, (err) => {
           if (err) {
-            // eslint-disable-next-line no-console
+
             console.error("[ws] send failed", err);
           }
         });

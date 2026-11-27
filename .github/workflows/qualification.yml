@@ -1,0 +1,45 @@
+name: Master Dashboard qualification
+on:
+  push:
+    branches: [develop/master-dashboard]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: npm run qualify
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report
+      - name: Build backend image
+        run: docker build -t master-dashboard-test ./backend
+      - name: Start isolated backend (no network, no socket, ephemeral data)
+        run: |
+          docker run -d --name md-test --network none --tmpfs /data:rw,mode=1777 -e DOCKER_ENABLED=false -e UPDATE_CHECK_ENABLED=false -e ANOMALY_DETECTION_ENABLED=false -e JWT_SECRET=fictional-ci-key -e ADMIN_PASSWORD=fictional-ci-password master-dashboard-test
+          sleep 5
+          docker exec md-test node -e "fetch('http://127.0.0.1:4000/api/health').then(async r=>{if(!r.ok || !(await r.json()).ok)process.exit(1)}).catch(()=>process.exit(1))"
+      - name: Container logs and cleanup
+        if: always()
+        run: |
+          docker logs md-test || true
+          docker rm -f md-test || true

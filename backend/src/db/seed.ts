@@ -16,6 +16,5 @@ export function seedAdmin() {
      VALUES (?, ?, ?, 'admin', 'Admin')`
   ).run(id, env.adminEmail, passwordHash);
 
-  // eslint-disable-next-line no-console
   console.log(`[db] seeded admin user ${env.adminEmail}`);
 }

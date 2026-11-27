@@ -66,7 +66,7 @@ export async function runAutomationTick(): Promise<void> {
 export function startAutomationLoop(intervalMs = 30_000): NodeJS.Timeout {
   return setInterval(() => {
     runAutomationTick().catch((err) => {
-      // eslint-disable-next-line no-console
+
       console.error("[automation] tick failed", err);
     });
   }, intervalMs);

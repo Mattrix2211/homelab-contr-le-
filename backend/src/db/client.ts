@@ -41,7 +41,7 @@ export function runMigrations() {
       db.prepare("INSERT INTO _migrations (name) VALUES (?)").run(file);
     });
     apply();
-    // eslint-disable-next-line no-console
+
     console.log(`[db] applied migration ${file}`);
   }
 }

@@ -301,7 +301,7 @@ export function startMonitoringLoop(intervalMs = 10_000, onUpdate?: (s: Snapshot
       const s = await refreshSnapshot();
       onUpdate?.(s);
     } catch (err) {
-      // eslint-disable-next-line no-console
+
       console.error("[monitoring] refresh failed", err);
     }
   };

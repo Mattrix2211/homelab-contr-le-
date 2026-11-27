@@ -1,3 +1,5 @@
+> Référentiel actuel : [Master Dashboard V2](v2/README.md). Seule la roadmap L0–L8 fait autorité. Les mentions de phases ci-dessous décrivent l’historique Homelab ; elles ne constituent plus une roadmap concurrente.
+
 # MK HomeLab Control Center — Cahier des charges fonctionnel & technique — V1
 
 > Statut : Spécification initiale

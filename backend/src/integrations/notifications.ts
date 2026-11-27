@@ -32,7 +32,7 @@ async function sendToChannel(channel: NotificationChannelRow, severity: Severity
       await sendHomeAssistant(channel.target, severity, message);
     }
   } catch (err) {
-    // eslint-disable-next-line no-console
+
     console.error(`[notifications] failed to send via ${channel.kind}/${channel.id}`, err);
   }
 }

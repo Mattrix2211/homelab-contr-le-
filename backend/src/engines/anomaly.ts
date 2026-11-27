@@ -131,7 +131,7 @@ export function startAnomalyLoop(): NodeJS.Timeout | null {
   const intervalMs = env.anomaly.intervalMinutes * 60_000;
   const tick = () => {
     refreshAnomalies().catch((err) => {
-      // eslint-disable-next-line no-console
+
       console.error("[anomaly] refresh failed", err);
     });
   };

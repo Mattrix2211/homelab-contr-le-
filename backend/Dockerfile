@@ -1,17 +1,17 @@
-FROM node:20-alpine AS build
+FROM node:22.23.5-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json* ./
-RUN npm install --omit=dev=false
+RUN npm ci --include=dev
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
 
-FROM node:20-alpine
+FROM node:22.23.5-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 RUN apk add --no-cache tini su-exec
 COPY package.json package-lock.json* ./
-RUN npm install --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY src/db/migrations ./dist/db/migrations
 COPY docker-entrypoint.sh /docker-entrypoint.sh

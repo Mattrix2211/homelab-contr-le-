@@ -1,3 +1,9 @@
+# Master Dashboard
+
+Homelab Control Center est le module technique. Qualification : `npm ci`, `npm ci --prefix backend`, `npm ci --prefix frontend`, puis `npm run qualify` sous le Node de `.nvmrc`. Parcours navigateur : `npx playwright install chromium` puis `npm run test:e2e`.
+
+> Référentiel actuel : [Master Dashboard V2](docs/v2/README.md). Seule la roadmap L0–L8 fait autorité. Les mentions de phases ci-dessous décrivent l’historique Homelab ; elles ne constituent plus une roadmap concurrente.
+
 # MK HomeLab Control Center
 
 A personal cockpit for a home lab: **Monitor → Understand → Act**, from one

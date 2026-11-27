@@ -14,3 +14,7 @@ tsconfig.tsbuildinfo
 
 # Local Claude Code agent worktree scaffolding - never project content.
 .claude/
+
+playwright-report/
+test-results/
+coverage/

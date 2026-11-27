@@ -43,7 +43,7 @@ export function startUpdatesLoop(): NodeJS.Timeout | null {
   const intervalMs = env.updates.intervalMinutes * 60_000;
   const tick = () => {
     refreshUpdatesCache().catch((err) => {
-      // eslint-disable-next-line no-console
+
       console.error("[updates] refresh failed", err);
     });
   };
