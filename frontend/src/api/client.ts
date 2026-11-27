@@ -13,6 +13,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   insufficient_role: "Droits insuffisants pour cette action",
   csrf_token_invalid: "Session invalide, rechargez la page",
   not_found: "Élément introuvable",
+  scope_restricted: "Accès non autorisé pour ce compte",
+  admin_scope_must_be_all: "Un administrateur a toujours un accès complet",
   unknown_action: "Action inconnue",
   email_already_exists: "Cet e-mail est déjà utilisé",
   cannot_delete_self: "Vous ne pouvez pas supprimer votre propre compte",
@@ -64,6 +66,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // ignore parse failure
     }
+    // A revoked/expired session mid-use: let the auth store drop the user and cache.
+    if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event("auth:expired"));
     throw new ApiError(res.status, message);
   }
 
@@ -75,6 +79,8 @@ export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
+  put: <T>(path: string, body?: unknown) =>
+    request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),

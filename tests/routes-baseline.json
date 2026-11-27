@@ -145,6 +145,16 @@
     "backend/src/routes/config.ts"
   ],
   [
+    "PUT",
+    "/api/config/users/:id/scope",
+    "backend/src/routes/config.ts"
+  ],
+  [
+    "POST",
+    "/api/config/users/:id/revoke-sessions",
+    "backend/src/routes/config.ts"
+  ],
+  [
     "GET",
     "/api/search",
     "backend/src/routes/search.ts"

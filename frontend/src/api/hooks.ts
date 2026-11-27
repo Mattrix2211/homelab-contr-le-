@@ -3,6 +3,9 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
   Role,
+  TechScope,
+  ResourceGrant,
+  ManagedUser,
   HostStatus,
   ServiceStatus,
   ContainerInfo,
@@ -436,7 +439,7 @@ export function useIntegrationsConfig(enabled: boolean) {
 export function useUsersList(enabled: boolean) {
   return useQuery({
     queryKey: ["config", "users"],
-    queryFn: () => api.get<{ users: { id: string; email: string; role: string; displayName: string; lastLoginAt: string | null }[] }>(
+    queryFn: () => api.get<{ users: ManagedUser[] }>(
       "/config/users"
     ),
     enabled,
@@ -446,7 +449,7 @@ export function useUsersList(enabled: boolean) {
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { email: string; password: string; role: Role; displayName: string }) =>
+    mutationFn: (input: { email: string; password: string; role: Role; displayName: string; techScope?: TechScope }) =>
       api.post("/config/users", input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["config", "users"] }),
   });
@@ -457,6 +460,21 @@ export function useSetUserRole() {
   return useMutation({
     mutationFn: ({ id, role }: { id: string; role: Role }) => api.patch(`/config/users/${id}/role`, { role }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["config", "users"] }),
+  });
+}
+
+export function useSetUserScope() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, techScope, grants }: { id: string; techScope: TechScope; grants: ResourceGrant[] }) =>
+      api.put(`/config/users/${id}/scope`, { techScope, grants }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["config", "users"] }),
+  });
+}
+
+export function useRevokeUserSessions() {
+  return useMutation({
+    mutationFn: (id: string) => api.post<{ ok: true; revoked: number }>(`/config/users/${id}/revoke-sessions`),
   });
 }
 

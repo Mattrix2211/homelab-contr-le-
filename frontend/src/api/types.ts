@@ -75,6 +75,25 @@ export interface CurrentUser {
   email: string;
   role: Role;
   displayName: string;
+  techScope: TechScope;
+}
+
+export type TechScope = "all" | "restricted";
+export type GrantLevel = "view" | "operate";
+export type GrantResourceType = "host" | "service" | "container";
+export interface ResourceGrant {
+  resourceType: GrantResourceType;
+  resourceId: string;
+  level: GrantLevel;
+}
+export interface ManagedUser {
+  id: string;
+  email: string;
+  role: Role;
+  displayName: string;
+  lastLoginAt: string | null;
+  techScope: TechScope;
+  grants: ResourceGrant[];
 }
 
 export interface ProxmoxGuest {

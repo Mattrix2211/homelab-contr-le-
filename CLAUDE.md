@@ -1,5 +1,40 @@
 # CLAUDE.md
 
+## Règles permanentes — Master Dashboard (reprise 2026-11)
+
+Le projet évolue de « HomeLab Control Center » vers **Master Dashboard** (gestion globale du foyer :
+finances, alimentation, organisation, maison/énergie, immobilier, véhicules, animaux, contrats ;
+Homelab devient un module). Même dépôt, historique conservé, branche de travail `develop/master-dashboard`.
+
+- **Rôles** : le PO définit/valide le structurant ; je suis Lead Dev/Architecte et décide seul des choix
+  techniques courants. Solliciter le PO seulement pour : changement de périmètre, architecture structurante,
+  risque sur les données, action irréversible, blocage externe, déploiement production.
+- **Livraison** : incréments verticaux (1 socle → 2 finances/Actual Budget → 3 alimentation/Grocy+Mealie+BonApp →
+  4 organisation/CalDAV → 5 foyer complet + automatisations → 6 consolidation). Pas de nouveaux cahiers des
+  charges ni audits redondants ; `docs/v2/` est le référentiel (ne pas le relire en entier).
+- **Une fonctionnalité est livrée** quand son parcours est réellement utilisable : accessible depuis l'UI,
+  persistée, permissions serveur, design system commun, configurable sans code, erreurs gérées, mobile,
+  testée. Jamais de faux boutons/pages vides/simulations présentées comme définitives.
+- **Configuration sans code** : tout réglage courant (modules, intégrations, secrets, fréquences, seuils,
+  utilisateurs, notifications, automatisations, apparence) se fait dans l'UI ; ne pas coder en dur les besoins du foyer.
+- **Sécurité** : refus par défaut, contrôles côté serveur, secrets jamais exposés au frontend, admin technique ≠
+  accès aux données privées d'un autre utilisateur, automatisations avec identité explicite (jamais admin),
+  pas d'accès direct illimité au socket Docker à terme (L1-D). Une intégration HS ne doit jamais faire tomber l'app.
+- **Autorisation technique (L1-B)** : `engines/authz.ts` ; rôle (quoi) × `users.tech_scope`/`resource_grants` (quoi
+  précisément). Tout nouveau routeur technique est monté avec `requireFullTech` tant qu'il n'a pas de modèle par
+  ressource. Toute nouvelle diffusion (WS, recherche, notifications) filtre par utilisateur.
+- **Intégrations externes** : réutiliser (repo → SDK officiel → lib éprouvée → code sous licence → spécifique),
+  documenter la provenance. Ne pas distinguer « testé sur mock » de « qualifié en réel » : le dire.
+- **Tests** : conserver la CI ; ajouter des tests proportionnés (sécurité, permissions, intégrité, migrations,
+  sync, calculs financiers, stocks). `npm run qualify` (lint+typecheck+build+vitest). E2E : `npm run test:e2e`
+  (en conteneur cloud, utiliser un `executablePath` vers `/opt/pw-browsers/chromium`).
+- **Git** : commits cohérents et réguliers, push sur `develop/master-dashboard`, pas de force push, pas de merge
+  dans `main` ni de déploiement sans autorisation. Nouvelle migration = nouveau fichier `NNN_*.sql`.
+- **Docs** : `docs/PROGRESS.md` est l'unique suivi (état, prochaines tâches, risques) ; ne pas créer un rapport par tâche.
+- **Comptes rendus** : format Réalisé / Qualification / Git / Blocages / Suite ; jamais de pourcentage d'avancement inventé.
+
+---
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is

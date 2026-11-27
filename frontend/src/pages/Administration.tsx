@@ -1,10 +1,14 @@
-import { useState, type CSSProperties } from "react";
+import { Fragment, useState, type CSSProperties } from "react";
 import { useAuth } from "../store/auth";
 import {
   useIntegrationsConfig,
   useUsersList,
   useCreateUser,
   useSetUserRole,
+  useSetUserScope,
+  useRevokeUserSessions,
+  useHosts,
+  useServices,
   useRemoveUser,
   useQuickActionsList,
   useRemoveQuickAction,
@@ -21,7 +25,7 @@ import {
   useProxmoxGuests,
   useBackups,
 } from "../api/hooks";
-import type { Role } from "../api/types";
+import type { Role, ManagedUser, ResourceGrant, GrantLevel, TechScope } from "../api/types";
 import { StatusBadge } from "../components/StatusBadge";
 import { EmptyState } from "../components/EmptyState";
 import { useToast } from "../store/toast";
@@ -370,6 +374,8 @@ function UsersPanel() {
   const createUser = useCreateUser();
   const setRole = useSetUserRole();
   const removeUser = useRemoveUser();
+  const revoke = useRevokeUserSessions();
+  const [editing, setEditing] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -450,9 +456,14 @@ function UsersPanel() {
         </div>
       )}
 
+      <p className="text-tertiary" style={{ fontSize: 12, margin: "0 0 12px" }}>
+        Les nouveaux comptes non administrateurs démarrent sans accès : ouvrez « Accès » pour leur donner des machines ou services.
+      </p>
+
       <div className="row-list">
         {users.map((u) => (
-          <div className="row" key={u.id}>
+          <Fragment key={u.id}>
+          <div className="row">
             <span className="row__primary">
               {u.displayName}
               <div className="row__secondary">{u.email}</div>
@@ -474,8 +485,102 @@ function UsersPanel() {
             >
               Supprimer
             </button>
+            {u.role !== "admin" && (
+              <button className="btn btn--sm btn--ghost" onClick={() => setEditing(editing === u.id ? null : u.id)}>
+                Accès{u.techScope === "restricted" ? ` (${u.grants.length})` : " : tout"}
+              </button>
+            )}
+            <button
+              className="btn btn--sm btn--ghost"
+              disabled={u.id === currentUser?.id}
+              onClick={async () => {
+                try {
+                  const r = await revoke.mutateAsync(u.id);
+                  push("success", `${r.revoked} session(s) fermée(s)`);
+                } catch (err) {
+                  push("error", err instanceof Error ? err.message : "Échec");
+                }
+              }}
+            >
+              Déconnecter
+            </button>
           </div>
+          {editing === u.id && <AccessEditor user={u} onDone={() => setEditing(null)} />}
+          </Fragment>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// Per-resource technical access for one account (deny by default when restricted).
+function AccessEditor({ user, onDone }: { user: ManagedUser; onDone: () => void }) {
+  const { data: hosts } = useHosts();
+  const { data: services } = useServices();
+  const save = useSetUserScope();
+  const { push } = useToast();
+  const [scope, setScope] = useState<TechScope>(user.techScope);
+  const [levels, setLevels] = useState<Record<string, GrantLevel | "">>(() => {
+    const m: Record<string, GrantLevel | ""> = {};
+    for (const g of user.grants) m[`${g.resourceType}:${g.resourceId}`] = g.level;
+    return m;
+  });
+
+  const items = [
+    ...(hosts?.hosts ?? []).map((h) => ({ key: `host:${h.id}`, label: `Machine · ${h.name}` })),
+    ...(services?.services ?? []).map((s) => ({ key: `service:${s.id}`, label: `Service · ${s.name}` })),
+  ];
+
+  async function submit() {
+    const grants: ResourceGrant[] = Object.entries(levels)
+      .filter(([, lvl]) => lvl)
+      .map(([key, lvl]) => {
+        const [resourceType, ...rest] = key.split(":");
+        return { resourceType: resourceType as ResourceGrant["resourceType"], resourceId: rest.join(":"), level: lvl as GrantLevel };
+      });
+    try {
+      await save.mutateAsync({ id: user.id, techScope: scope, grants: scope === "all" ? [] : grants });
+      push("success", "Accès enregistrés");
+      onDone();
+    } catch (err) {
+      push("error", err instanceof Error ? err.message : "Impossible d’enregistrer");
+    }
+  }
+
+  return (
+    <div style={{ padding: "8px 12px 16px", borderLeft: "2px solid var(--color-border)", marginLeft: 8 }}>
+      <label style={{ display: "block", marginBottom: 8, fontSize: 13 }}>
+        Périmètre technique{" "}
+        <select value={scope} onChange={(e) => setScope(e.target.value as TechScope)} style={selectStyle}>
+          <option value="restricted">Restreint (uniquement ce qui est coché)</option>
+          <option value="all">Complet (toute l’infrastructure)</option>
+        </select>
+      </label>
+      {scope === "restricted" && (
+        <div className="row-list" style={{ maxHeight: 260, overflow: "auto" }}>
+          {items.length === 0 && <div className="text-tertiary" style={{ fontSize: 12 }}>Aucune machine ni service détecté.</div>}
+          {items.map((it) => (
+            <div className="row" key={it.key}>
+              <span className="row__primary">{it.label}</span>
+              <select
+                value={levels[it.key] ?? ""}
+                onChange={(e) => setLevels((m) => ({ ...m, [it.key]: e.target.value as GrantLevel | "" }))}
+                style={{ ...selectStyle, fontSize: 12 }}
+              >
+                <option value="">Aucun accès</option>
+                <option value="view">Lecture</option>
+                <option value="operate">Contrôle</option>
+              </select>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-tertiary" style={{ fontSize: 12 }}>
+        « Contrôle » permet d’agir uniquement si le rôle est Opérateur. Une machine accordée couvre ses services et conteneurs.
+      </p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button className="btn btn--sm btn--primary" onClick={submit} disabled={save.isPending}>Enregistrer</button>
+        <button className="btn btn--sm btn--ghost" onClick={onDone}>Annuler</button>
       </div>
     </div>
   );
