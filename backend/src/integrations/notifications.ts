@@ -51,5 +51,5 @@ export function dispatchAlert(input: { severity: "warning" | "critical"; source:
 
 // Rejects on any delivery failure so the admin UI never shows a false success.
 export async function sendTestNotification(channel: NotificationChannelRow): Promise<void> {
-  await sendToChannel(channel, "info", "administration", "Notification de test de MK HomeLab Control Center.");
+  await sendToChannel(channel, "info", "administration", "Notification de test de Master Dashboard.");
 }
