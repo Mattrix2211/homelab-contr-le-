@@ -1,8 +1,9 @@
 # Master Dashboard — suivi d'avancement
 
-Unique fichier de suivi (état réel, pas d'estimation en %). Dernière mise à jour : 2026-11-27.
+Unique fichier de suivi (état réel, pas d'estimation en %). Dernière mise à jour : 2026-11-28.
 Distinction utilisée : **implémenté** (code), **testé** (tests automatisés exécutés), **qualifié réel** (validé sur
-l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastructure réelle du foyer.
+l'intégration réelle). La section « Qualification » dit précisément ce qui l'est (instances locales réelles : Grocy, Mealie, Actual Budget) et ce qui ne
+l'est pas (CalDAV/iCloud, Home Assistant, agent Docker sur un vrai démon, Proxmox/TrueNAS/AdGuard/NPM : simulateurs ou non testés).
 
 ## Terminé (implémenté + testé en CI/local)
 - L0, L0-B, L1-A acceptés. **L1-B/C/D** livrés (autorisation par ressource, WS filtré, coffre de secrets, agent Docker isolé) — voir `git log`.
@@ -34,12 +35,10 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
   les nouveaux modules ; exécution avec les droits *actuels* de l'auteur (désactivation + audit sinon), idempotence par clé
   (règle × occurrence × période), simulation sans effet, historique ; testé (6 cas). Les règles Homelab (service/hôte → action
   technique) restent dans leur moteur existant, réservé au périmètre technique complet.
-  jalons, budget et avancement, widget d'accueil ; espaces privé/commun ; testé (8 cas). **Calendrier Apple (CalDAV) : non
-  fait** — prochaine tranche (lecture d'abord).
 - **Véhicules / Animaux / Immobilier** : un seul moteur « actifs » (`engines/assets.ts`, migration 012, `/api/assets`), accès par
   `canAccessSpace` avec le module du type d'actif ; métriques (consommation, coût/km, TCO, poids/tendance, rendement brut,
   trésorerie nette), échéances (`assetDues` pour le calendrier Organisation), écriture optionnelle et idempotente dans
-  Finances ; UI mobile/clair/sombre ; testé (`tests/assets.test.ts`, 15 cas) ; seed et captures de démo (non régénérées).
+  Finances ; UI mobile/clair/sombre ; testé (`tests/assets.test.ts`, 15 cas) ; seed et captures de démo régénérées.
 - **Maison & énergie** (module `home`, au-dessus de l'intégration Home Assistant existante) : sélection graphique des entités
   (pièce, nom, « pilotable »), tableau de bord par pièce (indisponible / ancien / introuvable affichés honnêtement), commandes
   limitées à une liste fermée (lumières, prises, volets, scènes, consigne 5–30 °C) et aux entités autorisées, toutes auditées ;
@@ -68,6 +67,12 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
 - **Accessibilité automatisée** : axe-core (dev) sur Accueil/Calendrier/Paramètres en clair/sombre + débordement 320/375/430 px.
   Tolérance limitée à 2 comportements amont de Calendar Card Pro (aria-required-children de ses lignes mois ; jours d'un autre mois
   volontairement estompés). Ce n'est PAS une preuve de conformité WCAG ; pas de WebKit dans l'environnement (recette iPhone réelle à faire).
+- **Installation / bêta** : `scripts/install.sh` (secrets générés, `.env` 600, attente de santé), `update.sh` (archive des données avant mise à
+  jour) et `rollback.sh`, profil Compose `https` (Caddy 2.8.4, autorité interne ou ACME), images de base figées, `docs/INSTALL.md`,
+  recette PC/iPhone et limites dans `docs/BETA.md`. **Vérifié** : syntaxe, génération de `.env` (faux `docker`), `docker compose config`.
+  **Non exécuté sur un vrai démon Docker** (aucun dans l'environnement de développement) : à confirmer à la recette.
+- **Comptes** : changement de son propre mot de passe (courant requis, 12 caractères min., autres sessions fermées, audité, testé) ;
+  carte « Premiers pas » de l'accueil calculée sur l'état réel (mot de passe, modules, membre, intégration, sauvegarde, rappels).
 - **Galerie** : `docs/demo/` (captures réelles desktop/iPhone × sombre/clair) régénérable : `scripts/demo/seed.mjs` puis
   `scripts/demo/shots.mjs` (données fictives).
 
@@ -79,6 +84,12 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
   29/30 appels OK) ; 2 écarts réels corrigés (ids Grocy en chaîne, DELETE d'une ligne absente = 400). Non qualifié : image Docker
   officielle, Mealie 1.x / Grocy 3.x, flux complets `receive`/`planToShopping` sur serveurs réels.
 - **Actual Budget** : qualifié en réel (local, sans serveur de sync).
+- **Lighthouse** (laboratoire : build de production, émulation mobile throttlée, conteneur de dev — mesure indicative, pas une qualification) :
+  Accueil perf 56→80 (LCP 3,5→2,8 s, TBT 270→140 ms, CLS 0,58→0,25) et Finances 60→86 (LCP 3,5 s, CLS 0,49→0,05) après chargement des
+  pages à la demande, réservation d'espace et squelettes ; accessibilité 100 (Lighthouse). Objectifs LCP ≤ 2,5 s non atteints sur Finances.
+- **Balayage axe + débordement sur instance réelle** (`scripts/qualify/a11y-real.mjs`, 21 routes, onglets Finances/Alimentation, clair/sombre,
+  320/390/1280 px) : 220 problèmes initiaux → 0 après corrections (hors `aria-required-children` amont de Calendar Card Pro). Contrôle partiel.
+- **Visuel** : 5 références Playwright (`VISUAL=1`, opt-in car dépendantes de la machine), relues avant validation.
 - Captures : parcours réels dans Chromium (desktop 1280×800, iPhone 390×844 @2x) contre le vrai backend ; défauts trouvés
   et corrigés grâce à elles (axes des graphiques, indicateur « à budgéter » trompeur, onglets tronqués, lignes de stock mobiles).
 
@@ -90,9 +101,11 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
    permissions par ressource Homelab (Proxmox/TrueNAS/HA).
 4. Alimentation : ratio de portions, import de recettes, nutrition/Open Food Facts, suggestions LLM optionnelles, planificateur équilibré.
 5. CalDAV écriture (après qualification de la lecture sur iCloud réel) ; rappels poussés des événements.
-6. UX : étendre axe/débordement aux autres modules (Finances, Alimentation…), poursuivre la suppression des textes superflus, harmoniser
-   formulaires/fenêtres/filtres, comparaisons visuelles sur quelques écrans stables, WebKit + recette iPhone réelle.
-7. Bêta : assistant de première connexion, installation reproductible (compose, HTTPS), historique/renouvellement des biens, qualification réelle.
+6. UX : poursuivre la suppression des textes superflus et l'harmonisation des formulaires/fenêtres/filtres module par module (axe/débordement
+   balayés sur toutes les routes principales) ; LCP des pages lourdes ; WebKit + recette iPhone réelle.
+7. Bêta restante : historique et renouvellement automatique des échéances (véhicules/animaux/biens), fiabilisation du lien dépense ↔ Finances
+   (`finance:pending`, effets de la modification/suppression), sélecteur de foyer actif, premier démarrage sur un vrai démon Docker (INSTALL/BETA),
+   qualification des intégrations réelles (voir 1).
 
 ## Blocages
 Aucun.
