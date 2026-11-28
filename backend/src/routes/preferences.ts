@@ -67,6 +67,8 @@ const appearanceSchema = z.object({
   navHidden: z.array(z.string().max(40)).max(40),
   navOrder: z.array(z.string().max(40)).max(40),
   mobileNav: z.array(z.string().max(40)).max(3).optional(),
+  // UI preference only (which household the pages default to); it grants nothing: every request is still checked by canAccessSpace
+  activeHousehold: z.string().max(60).optional(),
 });
 
 preferencesRouter.get("/appearance", (req, res) => {

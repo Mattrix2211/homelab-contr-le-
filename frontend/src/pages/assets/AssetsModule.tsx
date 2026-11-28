@@ -1,3 +1,4 @@
+import { useSpacesInActiveHousehold } from "../../lib/activeHousehold";
 import { SpaceSelect } from "../../components/SpaceSelect";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -208,7 +209,7 @@ function Detail({ space, asset, onBack }: { space: AssetSpace; asset: Asset; onB
 export function AssetsModule({ kind }: { kind: AssetKind }) {
   const cfg = KINDS[kind];
   const { data, isLoading } = useAssetSpaces(kind);
-  const spaces = data?.spaces ?? [];
+  const spaces = useSpacesInActiveHousehold(data?.spaces ?? []);
   const [spaceId, setSpaceId] = useState<string | undefined>();
   const [openId, setOpenId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);

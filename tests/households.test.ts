@@ -137,3 +137,21 @@ describe('appearance and home layout preferences', () => {
     expect((await alice.put('/preferences/home-layout', { widgets: [{ id: 'x', visible: true, size: 'xl' }] })).status).toBe(400);
   });
 });
+
+describe('active household data', () => {
+  it('space lists carry the household id, cover every household of the member and never another one', async () => {
+    const h2 = createHousehold('Second foyer', aliceId);
+    setModuleEnabled(h2, 'organization', true); setModuleEnabled(hid, 'organization', true);
+    const alice = api(await login('alice@example.invalid'));
+    const mine = (await alice.get('/org/spaces')).body.spaces as { householdId: string; household: string }[];
+    expect(new Set(mine.map((s) => s.householdId))).toEqual(new Set([hid, h2]));
+    const out = api(await login('eve@example.invalid'));
+    const theirs = ((await out.get('/org/spaces')).body.spaces ?? []) as { householdId: string }[];
+    expect(theirs.some((s) => s.householdId === hid || s.householdId === h2)).toBe(false);
+    // the preference is only a UI default: it accepts any string and grants nothing
+    const ap = { theme: 'light', accent: '#6366f1', density: 'compact', navHidden: [], navOrder: [], activeHousehold: h2 };
+    expect((await alice.put('/preferences/appearance', ap)).status).toBe(200);
+    expect((await out.put('/preferences/appearance', { ...ap, activeHousehold: h2 })).status).toBe(200);
+    expect(((await out.get('/org/spaces')).body.spaces ?? []).length).toBe(theirs.length); // choosing someone else's household changes nothing
+  });
+});

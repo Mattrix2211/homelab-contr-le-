@@ -92,7 +92,7 @@ const ops: Record<string, (p: any) => Promise<unknown>> = {
   async importTransactions(p) {
     const rows = (p.rows as any[]).map((r) => {
       if (!DATE.test(r.date)) throw new Error("invalid_date");
-      return { account: p.accountId, date: r.date, amount: int(r.amount), payee_name: String(r.payee ?? "").slice(0, 120), imported_id: String(r.importedId), ...(r.notes ? { notes: String(r.notes).slice(0, 300) } : {}) };
+      return { account: p.accountId, date: r.date, amount: int(r.amount), payee_name: String(r.payee ?? "").slice(0, 120), imported_id: String(r.importedId), ...(r.categoryId ? { category: String(r.categoryId) } : {}), ...(r.notes ? { notes: String(r.notes).slice(0, 300) } : {}) };
     });
     const res: any = await actual.importTransactions(p.accountId, rows);
     if (res.errors?.length) throw new Error("import_failed");

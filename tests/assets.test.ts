@@ -6,6 +6,7 @@ import { runMigrations, db } from '../backend/src/db/client.js';
 import { usersRepo } from '../backend/src/db/repo.js';
 import { addMember, createHousehold, setMemberLevel, setModuleEnabled, spacesVisibleTo } from '../backend/src/engines/households.js';
 import { setFinanceEngineForTests } from '../backend/src/engines/finance/pool.js';
+import { reconcilePendingFinance, STALE_MS } from '../backend/src/engines/assetFinance.js';
 import { assetDues, petSummary, propertySummary, vehicleSummary, type RecordView } from '../backend/src/engines/assets.js';
 
 const app = createApp();
@@ -221,7 +222,7 @@ describe('finance link', () => {
     const body = { clientId: cid, kind: 'maintenance', date: '2026-03-01', amountCents: 12000, note: 'Vidange', postToFinance: { accountId: 'acc1', categoryId: 'cat1' } };
     const r1 = await as('alice').post(`/${common}/assets/${car}/records`, body);
     expect(r1.status).toBe(201); expect(r1.body.finance.status).toBe('posted');
-    expect(calls).toEqual([{ spaceId: common, op: 'addTransaction', params: expect.objectContaining({ accountId: 'acc1', amount: -12000, date: '2026-03-01', payee: 'Vidange', categoryId: 'cat1' }) }]);
+    expect(calls).toEqual([{ spaceId: common, op: 'importTransactions', params: { accountId: 'acc1', rows: [expect.objectContaining({ amount: -12000, date: '2026-03-01', payee: 'Vidange', categoryId: 'cat1', importedId: `md-asset-record:${cid}` })] } }]);
     expect(r1.body.record.ref).toBe('finance:acc1:2026-03-01');
     const r2 = await as('alice').post(`/${common}/assets/${car}/records`, body); // double envoi
     expect(r2.body.duplicate).toBe(true); expect(calls).toHaveLength(1);
@@ -244,7 +245,7 @@ describe('finance link', () => {
     expect(r.status).toBe(201); expect(r.body.finance.status).toBe('failed'); expect(r.body.record.ref).toBeNull();
     const retry = await as('alice').post(`/${common}/assets/${house}/records/${r.body.id}/post-finance`, { accountId: 'acc1' });
     expect(retry.body.finance.status).toBe('posted');
-    expect(calls[0].params.amount).toBe(55000);
+    expect(calls[0].params.rows[0].amount).toBe(55000);
   });
   it('requires write access on finance; amount required; no record is created when refused', async () => {
     calls.length = 0;
@@ -289,5 +290,50 @@ describe('due history and renewal', () => {
     db.prepare("UPDATE asset_records SET ref = 'finance:fake' WHERE id = ?").run(rid);
     expect((await as('alice').del(`/${common}/assets/${id}/records/${rid}`)).body.error).toBe('finance_transaction_stays');
     expect((await as('alice').del(`/${common}/assets/${id}/records/${rid}?confirm=1`)).status).toBe(200);
+  });
+});
+
+describe('finance:pending reconciliation', () => {
+  const mkPending = async (note: string) => {
+    const car = (await as('alice').post(`/${common}/assets`, { kind: 'vehicle', name: 'Reco', data: {} })).body.id;
+    const rec = (await as('alice').post(`/${common}/assets/${car}/records`, { kind: 'expense', date: '2026-04-01', amountCents: 900, note })).body.id;
+    const target = { accountId: 'accR', categoryId: null, userId: aliceId, at: Date.now() - STALE_MS - 5000, attempts: 0 };
+    db.prepare("UPDATE asset_records SET ref = 'finance:pending', finance_target = ? WHERE id = ?").run(JSON.stringify(target), rec); // as left by a crash mid-post
+    return rec as string;
+  };
+  const refOfRec = (id: string) => (db.prepare('SELECT ref FROM asset_records WHERE id = ?').get(id) as { ref: string | null }).ref;
+
+  it('finishes a stale pending post exactly once, with the same imported id (idempotent), and is a no-op afterwards', async () => {
+    const rec = await mkPending('Pneus'); calls.length = 0;
+    expect(await reconcilePendingFinance()).toEqual({ checked: 1, posted: 1 });
+    expect(refOfRec(rec)).toBe('finance:accR:2026-04-01');
+    expect(calls).toHaveLength(1);
+    expect(calls[0].params.rows[0].importedId).toBe(`md-asset-record:${rec}`);
+    expect(await reconcilePendingFinance()).toEqual({ checked: 0, posted: 0 });
+    expect(calls).toHaveLength(1);
+  });
+  it('leaves a FRESH pending alone (another request may still be running)', async () => {
+    const car = (await as('alice').post(`/${common}/assets`, { kind: 'vehicle', name: 'Fresh', data: {} })).body.id;
+    const rec = (await as('alice').post(`/${common}/assets/${car}/records`, { kind: 'expense', date: '2026-04-02', amountCents: 100 })).body.id;
+    db.prepare("UPDATE asset_records SET ref = 'finance:pending', finance_target = ? WHERE id = ?").run(JSON.stringify({ accountId: 'accR', userId: aliceId, at: Date.now(), attempts: 0 }), rec);
+    calls.length = 0;
+    expect((await reconcilePendingFinance()).posted).toBe(0);
+    expect(refOfRec(rec)).toBe('finance:pending'); expect(calls).toHaveLength(0);
+    db.prepare("UPDATE asset_records SET ref = NULL, finance_target = NULL WHERE id = ?").run(rec);
+  });
+  it('keeps pending and counts attempts when Finances is down, then succeeds later', async () => {
+    const rec = await mkPending('Down'); calls.length = 0; failNext = true;
+    expect((await reconcilePendingFinance()).posted).toBe(0);
+    expect(refOfRec(rec)).toBe('finance:pending');
+    expect(JSON.parse((db.prepare('SELECT finance_target FROM asset_records WHERE id = ?').get(rec) as any).finance_target).attempts).toBe(1);
+    expect((await reconcilePendingFinance()).posted).toBe(1);
+    expect(refOfRec(rec)).toBe('finance:accR:2026-04-01');
+  });
+  it('abandons (and audits) when the author no longer has finance access: never posts with stale rights', async () => {
+    const rec = await mkPending('Revoked'); calls.length = 0;
+    setMemberLevel(hid, aliceId, 'finance', 'none');
+    expect((await reconcilePendingFinance()).posted).toBe(0);
+    expect(refOfRec(rec)).toBeNull(); expect(calls).toHaveLength(0);
+    setMemberLevel(hid, aliceId, 'finance', 'write');
   });
 });

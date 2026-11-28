@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db/client.js";
 import { auditRepo } from "../db/repo.js";
 import { canAccessSpace, householdsOf, spacesVisibleTo } from "../engines/households.js";
-import { financeEngine } from "../engines/finance/pool.js";
+import { postRecordToFinance, type PostResult } from "../engines/assetFinance.js";
 import {
   DATA_SCHEMAS, MODULE_OF, addMonthsIso, assetView, getAsset, loadRecords, recordBody, recordView, summarize, validateRecord,
   type AssetKind, type AssetRow, type RecordRow,
@@ -21,10 +21,10 @@ assetsRouter.get("/spaces", (req, res) => {
   if (!k.success) return res.status(400).json({ error: "invalid_input" });
   const uid = req.auth!.user.id;
   const mod = MODULE_OF[k.data];
-  const out: { spaceId: string; household: string; kind: string; canWrite: boolean; canPostFinance: boolean }[] = [];
+  const out: { spaceId: string; householdId: string; household: string; kind: string; canWrite: boolean; canPostFinance: boolean }[] = [];
   for (const h of householdsOf(uid)) for (const s of spacesVisibleTo(uid, h.id)) {
     if (!canAccessSpace(uid, s.id, mod, "read")) continue;
-    out.push({ spaceId: s.id, household: h.name, kind: s.kind, canWrite: canAccessSpace(uid, s.id, mod, "write"), canPostFinance: canAccessSpace(uid, s.id, "finance", "write") });
+    out.push({ spaceId: s.id, householdId: h.id, household: h.name, kind: s.kind, canWrite: canAccessSpace(uid, s.id, mod, "write"), canPostFinance: canAccessSpace(uid, s.id, "finance", "write") });
   }
   res.json({ spaces: out });
 });
@@ -114,30 +114,8 @@ assetsRouter.get(`${S}/:id/records`, withAsset("read"), (req, res) => {
   res.json({ records: loadRecords(a.id).filter((r) => !k || r.kind === k) });
 });
 
-// ---- publication dans Finances (sans second moteur) : jamais deux fois pour un même relevé ----
-const PENDING = "finance:pending";
-type PostResult = { status: "posted" | "already" | "failed" | "pending"; ref?: string };
-async function postToFinance(spaceId: string, a: AssetRow, r: RecordRow, target: { accountId: string; categoryId?: string | null }): Promise<PostResult> {
-  // réservation atomique : une seule requête peut passer de NULL à « pending »
-  const claim = db.prepare("UPDATE asset_records SET ref = ? WHERE id = ? AND ref IS NULL").run(PENDING, r.id);
-  if (claim.changes === 0) {
-    const cur = (db.prepare("SELECT ref FROM asset_records WHERE id = ?").get(r.id) as { ref: string | null } | undefined)?.ref ?? null;
-    return cur === PENDING ? { status: "pending" } : { status: "already", ref: cur ?? undefined };
-  }
-  const cents = r.amount_cents ?? 0;
-  const income = r.kind === "rent";
-  try {
-    await financeEngine().call(spaceId, "addTransaction", {
-      accountId: target.accountId, date: r.date, amount: income ? cents : -cents, payee: (r.note || a.name).slice(0, 120), categoryId: target.categoryId ?? null, notes: `Master Dashboard · ${a.name}`.slice(0, 300),
-    });
-  } catch {
-    db.prepare("UPDATE asset_records SET ref = NULL WHERE id = ? AND ref = ?").run(r.id, PENDING);
-    return { status: "failed" };
-  }
-  const ref = `finance:${target.accountId}:${r.date}`;
-  db.prepare("UPDATE asset_records SET ref = ? WHERE id = ?").run(ref, r.id);
-  return { status: "posted", ref };
-}
+// ---- publication dans Finances (idempotente, voir engines/assetFinance.ts) ----
+const postToFinance = (spaceId: string, a: AssetRow, r: RecordRow, target: { accountId: string; categoryId?: string | null }, userId: string) => postRecordToFinance(spaceId, a, r, target, userId);
 const mayPost = (uid: string, spaceId: string) => canAccessSpace(uid, spaceId, "finance", "write");
 
 assetsRouter.post(`${S}/:id/records`, withAsset("write"), async (req, res) => {
@@ -162,7 +140,7 @@ assetsRouter.post(`${S}/:id/records`, withAsset("write"), async (req, res) => {
   audit(req, "assets.record.create", { kind: a.kind, record: p.data.kind });
   let finance: PostResult | undefined;
   if (p.data.postToFinance) {
-    finance = await postToFinance(a.space_id, a, db.prepare("SELECT * FROM asset_records WHERE id = ?").get(id) as RecordRow, p.data.postToFinance);
+    finance = await postToFinance(a.space_id, a, db.prepare("SELECT * FROM asset_records WHERE id = ?").get(id) as RecordRow, p.data.postToFinance, req.auth!.user.id);
     audit(req, "assets.record.finance", { status: finance.status });
   }
   res.status(201).json({ id, finance, record: recordView(db.prepare("SELECT * FROM asset_records WHERE id = ?").get(id) as RecordRow) });
@@ -177,7 +155,7 @@ assetsRouter.post(`${S}/:id/records/:rid/post-finance`, withAsset("write"), asyn
   if (!r) return res.status(404).json({ error: "not_found" });
   if (!(r.amount_cents && r.amount_cents > 0)) return res.status(400).json({ error: "amount_required" });
   if (!mayPost(req.auth!.user.id, a.space_id)) return res.status(403).json({ error: "finance_forbidden" });
-  const out = await postToFinance(a.space_id, a, r, p.data);
+  const out = await postToFinance(a.space_id, a, r, p.data, req.auth!.user.id);
   audit(req, "assets.record.finance", { status: out.status });
   res.status(out.status === "failed" ? 502 : 200).json({ finance: out });
 });

@@ -1,3 +1,4 @@
+import { useSpacesInActiveHousehold } from "../lib/activeHousehold";
 import { SpaceSelect } from "../components/SpaceSelect";
 import { InfoButton } from "../components/InfoButton";
 import { useEffect, useMemo, useState } from "react";
@@ -228,7 +229,7 @@ function ImportView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
 
 export function Finance() {
   const { data, isLoading } = useFinanceSpaces();
-  const spaces = data?.spaces ?? [];
+  const spaces = useSpacesInActiveHousehold(data?.spaces ?? []);
   const [spaceId, setSpaceId] = useState<string | undefined>();
   const [tab, setTab] = useState<Tab>("overview");
   const space = spaces.find((s) => s.spaceId === spaceId) ?? spaces.find((s) => s.kind === "private") ?? spaces[0];

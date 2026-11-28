@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import { useAuth } from "../store/auth";
 import { useHouseholds } from "../api/hooks";
 import { useAppearance } from "../lib/appearance";
+import { HouseholdSwitch } from "./HouseholdSwitch";
 import { Icon, NAV_ICONS } from "../lib/navIcons";
 import { GROUP_LABELS, visibleNav, type NavGroup } from "../lib/nav";
 
@@ -24,6 +25,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () =
         <span className="sidebar__brand-mark">MD</span>
         <span>Master Dashboard</span>
       </div>
+      <HouseholdSwitch />
       <nav className="sidebar__nav" aria-label="Navigation principale">
         {GROUP_ORDER.map((group) => {
           const groupItems = items.filter((i) => i.group === group);

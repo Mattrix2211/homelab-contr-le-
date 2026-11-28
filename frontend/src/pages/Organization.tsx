@@ -1,3 +1,4 @@
+import { useSpacesInActiveHousehold } from "../lib/activeHousehold";
 import { SpaceSelect } from "../components/SpaceSelect";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -136,7 +137,7 @@ function Projects({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
 
 export function Organization() {
   const { data, isLoading } = useOrgSpaces();
-  const spaces = data?.spaces ?? [];
+  const spaces = useSpacesInActiveHousehold(data?.spaces ?? []);
   const [spaceId, setSpaceId] = useState<string | undefined>();
   const [tab, setTab] = useState<"tasks" | "projects">("tasks");
   const space = spaces.find((s) => s.spaceId === spaceId) ?? spaces.find((s) => s.kind === "common") ?? spaces[0];

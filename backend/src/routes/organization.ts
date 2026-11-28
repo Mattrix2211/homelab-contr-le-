@@ -10,10 +10,10 @@ export const organizationRouter = Router();
 
 organizationRouter.get("/spaces", (req, res) => {
   const uid = req.auth!.user.id;
-  const out: { spaceId: string; household: string; kind: string; canWrite: boolean }[] = [];
+  const out: { spaceId: string; householdId: string; household: string; kind: string; canWrite: boolean }[] = [];
   for (const h of householdsOf(uid)) for (const s of spacesVisibleTo(uid, h.id)) {
     if (!canAccessSpace(uid, s.id, "organization", "read")) continue;
-    out.push({ spaceId: s.id, household: h.name, kind: s.kind, canWrite: canAccessSpace(uid, s.id, "organization", "write") && (s.kind === "private" || memberLevel(h.id, uid, "organization") === "write") });
+    out.push({ spaceId: s.id, householdId: h.id, household: h.name, kind: s.kind, canWrite: canAccessSpace(uid, s.id, "organization", "write") && (s.kind === "private" || memberLevel(h.id, uid, "organization") === "write") });
   }
   res.json({ spaces: out });
 });

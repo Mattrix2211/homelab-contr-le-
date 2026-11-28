@@ -914,7 +914,7 @@ export async function lookupBarcode(h: string, code: string) {
 }
 
 // ---------- Organisation (tasks, projects) ----------
-export interface OrgSpace { spaceId: string; household: string; kind: "common" | "private"; canWrite: boolean }
+export interface OrgSpace { spaceId: string; householdId?: string; household: string; kind: "common" | "private"; canWrite: boolean }
 export interface OrgTask { id: string; projectId: string | null; title: string; notes: string; dueDate: string | null; priority: number; recurrence: "none" | "daily" | "weekly" | "monthly" | "yearly"; remindDays: number; assigneeId: string | null; doneAt: string | null }
 export interface OrgProject { id: string; name: string; status: string; dueDate: string | null; budgetCents: number | null; notes: string; tasks: number; tasksDone: number; milestones: number; milestonesDone: number; pct: number; milestoneList: { id: string; title: string; dueDate: string | null; doneAt: string | null }[] }
 export function useOrgSpaces() {

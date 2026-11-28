@@ -1,3 +1,4 @@
+import { useSpacesInActiveHousehold } from "../lib/activeHousehold";
 import { SpaceSelect } from "../components/SpaceSelect";
 import { InfoButton } from "../components/InfoButton";
 import { useState } from "react";
@@ -83,7 +84,7 @@ function ProSettings({ prefs, set }: { prefs: CalendarPrefs; set: (p: CalendarPr
 
 export function CalendarPage() {
   const { data: sp, isLoading } = useOrgSpaces();
-  const spaces = sp?.spaces ?? [];
+  const spaces = useSpacesInActiveHousehold(sp?.spaces ?? []);
   const [spaceId, setSpaceId] = useState<string | undefined>();
   const space = spaces.find((s) => s.spaceId === spaceId) ?? spaces.find((s) => s.kind === "common") ?? spaces[0];
   const prefsQ = useCalendarPrefs();

@@ -1,3 +1,4 @@
+import { useSpacesInActiveHousehold } from "../lib/activeHousehold";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import ReactGridLayout, { useContainerWidth } from "react-grid-layout";
@@ -91,7 +92,7 @@ function Household() {
 // Finance widgets read the user's personal finance space (the first usable one).
 function useFinanceSpace() {
   const { data, isLoading } = useFinanceSpaces();
-  const spaces = data?.spaces ?? [];
+  const spaces = useSpacesInActiveHousehold(data?.spaces ?? []);
   return { space: spaces.find((s) => s.kind === "private") ?? spaces[0], isLoading };
 }
 function FinanceCta() {
@@ -139,7 +140,8 @@ function FinanceUpcoming() {
 
 function TasksWidget() {
   const { data: sp, isLoading } = useOrgSpaces();
-  const space = (sp?.spaces ?? []).find((s) => s.kind === "common") ?? sp?.spaces?.[0];
+  const list = useSpacesInActiveHousehold(sp?.spaces ?? []);
+  const space = list.find((s) => s.kind === "common") ?? list[0];
   const { data: ov } = useOrgOverview(space?.spaceId);
   const { data } = useOrgTasks(space?.spaceId);
   if (!space) return isLoading ? null : <div style={{ fontSize: 13 }} className="text-secondary">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
@@ -162,7 +164,8 @@ function TasksWidget() {
 function CalendarWidget() {
   const { data: sp, isLoading } = useOrgSpaces();
   const { data: prefs } = useCalendarPrefs();
-  const space = (sp?.spaces ?? []).find((s) => s.kind === "common") ?? sp?.spaces?.[0];
+  const list = useSpacesInActiveHousehold(sp?.spaces ?? []);
+  const space = list.find((s) => s.kind === "common") ?? list[0];
   if (!space) return isLoading ? null : <div style={{ fontSize: 13 }} className="text-secondary">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
   return (
     <>

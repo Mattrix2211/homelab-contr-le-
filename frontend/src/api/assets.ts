@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
 export type AssetKind = "vehicle" | "pet" | "property";
-export interface AssetSpace { spaceId: string; household: string; kind: "common" | "private"; canWrite: boolean; canPostFinance: boolean }
+export interface AssetSpace { spaceId: string; householdId?: string; household: string; kind: "common" | "private"; canWrite: boolean; canPostFinance: boolean }
 export interface DueItem { id: string; kind: string; label: string; date: string; overdue: boolean; daysLeft: number }
 // Tous les champs sont optionnels : l'interface doit survivre à une réponse vide.
 export interface AssetSummary {

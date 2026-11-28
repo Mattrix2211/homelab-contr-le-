@@ -11,6 +11,8 @@ export interface Appearance {
   navOrder: string[];
   /** the 3 modules pinned in the phone bottom bar (empty = automatic: first modules available) */
   mobileNav?: string[];
+  /** household the pages default to (UI preference only; permissions are server-side) */
+  activeHousehold?: string;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
