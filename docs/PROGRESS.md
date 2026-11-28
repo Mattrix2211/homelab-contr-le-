@@ -56,6 +56,18 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
   lien d'évitement, focus visibles, `prefers-reduced-motion`. **Export CSV financier** (BOM, `;`, anti-injection de formules).
 - **Audit BonApp (MIT)** : repris la *conception* (modèle batch, échelles d'unités) — implémentée from scratch ; reste à porter
   (voir ci-dessous) : ratio de portions, suggestions LLM optionnelles, planificateur équilibré (dépend de la nutrition).
+- **Calendrier** : Calendar Card Pro (MIT, `frontend/public/vendor/calendar-card-pro/`, NOTICE + licence) en adaptateur sans fork
+  (`frontend/src/calendar/`, shim `hass` alimenté par l'API agenda ; vue classique supprimée). Quatre vues, couleurs par source/calendrier,
+  widget d'accueil. Le composant met les événements en cache `localStorage` : ids scopés par utilisateur+espace, cache purgé
+  (montage/démontage/fermeture) — vérifié par e2e (changement d'espace/compte).
+- **UX/UI (référentiel PO)** : `InfoButton` (`<dialog>` natif, popover bureau / feuille iPhone) à la place des textes explicatifs ; plus de
+  sous-titres de page ; navigation iPhone (barre du bas, 3 favoris personnalisables dans Paramètres) ; icônes de navigation ; accueil en
+  grille **react-grid-layout 2.3.0** (MIT : déplacer/redimensionner, mode édition, boutons ↑↓/taille/retirer/ajouter, réinitialiser ; anciennes
+  préférences dérivées sans migration) ; `SpaceSelect` (badge Personnel/Commun) ; `Skeleton`/`ErrorState`/`EmptyState(action)` ; chiffres
+  tabulaires ; texte lisible sur n'importe quel accent (contraste calculé) ; cibles tactiles 44 px ; contrastes AA corrigés (axe).
+- **Accessibilité automatisée** : axe-core (dev) sur Accueil/Calendrier/Paramètres en clair/sombre + débordement 320/375/430 px.
+  Tolérance limitée à 2 comportements amont de Calendar Card Pro (aria-required-children de ses lignes mois ; jours d'un autre mois
+  volontairement estompés). Ce n'est PAS une preuve de conformité WCAG ; pas de WebKit dans l'environnement (recette iPhone réelle à faire).
 - **Galerie** : `docs/demo/` (captures réelles desktop/iPhone × sombre/clair) régénérable : `scripts/demo/seed.mjs` puis
   `scripts/demo/shots.mjs` (données fictives).
 
@@ -78,7 +90,9 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
    permissions par ressource Homelab (Proxmox/TrueNAS/HA).
 4. Alimentation : ratio de portions, import de recettes, nutrition/Open Food Facts, suggestions LLM optionnelles, planificateur équilibré.
 5. CalDAV écriture (après qualification de la lecture sur iCloud réel) ; rappels poussés des événements.
-6. Consolidation : accessibilité complète (audit lecteur d'écran), performances, packaging d'installation (compose unique + assistant).
+6. UX : étendre axe/débordement aux autres modules (Finances, Alimentation…), poursuivre la suppression des textes superflus, harmoniser
+   formulaires/fenêtres/filtres, comparaisons visuelles sur quelques écrans stables, WebKit + recette iPhone réelle.
+7. Bêta : assistant de première connexion, installation reproductible (compose, HTTPS), historique/renouvellement des biens, qualification réelle.
 
 ## Blocages
 Aucun.
