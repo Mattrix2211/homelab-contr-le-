@@ -116,7 +116,7 @@ services:
     image: homelab-control-center-frontend:local
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"
     depends_on:
       backend:
         condition: service_healthy
@@ -129,10 +129,39 @@ services:
       start_period: 5s
       retries: 5
 
+  # Optional HTTPS front (profile "https"): needed for the PWA and the iPhone camera scanner outside localhost.
+  # `COMPOSE_PROFILES=https` (scripts/install.sh --https <host> sets everything). Internal CA by default, ACME with a real domain.
+  caddy:
+    image: caddy:2.8.4-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      CADDY_TLS: ${CADDY_TLS:-internal}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      frontend:
+        condition: service_healthy
+    networks:
+      - hcc-net
+
 networks:
   hcc-net:
     driver: bridge
 
 volumes:
   hcc-data:
+    driver: local
+  caddy-data:
+    driver: local
+  caddy-config:
     driver: local
