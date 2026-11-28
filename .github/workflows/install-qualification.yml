@@ -108,3 +108,54 @@ jobs:
             docker volume ls -q --filter "label=com.docker.compose.project=$pr" | xargs -r docker volume rm
           done
           docker rm -f mdtest-a mdtest-b other-x 2>/dev/null || true
+
+  food:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Start the OFFICIAL Grocy and Mealie images (fictional data only)
+        run: |
+          docker network create mdfood
+          docker run -d --name grocy --network mdfood -p 18081:80 -e PUID=1000 -e PGID=1000 -e TZ=Etc/UTC lscr.io/linuxserver/grocy:latest
+          docker run -d --name mealie --network mdfood -p 19000:9000 -e ALLOW_SIGNUP=false -e BASE_URL=http://mealie:9000 ghcr.io/mealie-recipes/mealie:v2.8.0
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:18081/login && break; sleep 3; done
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:19000/api/app/about && break; sleep 3; done
+          curl -fsS http://127.0.0.1:19000/api/app/about; echo
+
+      - name: Create API credentials (default admin accounts of the fresh containers)
+        run: |
+          J="$(mktemp)"
+          curl -sS -c "$J" -o /dev/null -d 'username=admin&password=admin' http://127.0.0.1:18081/login
+          curl -sS -b "$J" -o /dev/null http://127.0.0.1:18081/manageapikeys/new
+          GKEY="$(curl -sS -b "$J" http://127.0.0.1:18081/api/objects/api_keys | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1]["key"])')"
+          T="$(curl -sS -d 'username=changeme@example.com&password=MyPassword' http://127.0.0.1:19000/api/auth/token | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')"
+          MKEY="$(curl -sS -X POST -H "Authorization: Bearer $T" -H 'content-type: application/json' -d '{"name":"ci"}' http://127.0.0.1:19000/api/users/api-tokens | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+          echo "::add-mask::$GKEY"; echo "::add-mask::$MKEY"
+          echo "GKEY=$GKEY" >> "$GITHUB_ENV"; echo "MKEY=$MKEY" >> "$GITHUB_ENV"
+          echo "Grocy version: $(curl -sS -H "GROCY-API-KEY: $GKEY" http://127.0.0.1:18081/api/system/info | python3 -c 'import json,sys; print(json.load(sys.stdin)["grocy_version"]["Version"])')"
+
+      - name: Contract script against the official images (API level)
+        run: GROCY_URL=http://127.0.0.1:18081 GROCY_API_KEY="$GKEY" MEALIE_URL=http://127.0.0.1:19000 MEALIE_TOKEN="$MKEY" node scripts/qualify/food-real.mjs
+
+      - name: Install Master Dashboard (isolated project) and attach it to the food network
+        run: |
+          scripts/install.sh --project mdci-food --port 18090 --env-file .env.food
+          docker network connect mdci-food_hcc-net grocy
+          docker network connect mdci-food_hcc-net mealie
+
+      - name: Complete food journeys through Master Dashboard
+        run: |
+          MD_URL=http://127.0.0.1:18090 MD_EMAIL="$(grep ^ADMIN_EMAIL= .env.food | cut -d= -f2-)" MD_PASSWORD="$(grep ^ADMIN_PASSWORD= .env.food | cut -d= -f2-)" \
+          GROCY_INTERNAL=http://grocy:80 GROCY_KEY="$GKEY" MEALIE_INTERNAL=http://mealie:9000 MEALIE_HOST=http://127.0.0.1:19000 MEALIE_TOKEN="$MKEY" \
+          node scripts/qualify/food-journey.mjs
+
+      - name: Logs
+        if: always()
+        run: |
+          docker compose --env-file .env.food -p mdci-food logs --no-color --tail=60 backend 2>&1 || true
+          docker logs --tail=30 grocy 2>&1 || true; docker logs --tail=30 mealie 2>&1 || true
