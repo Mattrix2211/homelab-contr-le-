@@ -19,8 +19,9 @@ Une case = un parcours à jouer **sur une installation réelle** (HTTPS pour l'i
 - [ ] Calendrier : vues semaine/agenda, jours d'autres mois lisibles ; accueil en colonne.
 
 ## Limites connues de la bêta
-- Qualifié sur **simulateurs** seulement : CalDAV/iCloud, Home Assistant (pas d'instance réelle sans identifiants personnels). Qualifié sur instances locales réelles (API) : Grocy 4.2.0, Mealie 2.x,
-  Actual Budget. Non qualifié : images officielles Grocy/Mealie, agent Docker sur un vrai démon, Proxmox/TrueNAS/AdGuard/NPM.
+- Qualifié sur **simulateurs** seulement : CalDAV/iCloud, Home Assistant (pas d'instance réelle sans identifiants personnels). Qualifié sur **images officielles** en CI (Docker réel, données fictives) : Grocy 4.7.1 (linuxserver) et Mealie v2.8.0 — contrat API (30 appels) et 19 étapes de
+  parcours complets via Master Dashboard (produit, stock idempotent, courses sans doublon, réception appliquée une fois, recette, planning, planning→courses).
+  Aussi qualifié : Actual Budget (moteur réel), agent Docker sur conteneurs fictifs. Non qualifié : Proxmox/TrueNAS/AdGuard/NPM réels, Grocy 3.x / Mealie 1.x.
 - Pas d'essai WebKit/Safari automatisé (recette iPhone manuelle ci-dessus). Axe-core = contrôle partiel, pas une conformité WCAG.
 - Calendar Card Pro : composant amont non modifié ; un défaut ARIA amont connu (lignes du mois) subsiste.
 - Biens/véhicules/animaux : « Fait » garde l'échéance dans l'historique et renouvelle (période optionnelle, sans doublon) ; l'écriture vers

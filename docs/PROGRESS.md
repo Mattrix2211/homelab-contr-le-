@@ -87,8 +87,10 @@ l'est pas (CalDAV/iCloud, Home Assistant, agent Docker sur un vrai démon, Proxm
   backup/restore (chiffrement, altération, mauvais mot de passe, restauration simulée au boot), cycle de vie, finance
   (moteur Actual **réel**), alimentation (contre simulateurs Grocy/Mealie), foyers/authz.
 - **Grocy 4.2.0 et Mealie (source v2.x, API)** : qualifiés sur de VRAIES instances locales (script `scripts/qualify/food-real.mjs`,
-  29/30 appels OK) ; 2 écarts réels corrigés (ids Grocy en chaîne, DELETE d'une ligne absente = 400). Non qualifié : image Docker
-  officielle, Mealie 1.x / Grocy 3.x, flux complets `receive`/`planToShopping` sur serveurs réels.
+  29/30 appels OK) ; 2 écarts réels corrigés (ids Grocy en chaîne, DELETE d'une ligne absente = 400, déjà toléré par `food.ts`).
+  **Images officielles** (CI, job `food`, run 21, 653a235) : Grocy 4.7.1 (lscr) + Mealie v2.8.0 → contrat 30/30 et parcours MD 19/19
+  (stock/consommation idempotents, add-missing une fois, réception une fois, recette, planning, planning→courses une fois).
+  Piège Grocy documenté : la base n'est migrée que par la route racine `/` (pas par le login). Non qualifié : Mealie 1.x / Grocy 3.x.
 - **Actual Budget** : qualifié en réel (local, sans serveur de sync).
 - **Lighthouse** (laboratoire : build de production, émulation mobile throttlée, conteneur de dev — mesure indicative, pas une qualification) :
   Accueil perf 56→80 (LCP 3,5→2,8 s, TBT 270→140 ms, CLS 0,58→0,25) et Finances 60→86 (LCP 3,5 s, CLS 0,49→0,05) après chargement des
@@ -109,7 +111,7 @@ l'est pas (CalDAV/iCloud, Home Assistant, agent Docker sur un vrai démon, Proxm
 5. CalDAV écriture (après qualification de la lecture sur iCloud réel) ; rappels poussés des événements.
 6. UX : poursuivre la suppression des textes superflus et l'harmonisation des formulaires/fenêtres/filtres module par module (axe/débordement
    balayés sur toutes les routes principales) ; LCP des pages lourdes ; WebKit + recette iPhone réelle.
-7. Bêta restante : parcours alimentation complets sur images officielles Grocy/Mealie (job CI `food`, en cours de mise au point : voir « Qualification »),
+7. Bêta restante : parcours alimentation complets sur images officielles Grocy/Mealie (job CI `food` : fait, vert),
    qualification Home Assistant / CalDAV iCloud réels (sans identifiants personnels : impossible sans instance), recette PC + iPhone (`docs/BETA.md`).
 
 ## Blocages
@@ -123,7 +125,7 @@ Aucun.
   modifiables après écriture ; un plantage entre l'appel Finances et son marqueur laisse `finance:pending` à vérifier à la main (pas de
   rapprochement automatique).
 - Les automatisations Homelab (service/hôte → action) restent dans leur moteur historique (périmètre technique complet uniquement).
-- **Grocy/Mealie non qualifiés en réel** (voir ci-dessus) ; un seul foyer peut lier l'instance Grocy/Mealie (409 sinon) ;
+- Grocy/Mealie qualifiés sur images officielles (voir ci-dessus) ; un seul foyer peut lier l'instance Grocy/Mealie (409 sinon) ;
   disponibilité des ingrédients = présence en stock (pas de comparaison de quantités/unités).
 - **Maison & énergie non qualifiée sur un Home Assistant réel** (tests = simulateur) : forme exacte de `/api/history/period`
   (minimal_response) et unités à confirmer ; l'historique REST d'un capteur très bavard peut être lourd (cache 60 s) ; jours
