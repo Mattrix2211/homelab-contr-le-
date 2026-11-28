@@ -177,11 +177,41 @@ Régénérer : `node scripts/demo/seed.mjs && node scripts/demo/shots.mjs [modul
 
 ## organisation
 
-### calendrier
+### calendrier-agenda
 
 | Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
 |---|---|---|---|
-| <img src="organisation/calendrier-desktop-dark.png" width="300"> | <img src="organisation/calendrier-desktop-light.png" width="300"> | <img src="organisation/calendrier-iphone-dark.png" width="160"> | <img src="organisation/calendrier-iphone-light.png" width="160"> |
+| <img src="organisation/calendrier-agenda-desktop-dark.png" width="300"> | <img src="organisation/calendrier-agenda-desktop-light.png" width="300"> | <img src="organisation/calendrier-agenda-iphone-dark.png" width="160"> | <img src="organisation/calendrier-agenda-iphone-light.png" width="160"> |
+
+### calendrier-classique
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="organisation/calendrier-classique-desktop-dark.png" width="300"> | <img src="organisation/calendrier-classique-desktop-light.png" width="300"> | <img src="organisation/calendrier-classique-iphone-dark.png" width="160"> | <img src="organisation/calendrier-classique-iphone-light.png" width="160"> |
+
+### calendrier-mois
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="organisation/calendrier-mois-desktop-dark.png" width="300"> | <img src="organisation/calendrier-mois-desktop-light.png" width="300"> | <img src="organisation/calendrier-mois-iphone-dark.png" width="160"> | <img src="organisation/calendrier-mois-iphone-light.png" width="160"> |
+
+### calendrier-personnaliser
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="organisation/calendrier-personnaliser-desktop-dark.png" width="300"> | <img src="organisation/calendrier-personnaliser-desktop-light.png" width="300"> | <img src="organisation/calendrier-personnaliser-iphone-dark.png" width="160"> | <img src="organisation/calendrier-personnaliser-iphone-light.png" width="160"> |
+
+### calendrier-semaine-colonnes
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="organisation/calendrier-semaine-colonnes-desktop-dark.png" width="300"> | <img src="organisation/calendrier-semaine-colonnes-desktop-light.png" width="300"> | <img src="organisation/calendrier-semaine-colonnes-iphone-dark.png" width="160"> | <img src="organisation/calendrier-semaine-colonnes-iphone-light.png" width="160"> |
+
+### calendrier-semaine-grille
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="organisation/calendrier-semaine-grille-desktop-dark.png" width="300"> | <img src="organisation/calendrier-semaine-grille-desktop-light.png" width="300"> | <img src="organisation/calendrier-semaine-grille-iphone-dark.png" width="160"> | <img src="organisation/calendrier-semaine-grille-iphone-light.png" width="160"> |
 
 ### calendriers-connectes
 

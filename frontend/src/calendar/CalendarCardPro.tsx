@@ -14,7 +14,15 @@ export interface CalendarCardProProps {
   toolbar?: boolean;
   daysToShow?: number;
   height?: string;
+  prefix?: string;
   onFailure?: () => void;
+}
+
+// The component caches fetched events in localStorage (`cache_data_*`, up to 24 h). Those are private household data:
+// they must not outlive the page nor leak to another account of the same browser, so the cache is purged on mount,
+// unmount and page hide. (Entity ids are also scoped per user+space, see ProCalendar.)
+export function purgeCardCache() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("cache_data_")) localStorage.removeItem(k); } catch { /* storage unavailable */ }
 }
 
 let loading: Promise<void> | null = null;
@@ -52,7 +60,7 @@ export function CalendarCardPro(p: CalendarCardProProps) {
 
   const config = useMemo(() => ({
     type: "custom:calendar-card-pro",
-    entities: p.entities.map((e) => ({ entity: e.entityId, color: e.color, label: e.name })),
+    entities: p.entities.map((e) => ({ entity: e.entityId, accent_color: e.color })),
     view: p.view,
     language: "fr",
     first_day_of_week: p.firstDay ?? "monday",
@@ -64,13 +72,13 @@ export function CalendarCardPro(p: CalendarCardProProps) {
   const configKey = JSON.stringify(config);
 
   const shimKey = JSON.stringify([p.entities.map((e) => [e.entityId, e.calendarKey]), dark]);
-  const hass = useMemo(() => createHass({ entities: p.entities, fetchAgenda: p.fetchAgenda, dark } satisfies ShimOptions), [shimKey, p.fetchAgenda]); // eslint-disable-line
+  const hass = useMemo(() => createHass({ entities: p.entities, fetchAgenda: p.fetchAgenda, dark, prefix: p.prefix } satisfies ShimOptions), [shimKey, p.fetchAgenda, p.prefix]); // eslint-disable-line
 
   useEffect(() => {
     let cancelled = false;
     loadCalendarCardPro().then(() => {
       if (cancelled || !host.current) return;
-      if (!el.current) { el.current = document.createElement("calendar-card-pro"); host.current.appendChild(el.current); }
+      if (!el.current) { purgeCardCache(); el.current = document.createElement("calendar-card-pro"); host.current.appendChild(el.current); }
       const card = el.current as HTMLElement & { setConfig: (c: unknown) => void; hass: unknown };
       card.setConfig(JSON.parse(configKey));
       card.hass = hass;
@@ -78,7 +86,11 @@ export function CalendarCardPro(p: CalendarCardProProps) {
     return () => { cancelled = true; };
   }, [configKey, hass]); // eslint-disable-line
 
-  useEffect(() => () => { el.current?.remove(); el.current = null; }, []);
+  useEffect(() => {
+    purgeCardCache();
+    window.addEventListener("pagehide", purgeCardCache);
+    return () => { window.removeEventListener("pagehide", purgeCardCache); el.current?.remove(); el.current = null; purgeCardCache(); };
+  }, []);
 
   if (failed) return <div role="alert" className="card" style={{ fontSize: 13 }}>Le composant calendrier n’a pas pu être chargé. Utilisez la vue classique.</div>;
   return <div ref={host} className="ccp-host" style={THEME_VARS as React.CSSProperties} data-testid="calendar-card-pro" />;

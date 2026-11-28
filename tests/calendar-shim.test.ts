@@ -30,4 +30,13 @@ describe("Calendar Card Pro shim", () => {
     await expect(hass.callApi("POST", "calendars/x?start=a&end=b")).rejects.toThrow();
     await expect(hass.callApi("GET", "states")).rejects.toThrow();
   });
+  it("never asks the API for more than 100 days and scopes entity ids by prefix", async () => {
+    const ranges: string[] = [];
+    const hass = createHass({ dark: false, prefix: "md_u1_s1", entities: [{ entityId: "calendar.md_u1_s1_task", name: "T", color: "#000", sourceKey: "task" }], fetchAgenda: async (f, t) => { ranges.push(`${f}..${t}`); return [item({ id: "1" }), item({ id: "2", source: "task" })]; } });
+    const r = await hass.callApi("GET", "calendars/calendar.md_u1_s1_task?start=2026-01-01T00:00:00Z&end=2027-12-31T00:00:00Z");
+    expect(ranges).toEqual(["2026-01-01..2026-04-10"]);
+    expect(r).toHaveLength(2);
+    // an entity of another user/space prefix gets nothing from the same payload
+    expect(await hass.callApi("GET", "calendars/calendar.md_other_task?start=2026-01-01T00:00:00Z&end=2026-01-31T00:00:00Z")).toHaveLength(0);
+  });
 });

@@ -25,9 +25,9 @@ export function toHaEvent(i: AgendaItem): HaEvent {
   return { ...base, start: { dateTime: i.start }, end: { dateTime: end } };
 }
 
-export function entityOf(i: AgendaItem, byCalendarKey: Map<string, string>): string | null {
+export function entityOf(i: AgendaItem, byCalendarKey: Map<string, string>, prefix = "md"): string | null {
   if (i.source === "event") return i.calendarKey ? byCalendarKey.get(i.calendarKey) ?? null : null;
-  return `calendar.md_${i.source}`;
+  return `calendar.${prefix}_${i.source}`;
 }
 
 export interface ShimOptions {
@@ -36,6 +36,8 @@ export interface ShimOptions {
   dark: boolean;
   language?: string;
   timeZone?: string;
+  /** scopes entity ids (user + space): the component caches per entity id, so ids must never collide across accounts or spaces */
+  prefix?: string;
 }
 
 export function createHass(o: ShimOptions) {
@@ -69,7 +71,7 @@ export function createHass(o: ShimOptions) {
         p.catch(() => memo.delete(k));
       }
       const items = await memo.get(k)!;
-      return items.filter((i) => entityOf(i, byKey) === m[1]).map(toHaEvent);
+      return items.filter((i) => entityOf(i, byKey, o.prefix) === m[1]).map(toHaEvent);
     },
   };
 }

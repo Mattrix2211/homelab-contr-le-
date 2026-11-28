@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useCalendarPrefs, DEFAULT_CALENDAR_PREFS } from "../api/calendar";
+import { ProCalendar } from "../calendar/ProCalendar";
 import { useAlerts, useFinanceAccounts, useFinanceForecast, useFinanceSpaces, useFinanceStats, useHomeLayout, useHosts, useHouseholds, useServices, useSetHomeLayout, type HomeWidgetPref } from "../api/hooks";
 import { formatDay, formatEuro, monthKey } from "../lib/money";
 import { useOrgOverview, useOrgSpaces, useOrgTasks } from "../api/hooks";
@@ -150,8 +152,24 @@ function TasksWidget() {
   );
 }
 
+// Same component as the Calendar page (agenda view, no toolbar): the widget honours the user's calendar preferences
+// (colors, hidden sources) and the server's permissions, since both go through the same agenda API.
+function CalendarWidget() {
+  const { data: sp, isLoading } = useOrgSpaces();
+  const { data: prefs } = useCalendarPrefs();
+  const space = (sp?.spaces ?? []).find((s) => s.kind === "common") ?? sp?.spaces?.[0];
+  if (!space) return isLoading ? null : <div style={{ fontSize: 13 }} className="text-secondary">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
+  return (
+    <>
+      <ProCalendar spaceId={space.spaceId} prefs={prefs ?? DEFAULT_CALENDAR_PREFS} view="list" toolbar={false} height="320px" />
+      <p style={{ marginTop: 6 }}><Link to="/calendrier">Ouvrir le calendrier →</Link></p>
+    </>
+  );
+}
+
 export const HOME_WIDGETS: WidgetDef[] = [
   { id: "tasks", label: "Tâches", defaultSize: "m", render: () => <TasksWidget /> },
+  { id: "calendar", label: "Calendrier", defaultSize: "m", render: () => <CalendarWidget /> },
   { id: "finance", label: "Finances", defaultSize: "s", render: () => <FinanceSummary /> },
   { id: "upcoming", label: "Échéances à venir", defaultSize: "m", render: () => <FinanceUpcoming /> },
   { id: "alerts", label: "Alertes", defaultSize: "m", render: () => <Alerts /> },
