@@ -112,8 +112,11 @@ if ((await call("GET", F(common, "/accounts"))).json.accounts.length === 0) {
   await call("POST", F(common, "/import"), { accountId: joint, csv: rows.join("\n"), mapping: { dateCol: 0, dateFormat: "DMY", amountMode: "single", amountCol: 2, labelCol: 1, decimal: ",", hasHeader: true } });
 }
 // ---- food module (against the Grocy/Mealie SIMULATORS in scripts/demo/fake-food.mjs, or real instances via env) ----
-if (process.env.SEED_FOOD !== "0") {
-  const GROCY = process.env.GROCY_URL ?? "http://127.0.0.1:3101", MEALIE = process.env.MEALIE_URL ?? "http://127.0.0.1:3102";
+const GROCY = process.env.GROCY_URL ?? "http://127.0.0.1:3101", MEALIE = process.env.MEALIE_URL ?? "http://127.0.0.1:3102";
+const reachable = (u) => fetch(u, { signal: AbortSignal.timeout(3000) }).then(() => true).catch(() => false);
+const foodUp = process.env.SEED_FOOD !== "0" && (await reachable(GROCY)) && (await reachable(MEALIE));
+if (process.env.SEED_FOOD !== "0" && !foodUp) console.log("food seed skipped: no Grocy/Mealie reachable (set GROCY_URL/MEALIE_URL, or start scripts/demo/fake-food.mjs)");
+if (foodUp) {
   await call("PUT", "/integrations/grocy", { enabled: true, config: { baseUrl: GROCY }, secrets: { apiKey: process.env.GROCY_API_KEY ?? "grocy-key" } });
   await call("PUT", "/integrations/mealie", { enabled: true, config: { baseUrl: MEALIE }, secrets: { apiKey: process.env.MEALIE_API_TOKEN ?? "mealie-token" } });
   await call("PUT", `/households/${hid}/modules/food`, { enabled: true });
@@ -167,8 +170,8 @@ await call("PUT", `/households/${hid}/modules/organization`, { enabled: true });
   const dir = new URL("./seeds/", import.meta.url);
   for (const f of readdirSync(dir).filter((n) => n.endsWith(".mjs")).sort()) {
     const mod = await import(new URL(f, dir));
-    await mod.default({ call, hid, pad, today, rnd });
-    console.log("seeded", f);
+    try { await mod.default({ call, hid, pad, today, rnd }); console.log("seeded", f); }
+    catch (e) { console.log(`seed skipped: ${f} (${e instanceof Error ? e.message.slice(0, 120) : e})`); } // e.g. a module needing an integration that is not running
   }
 }
 console.log("seed ok", { household: hid, privateSpace: priv, commonSpace: common });

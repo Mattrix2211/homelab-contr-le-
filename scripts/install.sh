@@ -113,7 +113,8 @@ fi
 if [ "$DEMO" = 1 ]; then
   if command -v node >/dev/null 2>&1; then
     echo "Seeding fictional demo data..."
-    BASE_URL="$LOCAL" ADMIN_EMAIL="$(envget ADMIN_EMAIL)" ADMIN_PASSWORD="$(envget ADMIN_PASSWORD)" node scripts/demo/seed.mjs >/dev/null && echo "Demo data loaded (all fictional)."
+    BASE_URL="$LOCAL" ADMIN_EMAIL="$(envget ADMIN_EMAIL)" ADMIN_PASSWORD="$(envget ADMIN_PASSWORD)" node scripts/demo/seed.mjs > "${ENVF}.seed.log" 2>&1 || { cat "${ENVF}.seed.log" >&2; die "demo seed failed"; }
+    grep -E "skipped|seed ok" "${ENVF}.seed.log" || true; echo "Demo data loaded (all fictional)."
   else echo "node not found: demo data not loaded (run scripts/demo/seed.mjs with Node 22)."; fi
 fi
 
