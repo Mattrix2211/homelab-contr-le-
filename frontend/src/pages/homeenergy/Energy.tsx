@@ -1,3 +1,4 @@
+import { InfoButton } from "../../components/InfoButton";
 import { useEffect, useState } from "react";
 import { useHomeEnergy, useHomeEnergySettings, useHomeEntities, useHomeMutations, type HomeAmount } from "../../api/homeenergy";
 import { EmptyState } from "../../components/EmptyState";
@@ -62,7 +63,7 @@ function Settings({ h }: { h: string }) {
           </>
         )}
       </div>
-      <p className="text-tertiary" style={{ fontSize: 12 }}>Avec un compteur d’énergie, la consommation en est déduite (remises à zéro gérées) ; sinon la puissance est intégrée dans le temps. Le prix « normal » s’applique hors heures creuses.</p>
+      <InfoButton title="Méthode de calcul">Avec un compteur d’énergie, la consommation en est déduite (remises à zéro gérées) ; sinon la puissance est intégrée dans le temps. Le prix « normal » s’applique hors heures creuses.</InfoButton>
       <button className="btn btn--primary" disabled={!valid || m.saveEnergy.isPending} onClick={save}>Enregistrer</button>
     </div>
   );
@@ -92,7 +93,7 @@ export function Energy({ h, canWrite }: { h: string; canWrite: boolean }) {
               <div className="section-title">Consommation journalière (kWh)</div>
               {daily.some((d) => d.kwh !== null) ? <EnergyChart daily={daily} /> : <EmptyState title="Pas encore d’historique" description="Home Assistant n’a renvoyé aucune mesure exploitable pour ce capteur." />}
               {data.dataSince && <div className="text-tertiary" style={{ fontSize: 12 }}>Données disponibles depuis le {new Date(data.dataSince).toLocaleDateString("fr-FR")} : les jours précédents ne sont pas comptés.</div>}
-              <div className="text-tertiary" style={{ fontSize: 12 }}>Estimation à partir de l’historique Home Assistant (jours calculés à l’heure du serveur), à comparer à votre facture.</div>
+              <InfoButton title="Estimation">Estimation à partir de l’historique Home Assistant (jours calculés à l’heure du serveur), à comparer à votre facture.</InfoButton>
             </div>
           </>
         )}

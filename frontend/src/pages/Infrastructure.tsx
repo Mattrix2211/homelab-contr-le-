@@ -44,7 +44,6 @@ export function Infrastructure() {
       <div className="page__header">
         <div>
           <div className="page__title">Infrastructure</div>
-          <div className="page__subtitle">Topologie physique et détail des machines</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className={`btn btn--sm ${view === "topology" ? "btn--primary" : "btn--ghost"}`} onClick={() => setView("topology")}>

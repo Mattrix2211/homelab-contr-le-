@@ -42,6 +42,15 @@ Homelab devient un module). Même dépôt, historique conservé, branche de trav
   exigences majeures (critère d'acceptation), pas des finitions. Préserver cohérence produit, sécurité, performances et
   configuration sans code.
 
+- **Politique UX — aide contextuelle (critère d'acceptation permanent)** : Master Dashboard est une application, pas un
+  manuel. Pas de paragraphe sous les titres de page, pas de descriptions redondantes sous cartes/widgets/sections, pas
+  de texte expliquant l'évident ; intitulés courts, icônes compréhensibles, actions explicites ; jamais de texte pour
+  remplir un vide. Les explications, exemples et méthodes de calcul utiles vont dans le composant partagé
+  `components/InfoButton.tsx` (icône « i », popover sur ordinateur, feuille modale sur iPhone, clavier/tactile, clair/sombre) —
+  seulement quand l'aide apporte une vraie valeur, pas sur chaque élément. Restent TOUJOURS visibles : erreurs,
+  avertissements, confirmations sensibles, contraintes de saisie, états vides utiles ; ne jamais masquer une information
+  critique dans une aide. S'applique à tous les modules existants et futurs.
+
 - **Accès aux données métier (foyers)** : uniquement via `engines/households.ts` (`canAccessSpace`) — espace privé =
   son propriétaire seul (ni admin technique, ni responsable du foyer), espace commun = membres selon niveau par
   module. `users.role` et `tech_scope` (même « all » hérité) ne donnent JAMAIS accès aux espaces métier. Tout futur

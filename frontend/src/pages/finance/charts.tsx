@@ -17,7 +17,7 @@ export function IncomeExpenseChart({ months }: { months: MonthStats[] }) {
       <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid stroke={C.grid} vertical={false} />
         <XAxis dataKey="name" stroke={C.text} tickLine={false} />
-        <YAxis stroke={C.text} tickLine={false} axisLine={false} tickFormatter={kEuro} width={44} />
+        <YAxis stroke={C.text} tickLine={false} axisLine={false} tickFormatter={kEuro} width={58} />
         <Tooltip {...tip} formatter={euro} cursor={{ fill: "var(--color-hover)" }} />
         <Legend wrapperStyle={{ color: "var(--color-text-secondary)", fontSize: 12 }} />
         <Bar dataKey="Revenus" fill={C.income} radius={[4, 4, 0, 0]} />
@@ -53,7 +53,7 @@ export function ForecastChart({ forecast }: { forecast: Forecast }) {
         <defs><linearGradient id="fc" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} /><stop offset="100%" stopColor="var(--accent)" stopOpacity={0} /></linearGradient></defs>
         <CartesianGrid stroke={C.grid} vertical={false} />
         <XAxis dataKey="name" stroke={C.text} tickLine={false} />
-        <YAxis stroke={C.text} tickLine={false} axisLine={false} tickFormatter={kEuro} width={44} />
+        <YAxis stroke={C.text} tickLine={false} axisLine={false} tickFormatter={kEuro} width={58} />
         <Tooltip {...tip} formatter={euro} />
         <Area type="monotone" dataKey="Solde" stroke={C.accent} strokeWidth={2} fill="url(#fc)" />
       </AreaChart>

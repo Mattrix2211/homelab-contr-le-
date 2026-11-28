@@ -104,7 +104,6 @@ export function Monitoring() {
       <div className="page__header">
         <div>
           <div className="page__title">Supervision</div>
-          <div className="page__subtitle">Métriques Prometheus sur l’ensemble du HomeLab</div>
         </div>
         <OpenLinkButton linkKey="grafana" label="Ouvrir dans Grafana" />
       </div>

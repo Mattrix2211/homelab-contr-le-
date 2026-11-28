@@ -1,3 +1,4 @@
+import { InfoButton } from "../../components/InfoButton";
 import { useState } from "react";
 import { useHomeBreaches, useHomeEntities, useHomeMutations, useHomeRules } from "../../api/homeenergy";
 import { EmptyState } from "../../components/EmptyState";
@@ -30,7 +31,7 @@ export function Alerts({ h, canWrite }: { h: string; canWrite: boolean }) {
         {error ? <p className="text-tertiary">Évaluation impossible : Home Assistant ne répond pas.</p>
           : active.length === 0 ? <p className="text-tertiary" role="status">Aucun seuil dépassé.</p>
           : active.map((a) => <div className="row" key={a.ruleId}><span className="row__primary">{label(a.entityId)}</span><span className="mono">{fmtNum(a.value)} {a.unit} {a.op === "lt" ? "<" : ">"} {fmtNum(a.threshold)}</span></div>)}
-        <p className="text-tertiary" style={{ fontSize: 12 }}>Les alertes sont visibles ici et sur le tableau de bord ; elles n’envoient pas de notification.</p>
+        <InfoButton title="Alertes">Les alertes sont visibles ici et sur le tableau de bord ; elles n’envoient pas de notification.</InfoButton>
       </div>
       <div className="card">
         <div className="section-title">Règles de seuil</div>

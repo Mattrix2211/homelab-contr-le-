@@ -1,3 +1,4 @@
+import { InfoButton } from "../components/InfoButton";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useHouseholds } from "../api/hooks";
@@ -71,12 +72,12 @@ function Builder({ onClose }: { onClose: () => void }) {
                 <label className="field">Action<select value={action?.id} onChange={(e) => { setAk(e.target.value); setAp({}); }}>{actions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
                 <span className="text-tertiary" style={{ fontSize: 12 }}>{action?.description}</span>
                 {action && <ParamFields defs={action.params} values={ap} onChange={setAp} />}
-                <span className="text-tertiary" style={{ fontSize: 12 }}>Variables utilisables dans les textes : {"{name}"}, {"{date}"}, {"{amount}"}, {"{unit}"}…</span>
+                <InfoButton title="Variables">Variables utilisables dans les textes : {"{name}"}, {"{date}"}, {"{amount}"}, {"{unit}"}…</InfoButton>
               </>
             )}
           </div>
           <label className="field">Ne pas répéter pour un même élément avant<select value={cool} onChange={(e) => setCool(Number(e.target.value))}>{COOLDOWNS.map(([h, l]) => <option key={h} value={h}>{l}</option>)}</select></label>
-          <p className="text-tertiary" style={{ fontSize: 12 }}>Cette automatisation s’exécute avec vos droits actuels : si vous perdez l’accès à un module, elle se désactive.</p>
+          <InfoButton title="Droits d’exécution">Cette automatisation s’exécute avec vos droits actuels : si vous perdez l’accès à un module, elle se désactive.</InfoButton>
         </div>
         <div className="modal__actions">
           <button type="button" className="btn btn--ghost" onClick={onClose}>Annuler</button>
@@ -123,7 +124,7 @@ export function Automations() {
   return (
     <div className="page">
       <div className="page__header">
-        <div><div className="page__title">Automatisations</div><div className="page__subtitle">Faites travailler vos modules ensemble : si… alors…</div></div>
+        <div><div className="page__title">Automatisations</div></div>
         {hasHousehold && <button className="btn btn--primary btn--sm" onClick={() => setOpen(true)}>Nouvelle automatisation</button>}
       </div>
       {!isLoading && !hasHousehold && <div className="card"><EmptyState title="Aucun foyer" description="Créez ou rejoignez un foyer pour utiliser les automatisations." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>}

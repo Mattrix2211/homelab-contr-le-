@@ -1,3 +1,4 @@
+import { InfoButton } from "../components/InfoButton";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrgSpaces } from "../api/hooks";
@@ -18,7 +19,7 @@ function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
   return (
     <div className="card">
       <div className="section-title" style={{ marginBottom: 4 }}>Calendriers connectés (lecture seule)</div>
-      <p className="text-tertiary" style={{ fontSize: 12, marginBottom: 12 }}>Vos événements restent dans votre calendrier Apple : Master Dashboard les affiche sans rien modifier. Chaque espace a ses propres comptes : un calendrier personnel n’est visible que par vous.</p>
+      <InfoButton title="Calendriers connectés">Vos événements restent dans votre calendrier Apple : Master Dashboard les affiche sans rien modifier. Chaque espace a ses propres comptes : un calendrier personnel n’est visible que par vous.</InfoButton>
       {(data?.accounts ?? []).length === 0 ? <EmptyState title="Aucun calendrier connecté" /> : (
         <div style={{ display: "grid", gap: 12 }}>
           {data!.accounts.map((a) => (
@@ -49,7 +50,7 @@ function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
           <label className="field" style={{ flex: 1, minWidth: 160 }}>Identifiant Apple<input required autoComplete="off" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></label>
           <label className="field" style={{ flex: 1, minWidth: 160 }}>Mot de passe spécifique<input required type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
           <button className="btn btn--sm btn--primary" type="submit" disabled={m.add.isPending} style={{ alignSelf: "end" }}>{m.add.isPending ? "Connexion…" : "Connecter"}</button>
-          <p className="text-tertiary" style={{ fontSize: 12, flexBasis: "100%" }}>Apple exige un « mot de passe spécifique à l’app » (compte Apple › Connexion et sécurité) : jamais votre mot de passe principal. Il est stocké chiffré et n’est jamais affiché.</p>
+          <InfoButton title="Mot de passe Apple">Apple exige un « mot de passe spécifique à l’app » (compte Apple › Connexion et sécurité) : jamais votre mot de passe principal. Il est stocké chiffré et n’est jamais affiché.</InfoButton>
         </form>
       )}
     </div>
@@ -95,7 +96,7 @@ export function CalendarPage() {
   return (
     <div className="page">
       <div className="page__header">
-        <div><div className="page__title">Calendrier</div><div className="page__subtitle">Événements, tâches, jalons et échéances au même endroit</div></div>
+        <div><div className="page__title">Calendrier</div></div>
         {spaces.length > 0 && <label className="field">Espace<select value={space?.spaceId} onChange={(e) => setSpaceId(e.target.value)}>{spaces.map((s) => <option key={s.spaceId} value={s.spaceId}>{s.kind === "private" ? "Personnel" : "Commun"} · {s.household}</option>)}</select></label>}
       </div>
       {!isLoading && !space && <div className="card"><EmptyState title="Module Organisation non disponible" description="Le responsable du foyer doit l’activer et vous donner accès." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>}

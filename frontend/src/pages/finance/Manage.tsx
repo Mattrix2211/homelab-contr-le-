@@ -1,3 +1,4 @@
+import { InfoButton } from "../../components/InfoButton";
 import { useMemo, useState } from "react";
 import {
   useFinanceAccounts, useFinanceCategories, useFinanceGoals, useFinanceMutations, useFinanceMutations2, useFinanceRules, useFinanceSchedules,
@@ -355,7 +356,7 @@ export function Rules({ spaceId, canWrite }: { spaceId: string; canWrite: boolea
         <div className="section-title">Règles de catégorisation</div>
         {canWrite && <button className="btn btn--sm btn--ghost" disabled={m.applyRules.isPending} onClick={() => m.applyRules.mutate(undefined, { onSuccess: (r) => push("success", `${r.updated} transaction(s) catégorisée(s)`), onError: fail })}>Appliquer aux transactions non catégorisées</button>}
       </div>
-      <p className="text-tertiary" style={{ fontSize: 12, marginBottom: 10 }}>Quand le libellé d’une transaction contient le texte indiqué, la catégorie est attribuée automatiquement, y compris à l’import.</p>
+      <InfoButton title="Règles de catégorisation">Quand le libellé d’une transaction contient le texte indiqué, la catégorie est attribuée automatiquement, y compris à l’import.</InfoButton>
       {(data?.rules ?? []).length === 0 ? <EmptyState title="Aucune règle" /> : (
         <div className="row-list">
           {data!.rules.map((r) => (

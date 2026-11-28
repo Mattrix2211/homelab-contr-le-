@@ -1,3 +1,4 @@
+import { InfoButton } from "../../components/InfoButton";
 import { useState } from "react";
 import { idemKey, useFoodMutations, useFoodShopping, useFoodStock, type ShoppingItem } from "../../api/hooks";
 import { EmptyState } from "../../components/EmptyState";
@@ -56,7 +57,7 @@ export function Shopping({ h, canWrite }: { h: string; canWrite: boolean }) {
         {canWrite && receivable.length > 0 && (
           <div style={{ marginTop: 12 }}>
             <button className="btn btn--primary btn--sm" onClick={openReceipt}>Réceptionner les courses ({receivable.length})</button>
-            <span className="text-tertiary" style={{ fontSize: 12, marginLeft: 10 }}>Les articles cochés entrent en stock et sortent de la liste.</span>
+            <InfoButton title="Réception des courses">Les articles cochés entrent en stock et sortent de la liste.</InfoButton>
           </div>
         )}
       </div>

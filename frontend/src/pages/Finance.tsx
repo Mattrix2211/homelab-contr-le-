@@ -1,3 +1,4 @@
+import { InfoButton } from "../components/InfoButton";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -86,7 +87,7 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
           </div>
         </div>
       ))}
-      <div className="text-tertiary" style={{ fontSize: 12 }}>« Dépensé » inclut les dépenses non catégorisées ; soldes initiaux et virements sont exclus.</div>
+      <InfoButton title="Méthode de calcul">« Dépensé » inclut les dépenses non catégorisées ; soldes initiaux et virements sont exclus.</InfoButton>
       {canWrite && (
         <form
           style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}
@@ -217,7 +218,7 @@ function ImportView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
                 </button>
                 {result && <span role="status" style={{ fontSize: 13 }}>{result}</span>}
               </div>
-              <p className="text-tertiary" style={{ fontSize: 12 }}>Réimporter le même fichier est sans risque : les lignes déjà présentes sont ignorées. Si une ligne est illisible, rien n’est importé.</p>
+              <InfoButton title="Import">Réimporter le même fichier est sans risque : les lignes déjà présentes sont ignorées. Si une ligne est illisible, rien n’est importé.</InfoButton>
             </>
           )}
         </div>
@@ -238,7 +239,6 @@ export function Finance() {
       <div className="page__header">
         <div>
           <div className="page__title">Finances</div>
-          <div className="page__subtitle">Comptes, budget et relevés — espaces personnel et commun</div>
         </div>
         {spaces.length > 0 && (
           <label className="field">Espace

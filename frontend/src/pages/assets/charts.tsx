@@ -16,7 +16,7 @@ function Line1({ data, x, y, name, unit, color = C.accent, domain }: { data: Rec
       <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid stroke={C.grid} vertical={false} />
         <XAxis dataKey={x} stroke={C.text} tickLine={false} tickFormatter={day} minTickGap={24} />
-        <YAxis stroke={C.text} tickLine={false} axisLine={false} width={40} domain={domain ?? ["auto", "auto"]} />
+        <YAxis stroke={C.text} tickLine={false} axisLine={false} width={58} domain={domain ?? ["auto", "auto"]} />
         <Tooltip {...tip} labelFormatter={(l) => day(String(l))} formatter={(v) => [`${v} ${unit}`, name]} />
         <Line type="monotone" dataKey={y} stroke={color} strokeWidth={2} dot={{ r: 3, fill: color }} />
       </LineChart>
@@ -35,7 +35,7 @@ export function CashflowChart({ s }: { s: AssetSummary }) {
       <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid stroke={C.grid} vertical={false} />
         <XAxis dataKey="name" stroke={C.text} tickLine={false} />
-        <YAxis stroke={C.text} tickLine={false} axisLine={false} tickFormatter={kEuro} width={44} />
+        <YAxis stroke={C.text} tickLine={false} axisLine={false} tickFormatter={kEuro} width={58} />
         <Tooltip {...tip} formatter={(v) => formatEuro(Number(v))} cursor={{ fill: "var(--color-hover)" }} />
         <Legend wrapperStyle={{ color: "var(--color-text-secondary)", fontSize: 12 }} />
         <Bar dataKey="Loyers" fill={C.green} radius={[4, 4, 0, 0]} />

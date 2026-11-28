@@ -50,7 +50,6 @@ export function Events() {
       <div className="page__header">
         <div>
           <div className="page__title">Événements</div>
-          <div className="page__subtitle">Alertes, événements système et actions des utilisateurs</div>
         </div>
       </div>
 

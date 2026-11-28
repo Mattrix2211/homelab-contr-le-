@@ -1,3 +1,4 @@
+import { InfoButton } from "../components/InfoButton";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useCockpitLayout, useHosts, useServices, useSetCockpitLayout } from "../api/hooks";
@@ -203,8 +204,7 @@ export function Settings() {
     <div className="page">
       <div className="page__header">
         <div>
-          <div className="page__title">Paramètres</div>
-          <div className="page__subtitle">Choisissez ce que le Cockpit affiche. Les changements sont enregistrés tout de suite et ne concernent que votre compte.</div>
+          <div className="page__title">Paramètres<InfoButton title="Paramètres">Choisissez ce que le Cockpit affiche. Les changements sont enregistrés tout de suite et ne concernent que votre compte.</InfoButton></div>
         </div>
         <button className="btn btn--sm btn--ghost" onClick={resetAll}>Tout réinitialiser</button>
       </div>

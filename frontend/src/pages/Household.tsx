@@ -79,7 +79,6 @@ export function Household() {
       <div className="page__header">
         <div>
           <div className="page__title">Foyer</div>
-          <div className="page__subtitle">Membres, espaces et modules</div>
         </div>
       </div>
       {!isLoading && households.length === 0 && (

@@ -621,7 +621,6 @@ export function Administration() {
       <div className="page__header">
         <div>
           <div className="page__title">Administration</div>
-          <div className="page__subtitle">Configuration du cockpit et des intégrations</div>
         </div>
       </div>
 

@@ -41,3 +41,12 @@ Cible WCAG 2.2 AA ; contraste, focus, navigation clavier, labels accessibles, zo
 ## Consolidation L0-B
 
 Catalogue des composants réellement réutilisables : 18-Reutilisation.md. Toute vue externe est portée dans le shell commun ; configuration complète des connecteurs via formulaires de même design, secrets masqués, tests réels et erreurs explicites. Les exigences normatives sont NFR-01/02 dans 02-Exigences.md.
+
+## Aide contextuelle (règle permanente, Master Design System)
+
+- Pas de texte introductif sous les titres de page, pas de descriptions redondantes sous cartes/widgets/sections.
+- Explications, exemples, méthodes de calcul : composant partagé `InfoButton` (`frontend/src/components/InfoButton.tsx`),
+  uniquement quand l'aide apporte une valeur réelle. `<dialog>` natif (focus, Échap, retour du focus) : popover ancré sur
+  ordinateur, feuille modale basse sur iPhone (≤ 640 px) ; tokens clair/sombre, pas de dépassement horizontal.
+- Toujours visibles : erreurs, avertissements, confirmations sensibles, contraintes de saisie, états vides utiles.
+- Critère d'acceptation UX permanent pour tout module, existant ou futur.

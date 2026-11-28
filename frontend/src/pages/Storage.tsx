@@ -219,7 +219,6 @@ export function Storage() {
       <div className="page__header">
         <div>
           <div className="page__title">Stockage</div>
-          <div className="page__subtitle">TrueNAS Scale · pools, disques, snapshots et sauvegardes</div>
         </div>
         <OpenLinkButton linkKey="truenas" label="Ouvrir TrueNAS" />
       </div>

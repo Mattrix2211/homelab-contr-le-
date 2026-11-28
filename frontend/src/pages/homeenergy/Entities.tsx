@@ -1,3 +1,4 @@
+import { InfoButton } from "../../components/InfoButton";
 import { useEffect, useMemo, useState } from "react";
 import { useHomeDiscover, useHomeEntities, useHomeMutations, type HomeDiscovered, type HomeEntityConfig, type HomeKind } from "../../api/homeenergy";
 import { EmptyState } from "../../components/EmptyState";
@@ -49,7 +50,7 @@ export function Entities({ h }: { h: string }) {
         <div className="section-title">Entités affichées · {count} · pilotables : {cmdCount}</div>
         <button className="btn btn--primary btn--sm" disabled={m.saveEntities.isPending} onClick={() => m.saveEntities.mutate(Object.values(draft), { onSuccess: () => push("success", "Sélection enregistrée"), onError: (e) => push("error", e instanceof Error ? e.message : "Enregistrement impossible") })}>Enregistrer la sélection</button>
       </div>
-      <p className="text-tertiary" style={{ fontSize: 12.5, marginTop: 0 }}>Cochez ce qui doit apparaître. « Pilotable » autorise le tableau de bord à commander l’entité (lumières, prises, volets, scènes, thermostats uniquement) ; sans cette case, elle reste en lecture seule.</p>
+      <InfoButton title="Entités">Cochez ce qui doit apparaître. « Pilotable » autorise le tableau de bord à commander l’entité (lumières, prises, volets, scènes, thermostats uniquement) ; sans cette case, elle reste en lecture seule.</InfoButton>
       <div className="home-filters">
         <label className="field">Rechercher<input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, pièce, identifiant…" /></label>
         <label className="field">Type

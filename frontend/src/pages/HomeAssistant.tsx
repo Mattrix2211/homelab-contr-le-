@@ -21,7 +21,6 @@ export function HomeAssistant() {
       <div className="page__header">
         <div>
           <div className="page__title">Home Assistant</div>
-          <div className="page__subtitle">État de l’écosystème domotique — Raspberry Pi</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <OpenLinkButton linkKey="homeassistant" label="Ouvrir Home Assistant" />

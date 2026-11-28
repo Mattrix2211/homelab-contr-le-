@@ -211,7 +211,6 @@ export function Home() {
       <div className="page__header">
         <div>
           <div className="page__title">Bonjour {user?.displayName}</div>
-          <div className="page__subtitle">Votre foyer en un coup d’œil</div>
         </div>
         <button className="btn btn--sm btn--ghost" onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
           {editing ? "Terminer" : "Personnaliser"}

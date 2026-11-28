@@ -1,3 +1,4 @@
+import { InfoButton } from "../../components/InfoButton";
 import { useState } from "react";
 import { useFoodMutations, useFoodPlan, useFoodSuggestions } from "../../api/hooks";
 import { useToast } from "../../store/toast";
@@ -58,7 +59,7 @@ export function Plan({ h, canWrite }: { h: string; canWrite: boolean }) {
             onSuccess: (r) => push("success", r.added ? `${r.added} ingrédient(s) manquant(s) ajouté(s) aux courses` : "Tout est déjà en stock ou dans les courses"), onError: fail })}>
             Ajouter les ingrédients manquants aux courses
           </button>
-          <span className="text-tertiary" style={{ fontSize: 12 }}>Sans doublon : un ingrédient déjà listé n’est jamais ajouté deux fois.</span>
+          <InfoButton title="Liste de courses">Sans doublon : un ingrédient déjà listé n’est jamais ajouté deux fois.</InfoButton>
         </div>
       )}
     </div>

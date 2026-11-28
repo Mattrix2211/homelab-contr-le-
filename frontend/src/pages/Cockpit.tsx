@@ -144,7 +144,6 @@ export function Cockpit() {
       <div className="page__header">
         <div>
           <div className="page__title">Cockpit</div>
-          <div className="page__subtitle">Surveiller → Comprendre → Agir</div>
         </div>
         <Link className="btn btn--sm btn--ghost" to="/parametres">
           Personnaliser

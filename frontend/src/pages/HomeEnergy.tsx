@@ -22,7 +22,6 @@ export function HomeEnergy() {
       <div className="page__header">
         <div>
           <div className="page__title">Maison & énergie</div>
-          <div className="page__subtitle">Pièces, appareils, consommation et alertes du foyer (Home Assistant)</div>
         </div>
       </div>
       {!isLoading && !householdId && (

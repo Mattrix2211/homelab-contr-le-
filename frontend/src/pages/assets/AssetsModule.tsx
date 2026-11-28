@@ -174,7 +174,6 @@ function Detail({ space, asset, onBack }: { space: AssetSpace; asset: Asset; onB
         <div style={{ minWidth: 0 }}>
           <button className="btn btn--sm btn--ghost" onClick={onBack} style={{ marginBottom: 6 }}>← {KINDS[asset.kind].title}</button>
           <div className="page__title" style={{ overflowWrap: "anywhere" }}>{cur.name}{cur.archivedAt ? " (archivé)" : ""}</div>
-          <div className="page__subtitle">{subtitle(cur)}</div>
         </div>
         {space.canWrite && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -222,7 +221,7 @@ export function AssetsModule({ kind }: { kind: AssetKind }) {
     <div className="page">
       {!(space && open) && (
         <div className="page__header">
-          <div><div className="page__title">{cfg.title}</div><div className="page__subtitle">{cfg.subtitle}</div></div>
+          <div><div className="page__title">{cfg.title}</div></div>
           {spaces.length > 0 && (
             <label className="field">Espace
               <select value={space?.spaceId} onChange={(e) => { setSpaceId(e.target.value); setOpenId(null); }}>{spaces.map((s) => <option key={s.spaceId} value={s.spaceId}>{s.kind === "private" ? "Personnel" : "Commun"} · {s.household}</option>)}</select>

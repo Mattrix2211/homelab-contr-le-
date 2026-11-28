@@ -1,3 +1,4 @@
+import { InfoButton } from "../components/InfoButton";
 import { useState } from "react";
 import { useFinanceArchives, usePurgeArchive, useSystemBackupMutations, useSystemBackups } from "../api/hooks";
 import { ConfirmModal } from "./ConfirmModal";
@@ -88,7 +89,7 @@ export function BackupPanel() {
           <button className="btn btn--sm btn--primary" type="submit">{sch?.enabled ? "Mettre à jour" : "Activer"}</button>
           {sch?.enabled && <button className="btn btn--sm btn--ghost" type="button" onClick={() => m.schedule.mutate({ enabled: false, everyHours: sch.everyHours, keep: sch.keep }, { onError: fail })}>Désactiver</button>}
         </form>
-        <p className="text-tertiary" style={{ fontSize: 12, marginTop: 6 }}>Ce mot de passe est conservé chiffré sur le serveur pour permettre les sauvegardes sans surveillance.</p>
+        <InfoButton title="Mot de passe de sauvegarde">Ce mot de passe est conservé chiffré sur le serveur pour permettre les sauvegardes sans surveillance.</InfoButton>
       </div>
 
       <div style={{ marginTop: 16 }}>
@@ -104,7 +105,7 @@ export function BackupPanel() {
           {remote?.url && <button className="btn btn--sm btn--ghost" type="button" disabled={m.testRemote.isPending} onClick={() => m.testRemote.mutate(undefined, { onSuccess: (r) => push("success", r.message), onError: fail })}>Tester</button>}
           {remote?.enabled && <button className="btn btn--sm btn--ghost" type="button" onClick={() => m.saveRemote.mutate({ enabled: false, url: remote.url, username: remote.username }, { onError: fail })}>Désactiver</button>}
         </form>
-        <p className="text-tertiary" style={{ fontSize: 12, marginTop: 6 }}>Chaque sauvegarde (manuelle ou automatique) y est copiée, déjà chiffrée : le serveur distant ne voit jamais vos données.</p>
+        <InfoButton title="Copie hors serveur">Chaque sauvegarde (manuelle ou automatique) y est copiée, déjà chiffrée : le serveur distant ne voit jamais vos données.</InfoButton>
         {remote?.last && <p role="status" style={{ fontSize: 12, color: remote.last.ok ? "var(--color-green-tech)" : "var(--color-red)" }}>Dernière copie : {remote.last.ok ? "réussie" : "échec"} · {remote.last.message} · {new Date(remote.last.at).toLocaleString("fr-FR")}</p>}
       </div>
 

@@ -1,3 +1,4 @@
+import { InfoButton } from "../../components/InfoButton";
 import { useState } from "react";
 import { useFoodMutations, useFoodStock, useFoodSuggestions, useFoodUnmapped, type FoodRecipe } from "../../api/hooks";
 import { EmptyState } from "../../components/EmptyState";
@@ -51,7 +52,7 @@ export function Recipes({ h, canWrite }: { h: string; canWrite: boolean }) {
       {unmapped && unmapped.ingredients.length > 0 && canWrite && (
         <div className="card">
           <div className="section-title" style={{ marginBottom: 4 }}>Ingrédients à associer</div>
-          <p className="text-tertiary" style={{ fontSize: 12, marginBottom: 10 }}>Associez les ingrédients de vos recettes à un produit du stock pour que la disponibilité soit calculée.</p>
+          <InfoButton title="Association aux produits">Associez les ingrédients de vos recettes à un produit du stock pour que la disponibilité soit calculée.</InfoButton>
           <div className="row-list">
             {unmapped.ingredients.slice(0, 8).map((ing) => (
               <div className="row" key={ing}>

@@ -152,7 +152,6 @@ export function Network() {
       <div className="page__header">
         <div>
           <div className="page__title">Réseau</div>
-          <div className="page__subtitle">DNS, reverse proxy, VPN et connectivité</div>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <OpenLinkButton linkKey="adguard" label="Ouvrir AdGuard" />

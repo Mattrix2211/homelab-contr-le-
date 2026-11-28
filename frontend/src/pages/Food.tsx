@@ -24,7 +24,6 @@ export function Food() {
       <div className="page__header">
         <div>
           <div className="page__title">Alimentation</div>
-          <div className="page__subtitle">Stocks, courses, recettes et planning des repas du foyer</div>
         </div>
       </div>
       {!isLoading && !householdId && (

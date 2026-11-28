@@ -1,3 +1,4 @@
+import { InfoButton } from "../components/InfoButton";
 import { useState } from "react";
 import { useMyChannelMutations, useMyChannels } from "../api/calendar";
 import { useToast } from "../store/toast";
@@ -17,7 +18,7 @@ export function PersonalChannels() {
   return (
     <div className="card">
       <div className="section-title" style={{ marginBottom: 4 }}>Mes rappels</div>
-      <p className="text-tertiary" style={{ fontSize: 12, marginBottom: 12 }}>Les échéances (tâches, jalons, entretien…) apparaissent toujours dans la cloche. Ajoutez un canal pour les recevoir aussi sur votre téléphone.</p>
+      <InfoButton title="Canaux de notification">Les échéances (tâches, jalons, entretien…) apparaissent toujours dans la cloche. Ajoutez un canal pour les recevoir aussi sur votre téléphone.</InfoButton>
       <div style={{ display: "grid", gap: 14 }}>
         {KINDS.map((k) => {
           const ch = data?.channels.find((c) => c.kind === k.kind);

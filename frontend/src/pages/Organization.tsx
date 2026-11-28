@@ -142,7 +142,7 @@ export function Organization() {
   return (
     <div className="page">
       <div className="page__header">
-        <div><div className="page__title">Organisation</div><div className="page__subtitle">Tâches, échéances et projets du foyer</div></div>
+        <div><div className="page__title">Organisation</div></div>
         {spaces.length > 0 && (
           <label className="field">Espace
             <select value={space?.spaceId} onChange={(e) => setSpaceId(e.target.value)}>{spaces.map((s) => <option key={s.spaceId} value={s.spaceId}>{s.kind === "private" ? "Personnel" : "Commun"} · {s.household}</option>)}</select>

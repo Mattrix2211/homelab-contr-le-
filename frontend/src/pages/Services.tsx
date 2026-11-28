@@ -101,7 +101,6 @@ export function Services() {
       <div className="page__header">
         <div>
           <div className="page__title">Services</div>
-          <div className="page__subtitle">Conteneurs Docker qui font tourner le HomeLab</div>
         </div>
       </div>
 
