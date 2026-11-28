@@ -145,9 +145,11 @@ async function grocy() {
     const r = await gr("DELETE", `/api/objects/shopping_list/${sid2}`);
     return { ok: r.status === 204 || r.status === 200, note: `status ${r.status}` };
   });
-  await step("DELETE d'une ligne déjà supprimée (receive() ignore seulement '404')", async () => {
+  await step("DELETE d'une ligne déjà supprimée (reprise : food.ts ignore 404 ou 400 \"Object not found\")", async () => {
     const r = await gr("DELETE", `/api/objects/shopping_list/${sid2}`);
-    return { ok: r.status === 404, note: `status ${r.status}; body ${JSON.stringify(r.data)?.slice(0, 160)}${r.status !== 404 ? "  <-- DIFFERENCE: receive() n'ignore que '404' ; un DELETE répété lors d'une reprise échouerait" : ""}` };
+    const msg = JSON.stringify(r.data) ?? "";
+    const tolerated = r.status === 404 || (r.status === 400 && /Object not found/.test(msg));
+    return { ok: tolerated, note: `status ${r.status}; body ${msg.slice(0, 160)}${tolerated ? "" : "  <-- DIFFERENCE: non toléré par engines/food.ts, une reprise échouerait"}` };
   });
 
   // cleanup
