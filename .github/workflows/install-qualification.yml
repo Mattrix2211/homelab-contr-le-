@@ -141,7 +141,9 @@ jobs:
           done
           [ "$code" = 302 ] || {
             echo "Grocy login never succeeded; response body:"; curl -sS -d 'username=admin&password=admin' $G/login | head -c 700; echo
-            for f in /config/log/nginx/error.log /config/log/php/error.log /config/log/php/php-error.log; do echo "== $f"; docker exec grocy sh -c "tail -n 25 $f 2>&1" || true; done
+            echo "== FIRST errors of nginx error.log"; docker exec grocy sh -c "grep -m3 -B2 -A12 'PHP message' /config/log/nginx/error.log | cut -c1-400" || true
+            echo "== nginx access/other logs"; docker exec grocy sh -c "ls -la /config/log/nginx /config/log/php; tail -n 5 /config/log/nginx/access.log" || true
+            echo "== sqlite file"; docker exec grocy sh -c "ls -la /config/data/grocy.db; id; ls -ld /config/data" || true
             docker exec grocy sh -c 'ls -la /config /config/data 2>&1 | head -30' || true
             exit 1
           }
