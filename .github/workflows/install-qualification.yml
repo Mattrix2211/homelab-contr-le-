@@ -134,7 +134,7 @@ jobs:
         run: |
           G=http://127.0.0.1:18081; J="$(mktemp)"
           # Grocy only creates/migrates its database on the first ordinary page (the login page does not): trigger it, then log in
-          curl -sS -o /dev/null -w 'db init page -> %{http_code}\n' -L $G/stockoverview
+          curl -sS -o /dev/null -w 'db init (root route runs the migration) -> %{http_code}\n' -L $G/
           for i in $(seq 1 2); do
             code="$(curl -sS -c "$J" -o /dev/null -w '%{http_code}' -d 'username=admin&password=admin' $G/login)"
             echo "grocy login attempt $i -> $code"; [ "$code" = 302 ] && break; sleep 4
