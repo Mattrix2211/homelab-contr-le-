@@ -33,6 +33,7 @@ import { anomaliesRouter } from "./routes/anomalies.js";
 import { householdsRouter } from "./routes/households.js";
 import { financeRouter } from "./routes/finance.js";
 import { systemBackupsRouter } from "./routes/systemBackups.js";
+import { foodRouter } from "./routes/food.js";
 import { integrationsRouter } from "./routes/integrations.js";
 
 export function createApp() {
@@ -80,6 +81,7 @@ app.use("/api/integrations", requireAuth, requireFullTech, integrationsRouter);
 app.use("/api/households", requireAuth, householdsRouter);
 app.use("/api/finance", requireAuth, financeRouter);
 app.use("/api/system-backups", requireAuth, requireFullTech, systemBackupsRouter);
+app.use("/api/food", requireAuth, foodRouter);
 app.use("/api/anomalies", requireAuth, requireFullTech, anomaliesRouter);
 
 app.use("/api", notFoundHandler);

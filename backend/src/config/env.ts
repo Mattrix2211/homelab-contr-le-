@@ -63,6 +63,18 @@ export const env = {
     baseUrl: process.env.TRUENAS_URL ?? "",
     apiKey: process.env.TRUENAS_API_KEY ?? "",
   },
+  // Food engines (Increment 3): Grocy = stock + shopping list (single source of truth for groceries),
+  // Mealie = recipes + meal plan.
+  grocy: {
+    enabled: bool(process.env.GROCY_ENABLED, false),
+    baseUrl: process.env.GROCY_URL ?? "",
+    apiKey: process.env.GROCY_API_KEY ?? "",
+  },
+  mealie: {
+    enabled: bool(process.env.MEALIE_ENABLED, false),
+    baseUrl: process.env.MEALIE_URL ?? "",
+    apiKey: process.env.MEALIE_API_TOKEN ?? "",
+  },
   // Reads Uptime Kuma's built-in Prometheus /metrics endpoint (Settings >
   // API Keys, then enable "Show Prometheus metrics"), not the websocket
   // dashboard API - the metrics endpoint is the only stable, documented,

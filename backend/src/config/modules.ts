@@ -9,7 +9,7 @@ export interface ModuleDef {
 
 export const MODULES: ModuleDef[] = [
   { id: "finance", label: "Finances", description: "Comptes, transactions, budgets, abonnements (Actual Budget).", implemented: true },
-  { id: "food", label: "Alimentation", description: "Stocks, recettes, courses (Grocy, Mealie).", implemented: false },
+  { id: "food", label: "Alimentation", description: "Stocks, recettes, planning des repas, courses et scanner (Grocy, Mealie).", implemented: true },
   { id: "organization", label: "Organisation", description: "Calendrier Apple, tâches, rappels, projets.", implemented: false },
   { id: "home", label: "Maison & énergie", description: "Home Assistant, consommation, scénarios.", implemented: false },
   { id: "property", label: "Immobilier", description: "Biens, loyers, crédits, travaux.", implemented: false },

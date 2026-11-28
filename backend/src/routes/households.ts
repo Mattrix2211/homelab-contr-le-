@@ -102,6 +102,11 @@ householdsRouter.put("/:id/modules/:moduleId", (req, res) => {
   const hid = ownerOnly(req, res); if (!hid) return;
   const parsed = z.object({ enabled: z.boolean() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  // Grocy/Mealie are single instances configured once: only one household may use the food module.
+  if (req.params.moduleId === "food" && parsed.data.enabled) {
+    const other = db.prepare("SELECT household_id FROM household_modules WHERE module_id = 'food' AND enabled = 1 AND household_id != ?").get(hid);
+    if (other) return res.status(409).json({ error: "food_engine_in_use" });
+  }
   if (!setModuleEnabled(hid, req.params.moduleId, parsed.data.enabled)) return res.status(400).json({ error: "module_unavailable" });
   audit(req, "household.module", hid, { moduleId: req.params.moduleId, enabled: parsed.data.enabled });
   res.json({ ok: true });

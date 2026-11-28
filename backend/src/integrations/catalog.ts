@@ -15,6 +15,8 @@ import { listPeers, wireguardLastError } from "./wireguard.js";
 import { getStatus as getFrigateStatus, frigateLastError } from "./frigate.js";
 import { getDeviceCount, zigbee2mqttLastError } from "./zigbee2mqtt.js";
 import { listContainers, dockerLastError } from "./docker.js";
+import { grocy, grocyLastError } from "./grocy.js";
+import { mealie, mealieLastError } from "./mealie.js";
 import { getMonitors, uptimeKumaLastError } from "./uptimeKuma.js";
 
 export type FieldKind = "url" | "text" | "secret" | "bool";
@@ -49,6 +51,16 @@ function verdict(value: unknown, lastError: string | null, okMessage: string): T
 const url = (label = "Adresse (URL)"): FieldDef => ({ key: "baseUrl", label, kind: "url", required: true, help: "Ex. http://192.168.1.10:8123" });
 
 export const INTEGRATIONS: IntegrationDef[] = [
+  {
+    id: "grocy", label: "Grocy (stocks et courses)", description: "Moteur des stocks et de la liste de courses du module Alimentation.",
+    fields: [url(), { key: "apiKey", label: "Clé API Grocy", kind: "secret", required: true, help: "Grocy > Paramètres > Gérer les clés API" }],
+    test: async () => { try { const v: any = await grocy("GET", "/api/system/info"); return { ok: true, message: `Grocy ${v?.grocy_version?.Version ?? ""} joignable` }; } catch { return { ok: false, message: grocyLastError() ?? "Injoignable" }; } },
+  },
+  {
+    id: "mealie", label: "Mealie (recettes et planning)", description: "Moteur des recettes et du planning des repas.",
+    fields: [url(), { key: "apiKey", label: "Jeton API Mealie", kind: "secret", required: true, help: "Mealie > Profil > Jetons API" }],
+    test: async () => { try { const v: any = await mealie("GET", "/api/app/about"); return { ok: true, message: `Mealie ${v?.version ?? ""} joignable` }; } catch { return { ok: false, message: mealieLastError() ?? "Injoignable" }; } },
+  },
   {
     id: "docker", label: "Docker (agent isolé)", description: "Conteneurs : lecture, journaux et actions limitées, via l'agent Docker isolé (le serveur n'a pas accès au socket).",
     fields: [{ key: "agentUrl", label: "Adresse de l'agent", kind: "url", required: true, help: "Ex. http://docker-agent:4100" },
