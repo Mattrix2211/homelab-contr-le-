@@ -34,6 +34,7 @@ import { householdsRouter } from "./routes/households.js";
 import { financeRouter } from "./routes/finance.js";
 import { systemBackupsRouter } from "./routes/systemBackups.js";
 import { foodRouter } from "./routes/food.js";
+import { homeRouter } from "./routes/home.js";
 import { organizationRouter } from "./routes/organization.js";
 import { calendarRouter, meRouter } from "./routes/calendar.js";
 import { flowsRouter } from "./routes/flows.js";
@@ -91,6 +92,7 @@ app.use("/api/org", requireAuth, calendarRouter);
 app.use("/api/me", requireAuth, meRouter);
 app.use("/api/flows", requireAuth, flowsRouter);
 app.use("/api/assets", requireAuth, assetsRouter);
+app.use("/api/home", requireAuth, homeRouter);
 app.use("/api/anomalies", requireAuth, requireFullTech, anomaliesRouter);
 
 app.use("/api", notFoundHandler);

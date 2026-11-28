@@ -18,6 +18,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "home", label: "Accueil", path: "/", group: "home", pinned: true },
   { id: "finance", label: "Finances", path: "/finances", group: "modules", module: "finance" },
   { id: "food", label: "Alimentation", path: "/alimentation", group: "modules", module: "food" },
+  { id: "home-energy", label: "Maison & énergie", path: "/maison", group: "modules", module: "home" },
   { id: "organization", label: "Organisation", path: "/organisation", group: "modules", module: "organization" },
   { id: "calendar", label: "Calendrier", path: "/calendrier", group: "modules", module: "organization" },
   { id: "vehicles", label: "Véhicules", path: "/vehicules", group: "modules", module: "vehicles" },
