@@ -8,6 +8,7 @@ import { loadAuth, requireAuth } from "./middleware/auth.js";
 import { requireFullTech } from "./engines/authz.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
+import { VERSION } from "./version.js";
 import { authRouter } from "./routes/auth.js";
 import { hostsRouter } from "./routes/hosts.js";
 import { servicesRouter } from "./routes/services.js";
@@ -59,7 +60,7 @@ const apiLimiter = rateLimit({ windowMs: 60_000, limit: env.apiRateLimitPerMin, 
 app.use("/api", apiLimiter);
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "homelab-control-center-backend", time: new Date().toISOString() });
+  res.json({ ok: true, service: "homelab-control-center-backend", version: VERSION, time: new Date().toISOString() });
 });
 
 app.use("/api/auth", authRouter);

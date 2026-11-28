@@ -2,6 +2,8 @@ import { NavLink } from "react-router-dom";
 import { useAuth } from "../store/auth";
 import { useHouseholds } from "../api/hooks";
 import { useAppearance } from "../lib/appearance";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api/client";
 import { HouseholdSwitch } from "./HouseholdSwitch";
 import { Icon, NAV_ICONS } from "../lib/navIcons";
 import { GROUP_LABELS, visibleNav, type NavGroup } from "../lib/nav";
@@ -19,6 +21,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () =
     appearance,
   });
 
+  const { data: health } = useQuery({ queryKey: ["health"], queryFn: () => api.get<{ version?: string }>("/health"), staleTime: 3_600_000 });
   return (
     <aside className={`sidebar ${open ? "open" : ""}`}>
       <div className="sidebar__brand">
@@ -52,6 +55,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () =
         <div className="text-secondary" style={{ fontSize: 12 }}>
           {user?.displayName} · <span className="mono">{user?.role}</span>
         </div>
+        {health?.version && <div className="text-tertiary" style={{ fontSize: 11 }}>v{health.version}</div>}
         <button className="btn btn--ghost btn--sm" onClick={() => logout()}>
           Déconnexion
         </button>
