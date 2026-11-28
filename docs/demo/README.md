@@ -183,12 +183,6 @@ Régénérer : `node scripts/demo/seed.mjs && node scripts/demo/shots.mjs [modul
 |---|---|---|---|
 | <img src="organisation/calendrier-agenda-desktop-dark.png" width="300"> | <img src="organisation/calendrier-agenda-desktop-light.png" width="300"> | <img src="organisation/calendrier-agenda-iphone-dark.png" width="160"> | <img src="organisation/calendrier-agenda-iphone-light.png" width="160"> |
 
-### calendrier-classique
-
-| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
-|---|---|---|---|
-| <img src="organisation/calendrier-classique-desktop-dark.png" width="300"> | <img src="organisation/calendrier-classique-desktop-light.png" width="300"> | <img src="organisation/calendrier-classique-iphone-dark.png" width="160"> | <img src="organisation/calendrier-classique-iphone-light.png" width="160"> |
-
 ### calendrier-mois
 
 | Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |

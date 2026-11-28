@@ -3,7 +3,8 @@
 Une case = un parcours à jouer **sur une installation réelle** (HTTPS pour l'iPhone). Cocher uniquement ce qui a été constaté.
 
 ## PC (Chrome / Firefox, 1280 px)
-- [ ] Installation (`docs/INSTALL.md`) ; connexion ; changement du mot de passe (« Premiers pas » se met à jour).
+- [ ] Installation isolée derrière **votre** Nginx Proxy Manager (`docs/INSTALL.md`, avec `--proxy-network` si NPM est en conteneur) : Proxy Host, Websockets, SSL ; `scripts/smoke.sh` sur l'URL publique ; connexion ; changement du mot de passe (« Premiers pas » se met à jour).
+- [ ] Mise à jour puis retour arrière sur copie (`scripts/update.sh`, `scripts/rollback.sh`) : sauvegarde chiffrée, phrase de passe notée hors machine.
 - [ ] Accueil : personnaliser (déplacer, redimensionner, retirer/ajouter, réinitialiser), recharger : la disposition est conservée.
 - [ ] Foyer : modules, membre invité, espace personnel invisible pour les autres.
 - [ ] Finances : import CSV, budget, vue d'ensemble. Alimentation : stock, courses, réception, planning (Grocy/Mealie réels).
@@ -29,3 +30,12 @@ Une case = un parcours à jouer **sur une installation réelle** (HTTPS pour l'i
   *actuels* de l'auteur, abandon audité sinon). Une écriture déjà publiée n'est plus modifiable en montant/date, et sa suppression exige une
   confirmation (la transaction Finances reste).
 - Lighthouse (laboratoire, émulation mobile) : voir `docs/PROGRESS.md` ; ce n'est pas une mesure en conditions réelles.
+- **Nginx Proxy Manager** : le raccordement (proxy sur l'hôte, ou réseau Docker partagé avec `--proxy-network`) est qualifié en CI avec un conteneur client sur le réseau du proxy ;
+  **aucune instance NPM réelle** (interface, certificats, Websockets) n'a été exercée : c'est le premier point de la recette.
+- Images tierces : Grocy et Mealie sont épinglés par digest dans la CI ; les images de base (Node 22.23.5, Nginx 1.27, Caddy 2.8.4) le sont par version seulement.
+  Qualification Grocy/Mealie : une version de chaque, premier démarrage sur base vide ; pas de migration depuis une instance existante.
+- Installation qualifiée sur Docker Engine + Compose v2 (Linux, runner GitHub) uniquement : ni Podman, ni Docker Desktop macOS/Windows, ni ARM.
+- Revue graphique : tous les modules ont été inspectés sur la galerie (`docs/demo/`, ordinateur/iPhone, clair/sombre, données fictives) ; pas de revue sur appareil réel ni sur Safari.
+  Quelques aides contextuelles restent en texte visible lorsqu'elles décrivent une contrainte ou un état vide (voulu).
+- Mode démo : projet, fichier d'environnement, port et volumes séparés (`scripts/install.sh --demo`), données fictives uniquement ; ne pas l'utiliser pour de vraies données.
+- Les identifiants de démonstration ou générés sont à changer au premier accès ; la phrase de passe des sauvegardes (`secrets/backup-passphrase.<projet>`) n'est pas récupérable si elle est perdue.

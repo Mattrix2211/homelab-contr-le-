@@ -548,6 +548,8 @@ button {
 .row:hover { background: var(--color-hover); }
 .row__primary { font-weight: 500; flex: 1; min-width: 0; }
 .row__secondary { color: var(--color-text-tertiary); font-size: 12px; overflow-wrap: anywhere; }
+/* checkboxes never shrink inside a flex row (uniform size) */
+.row input[type="checkbox"] { flex: none; }
 /* phone: a row with several actions wraps instead of crushing its title */
 @media (max-width: 640px) { .row { flex-wrap: wrap; } .row__primary { flex: 1 1 150px; } }
 
