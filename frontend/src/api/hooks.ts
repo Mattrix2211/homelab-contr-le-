@@ -847,3 +847,62 @@ export function useRemoveUserWithFinance() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["config", "users"] }); qc.invalidateQueries({ queryKey: ["finance-archives"] }); },
   });
 }
+
+// ---------- Food (Grocy stock + shopping, Mealie recipes + plan); household-scoped ----------
+export interface StockItem { productId: number; name: string; amount: number; unit: string; location: string; bestBefore: string | null; min: number; status: "ok" | "low" | "out" | "due_soon" | "overdue" }
+export interface ShoppingItem { id: number; productId: number | null; name: string; amount: number; unit: string; done: boolean; note: string }
+export interface FoodIngredient { name: string; display: string; productId: number | null; inStock: boolean; stockAmount: number; dueSoon: boolean }
+export interface FoodRecipe { id: string; slug: string; name: string; totalTime: string | null; servings: number | null; ingredients: FoodIngredient[]; covered: number; total: number; missing: string[]; usesExpiring: number }
+export interface PlanEntry { id: number; date: string; entryType: string; recipeId: string | null; slug: string | null; name: string }
+export const idemKey = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+
+export function useFoodHousehold() {
+  const { data, isLoading } = useHouseholds();
+  const hh = (data?.households ?? []).find((h) => h.modules.some((m) => m.id === "food" && m.enabled && m.level !== "none"));
+  const level = hh?.modules.find((m) => m.id === "food")?.level;
+  return { householdId: hh?.id, canWrite: level === "write", isLoading };
+}
+const F = (h: string, p: string) => `/food/${h}${p}`;
+export function useFoodStatus(h: string | undefined) {
+  return useQuery({ queryKey: ["food", h, "status"], enabled: !!h, queryFn: () => api.get<{ grocy: boolean; mealie: boolean }>(F(h!, "/status")) });
+}
+export function useFoodStock(h: string | undefined, enabled = true) {
+  return useQuery({ queryKey: ["food", h, "stock"], enabled: !!h && enabled, queryFn: () => api.get<{ items: StockItem[] }>(F(h!, "/stock")) });
+}
+export function useFoodShopping(h: string | undefined, enabled = true) {
+  return useQuery({ queryKey: ["food", h, "shopping"], enabled: !!h && enabled, queryFn: () => api.get<{ items: ShoppingItem[] }>(F(h!, "/shopping")) });
+}
+export function useFoodSuggestions(h: string | undefined, enabled = true) {
+  return useQuery({ queryKey: ["food", h, "suggestions"], enabled: !!h && enabled, queryFn: () => api.get<{ suggestions: FoodRecipe[] }>(F(h!, "/recipes/suggestions")) });
+}
+export function useFoodPlan(h: string | undefined, start: string, end: string, enabled = true) {
+  return useQuery({ queryKey: ["food", h, "plan", start, end], enabled: !!h && enabled, queryFn: () => api.get<{ entries: PlanEntry[] }>(F(h!, `/plan?start=${start}&end=${end}`)) });
+}
+export function useFoodLookups(h: string | undefined) {
+  return useQuery({ queryKey: ["food", h, "lookups"], enabled: !!h, queryFn: () => api.get<{ locations: { id: number; name: string }[]; units: { id: number; name: string }[] }>(F(h!, "/lookups")) });
+}
+export function useFoodUnmapped(h: string | undefined) {
+  return useQuery({ queryKey: ["food", h, "unmapped"], enabled: !!h, queryFn: () => api.get<{ ingredients: string[] }>(F(h!, "/mapping/unmapped")) });
+}
+export function useFoodMutations(h: string) {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["food", h] });
+  const k = (key?: string) => ({ "Idempotency-Key": key ?? idemKey() });
+  return {
+    consume: useMutation({ mutationFn: (v: { productId: number; amount: number; spoiled?: boolean }) => api.post(F(h, `/stock/${v.productId}/consume`), { amount: v.amount, spoiled: v.spoiled }, k()), onSuccess: refresh }),
+    add: useMutation({ mutationFn: (v: { productId: number; amount: number; bestBefore?: string }) => api.post(F(h, `/stock/${v.productId}/add`), { amount: v.amount, bestBefore: v.bestBefore }, k()), onSuccess: refresh }),
+    addShopping: useMutation({ mutationFn: (v: { productId?: number; note?: string; amount?: number }) => api.post<{ alreadyListed: boolean }>(F(h, "/shopping"), v), onSuccess: refresh }),
+    setDone: useMutation({ mutationFn: (v: { id: number; done: boolean }) => api.put(F(h, `/shopping/${v.id}`), { done: v.done }), onSuccess: refresh }),
+    removeShopping: useMutation({ mutationFn: (id: number) => api.delete(F(h, `/shopping/${id}`)), onSuccess: refresh }),
+    addMissing: useMutation({ mutationFn: () => api.post<{ added: number; alreadyListed: number }>(F(h, "/shopping/add-missing")), onSuccess: refresh }),
+    receive: useMutation({ mutationFn: (v: { receiptId: string; lines: { itemId: number; amount?: number; bestBefore?: string }[] }) => api.post<{ received: number; skipped: number; failed: { itemId: number; error: string }[] }>(F(h, "/shopping/receive"), v), onSettled: refresh }),
+    createProduct: useMutation({ mutationFn: (v: { name: string; barcode?: string; locationId?: number; unitId?: number; min?: number }) => api.post<{ productId: number }>(F(h, "/products"), v), onSuccess: refresh }),
+    addPlan: useMutation({ mutationFn: (v: { date: string; entryType: string; recipeId: string }) => api.post(F(h, "/plan"), v, k()), onSuccess: refresh }),
+    removePlan: useMutation({ mutationFn: (id: number) => api.delete(F(h, `/plan/${id}`)), onSuccess: refresh }),
+    planToShopping: useMutation({ mutationFn: (v: { start: string; end: string }) => api.post<{ added: number; alreadyListed: number; unmapped: number; recipes: number }>(F(h, "/plan/to-shopping"), v), onSuccess: refresh }),
+    setMapping: useMutation({ mutationFn: (v: { ingredient: string; productId: number | null }) => api.put(F(h, "/mapping"), v), onSuccess: refresh }),
+  };
+}
+export async function lookupBarcode(h: string, code: string) {
+  return api.get<{ found: false } | { found: true; productId: number; name: string; stockAmount: number }>(F(h, `/barcode/${encodeURIComponent(code)}`));
+}

@@ -43,6 +43,10 @@ Homelab devient un module). Même dépôt, historique conservé, branche de trav
   (`integrations/catalog.ts` + `settings.ts`), secrets en écriture seule. Ajouter une intégration = l'ajouter au catalogue.
 - **Automatisations** : s'exécutent avec les droits *actuels* de leur auteur (rôle + périmètre sur la cible), refus =
   audit + règle désactivée. Aucune panne n'est « confirmée » avant 3 sondages en échec (`confirmHostStatuses`).
+- **Alimentation** : Grocy (stock + courses) et Mealie (recettes + planning) sont les moteurs ; Master Dashboard ne copie jamais
+  la liste de courses. Toute mutation de stock passe par `engines/food.ts` (Idempotency-Key, journal `food_movements`,
+  réception en deux temps reprenable). Simulateurs : `scripts/demo/fake-food.mjs` (≠ qualification réelle).
+- **Démo** : `scripts/demo/seed.mjs` + `scripts/demo/shots.mjs` régénèrent `docs/demo/` ; chaque nouveau module y ajoute ses captures.
 - **UI** : thème/accent/densité via tokens (`--accent`, `[data-theme]`, `[data-density]`), navigation pilotée par
   `lib/nav.ts` (modules activés), accueil à widgets (`pages/Home.tsx`). Pas de couleur en dur.
 

@@ -61,6 +61,38 @@ Régénérer : `node scripts/demo/seed.mjs && node scripts/demo/shots.mjs`.
 |---|---|---|---|
 | <img src="finance/import-desktop-dark.png" width="300"> | <img src="finance/import-desktop-light.png" width="300"> | <img src="finance/import-iphone-dark.png" width="160"> | <img src="finance/import-iphone-light.png" width="160"> |
 
+## food
+
+### stock
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="food/stock-desktop-dark.png" width="300"> | <img src="food/stock-desktop-light.png" width="300"> | <img src="food/stock-iphone-dark.png" width="160"> | <img src="food/stock-iphone-light.png" width="160"> |
+
+### courses
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="food/courses-desktop-dark.png" width="300"> | <img src="food/courses-desktop-light.png" width="300"> | <img src="food/courses-iphone-dark.png" width="160"> | <img src="food/courses-iphone-light.png" width="160"> |
+
+### recettes
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="food/recettes-desktop-dark.png" width="300"> | <img src="food/recettes-desktop-light.png" width="300"> | <img src="food/recettes-iphone-dark.png" width="160"> | <img src="food/recettes-iphone-light.png" width="160"> |
+
+### planning
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="food/planning-desktop-dark.png" width="300"> | <img src="food/planning-desktop-light.png" width="300"> | <img src="food/planning-iphone-dark.png" width="160"> | <img src="food/planning-iphone-light.png" width="160"> |
+
+### scanner
+
+| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |
+|---|---|---|---|
+| <img src="food/scanner-desktop-dark.png" width="300"> | <img src="food/scanner-desktop-light.png" width="300"> | <img src="food/scanner-iphone-dark.png" width="160"> | <img src="food/scanner-iphone-light.png" width="160"> |
+
 ## homelab
 
 ### cockpit

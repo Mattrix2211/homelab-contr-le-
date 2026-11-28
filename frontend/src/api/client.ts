@@ -18,6 +18,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   backup_from_newer_version: "Cette sauvegarde vient d’une version plus récente de l’application",
   backup_hash_mismatch: "Archive altérée : vérification d’intégrité échouée",
   passphrase_too_short: "Mot de passe trop court (12 caractères minimum)",
+  food_engine_in_use: "Un autre foyer utilise déjà Grocy et Mealie",
+  grocy_unavailable: "Grocy n’est pas configuré (Administration > Intégrations)",
+  mealie_unavailable: "Mealie n’est pas configuré (Administration > Intégrations)",
   read_only: "Vous avez un accès en lecture seule à cet espace",
   invalid_rows: "Certaines lignes du fichier sont illisibles : rien n’a été importé",
   too_many_rows: "Fichier trop volumineux (20 000 lignes maximum)",
@@ -86,8 +89,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
+  post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
+    request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined, headers }),
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>

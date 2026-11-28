@@ -5,62 +5,62 @@ Distinction utilisée : **implémenté** (code), **testé** (tests automatisés 
 l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastructure réelle du foyer.
 
 ## Terminé (implémenté + testé en CI/local)
-- L0, L0-B, L1-A acceptés.
-- **L1-B** : autorisation technique par ressource (`tech_scope`/`resource_grants`), WS filtré par utilisateur et
-  révoqué en direct, cache frontend vidé à chaque changement de compte/401, login qui clôt la session présentée,
-  suppression d'utilisateur corrigée, automatisations exécutées avec les droits *courants* de leur auteur
-  (rôle + cible, refus audité + règle désactivée), snapshot périmé jamais utilisé pour déclencher.
-- **États trompeurs corrigés** : « hors ligne » seulement après 3 sondages en échec (sinon « inconnu » + compteur) ;
-  services HA/TrueNAS héritent de l'état réel de leur hôte ; notifications : échec = erreur (plus de faux succès) ;
-  test de connexion d'intégration : désactivée / incomplète / réel.
-- **L1-C (partie utile)** : coffre AES-256-GCM (clés versionnées, trousseau hors DB, rotation), config des
-  intégrations depuis l'UI (secrets en écriture seule, test réel, audit sans valeurs).
-- **L1-D** : `agent/` isolé (HMAC, anti-rejeu, cibles protégées/allowlist, ops bornées) ; le backend n'a plus le socket
-  Docker (dockerode retiré) ; compose : seul `docker-agent` monte le socket (fs read-only, sans capabilities).
-- **Foyers** : foyers, espace personnel privé (propriétaire seul) + commun, modules par foyer, niveaux par membre ;
-  l'accès métier ne dérive jamais du rôle/périmètre technique (testé, y compris comptes hérités `tech_scope=all`).
-- **Design system / navigation / accueil** : thèmes clair/sombre/système, accent, densité ; navigation groupée pilotée
-  par les modules activés ; accueil à widgets (ordre, taille, visibilité) ; pages Foyer et Apparence. Captures
-  desktop/mobile vérifiées (clair + accent perso, pas de débordement horizontal).
-- **Finances (Incrément 2, tranche 1)** : moteur Actual Budget (`@actual-app/api` 26.11.0, MIT) dans un worker isolé par
-  espace ; comptes, transactions, catégories (jeu par défaut modifiable), budget mensuel, import CSV avec mapping
-  (formats FR, débit/crédit, dédoublonnage idempotent, tout-ou-rien si lignes illisibles). Parcours réel exécuté
-  dans Chromium contre le vrai backend + vrai moteur : création compte, import, réimport (0 doublon), budget, mobile.
+- L0, L0-B, L1-A acceptés. **L1-B/C/D** livrés (autorisation par ressource, WS filtré, coffre de secrets, agent Docker isolé) — voir `git log`.
+- **Foyers / design / navigation / accueil** : espaces privé/commun, modules par foyer, thèmes clair/sombre/système, accent,
+  densité, navigation pilotée par les modules, accueil à widgets (dont widgets Finances).
+- **Sauvegarde / restauration** : archive unique chiffrée (scrypt + AES-GCM) = SQLite (snapshot en ligne) + données Actual de
+  tous les espaces + trousseau ; hashes, `integrity_check`, FK, compatibilité de schéma ; restauration en 2 temps (préparée,
+  appliquée au redémarrage, état précédent conservé, sessions fermées) ; planification + rétention ; UI Administration.
+- **Cycle de vie des données financières** : supprimer un utilisateur propriétaire de données → 409 tant que l'admin n'a pas
+  choisi archiver/purger ; retrait d'un membre → archivage ; purge = confirmation explicite ; liste des archives.
+- **Finances** : indicateurs corrigés (soldes initiaux ≠ revenus, virements ≠ dépenses, épargne = virements vers comptes hors
+  budget, dépenses non catégorisées visibles) ; transactions modifiables/catégorisables/supprimables, virements ; règles de
+  catégorisation (moteur de règles d'Actual, appliquées à l'import + sur l'existant) ; graphiques (revenus/dépenses 6 mois,
+  répartition, prévision) ; abonnements/contrats/revenus récurrents (échéances d'Actual) ; prévision du solde ; crédits
+  (amortissement) ; objectifs d'épargne ; budget mensuel ; import CSV atomique et idempotent (testé en concurrence).
+- **Alimentation** : Grocy = stock + liste de courses (source de vérité unique), Mealie = recettes + planning ; stock avec
+  statuts (périmé / à consommer / bas / épuisé), consommation, ajout, « jeté » ; courses (jamais deux fois le même produit,
+  ajout des produits sous le seuil, réception des courses avec reprise sûre) ; recettes classées selon le stock (anti-gaspi) et
+  association ingrédient → produit ; planning hebdomadaire → ingrédients manquants aux courses sans doublon ; scanner de
+  codes-barres (caméra via ZXing, saisie manuelle, création de produit) ; historique des mouvements ; Idempotency-Key.
+- **Galerie** : `docs/demo/` (captures réelles desktop/iPhone × sombre/clair) régénérable : `scripts/demo/seed.mjs` puis
+  `scripts/demo/shots.mjs` (données fictives).
 
 ## Qualification (réellement exécutée)
-- `npm run qualify` : lint, typecheck (backend, frontend, agent, finance-worker), build, vitest **78/78**
-  (authz, lifecycle, intégrations/coffre, agent protocole + client, foyers, finances dont **moteur Actual réel**).
-- E2E Chromium 3/3 (dont changement de compte dans un même navigateur, avec latence).
-- Qualification ciblée Actual (local, sans serveur de sync) : création/persistance/réouverture, import avec
-  `imported_id`, mois de budget OK ; singleton par process ⇒ worker par espace ; l'upload cloud échoue sans serveur
-  (non fatal, journalisé). **Non testé** : serveur de sync Actual, banque, gros volumes, mémoire en prod.
-- Tout le reste reste testé sur connecteurs simulés (Docker agent testé en protocole, pas sur un vrai daemon).
+- `npm run qualify` : lint, typecheck (backend, frontend, agent, finance-worker), build, vitest (voir dernier run CI) dont :
+  backup/restore (chiffrement, altération, mauvais mot de passe, restauration simulée au boot), cycle de vie, finance
+  (moteur Actual **réel**), alimentation (contre simulateurs Grocy/Mealie), foyers/authz.
+- **Actual Budget** : qualifié en réel (local, sans serveur de sync). **Grocy / Mealie : NON qualifiés en réel** — contrats
+  implémentés d'après les API documentées et testés contre `scripts/demo/fake-food.mjs` (simulateur). À valider sur de vraies
+  instances (versions visées : Grocy 4.x, Mealie 2.x ; route de planning v2 avec repli v1).
+- Captures : parcours réels dans Chromium (desktop 1280×800, iPhone 390×844 @2x) contre le vrai backend ; défauts trouvés
+  et corrigés grâce à elles (axes des graphiques, indicateur « à budgéter » trompeur, onglets tronqués, lignes de stock mobiles).
 
 ## En cours / Prochaines tâches (ordre)
-1. Finances tranche 2 : abonnements/contrats récurrents, prévisions, graphiques de répartition, transactions
-   catégorisables après import, règles de catégorisation, crédits/épargne.
-2. L1-E : sauvegarde/restauration coordonnée (DB + trousseau + dossiers `finance/`) ; la sauvegarde SQLite seule ne
-   contient PAS les données financières.
-3. Incrément 3 alimentation (Grocy/Mealie/BonApp) — POC d'autorité de la liste de courses d'abord.
-4. Incrément 4 organisation (CalDAV lecture d'abord).
-5. Périmètres par ressource pour Proxmox/TrueNAS/HA ; invitations de comptes par le responsable du foyer ;
-   sélecteur de foyer actif (un seul foyer supposé côté UI).
-6. Widgets d'accueil financiers ; glisser-déposer ; PWA ; accessibilité complète.
+1. Organisation : calendrier Apple (CalDAV — lecture d'abord), tâches, rappels, projets.
+2. Maison et énergie (Home Assistant : sélection graphique d'entités, consommation, coûts), puis Immobilier, Véhicules, Animaux.
+3. Automatisations transversales (stock bas → courses, péremption, échéances, dépassement de budget) sur le moteur existant.
+4. Qualification globale ; recette sur instances Grocy/Mealie réelles ; audit BonApp (fonctionnalités à reprendre, batch cooking).
+5. Finances : règles par montant, catégorisation en lot, export, transactions fractionnées, rapprochement.
+6. Alimentation : unités/conversions de quantités, lots multiples, import de recettes, nutrition, Open Food Facts (nom produit).
 
 ## Blocages
 Aucun.
 
 ## Risques résiduels
-- Données financières hors SQLite (`/data/finance/<espace>`) : à inclure dans la sauvegarde (L1-E) ; perte du
-  trousseau `secrets.keyring.json` = secrets à ressaisir (le sauvegarder séparément de la DB).
-- Suppression d'un utilisateur supprime ses espaces privés en cascade (SQLite) mais pas encore les dossiers
-  `finance/` correspondants (à nettoyer / archiver explicitement).
-- Images Docker backend (désormais contexte racine, worker inclus) et agent : construites par la CI, jamais lancées
-  contre un vrai socket Docker ici ; better-sqlite3 v13 du worker sous Alpine validé par la CI uniquement.
-- Comptes hérités `tech_scope='all'` conservés (accepté) ; l'admin serveur reste tout-puissant (accès fichiers).
-- « Revenus » d'Actual inclut les soldes initiaux ; les dépenses non catégorisées ne comptent pas dans « dépensé ».
-- Protection `AGENT_PROTECTED_CONTAINERS` par défaut `*backend*` : peut masquer d'autres conteneurs du même nom.
-- Version déployée inconnue ; migrations 004–007 additives : sauvegarder avant déploiement.
+- **Grocy/Mealie non qualifiés en réel** (voir ci-dessus) ; un seul foyer peut lier l'instance Grocy/Mealie (409 sinon) ;
+  disponibilité des ingrédients = présence en stock (pas de comparaison de quantités/unités).
+- BonApp : audit des fonctionnalités à reprendre **non fait** (non réutilisé pour l'instant) ; ne pas supprimer BonApp.
+- Sauvegarde : mot de passe de la planification conservé chiffré avec le trousseau (compromis documenté) ; archives non
+  répliquées hors serveur (télécharger régulièrement) ; la restauration ferme toutes les sessions.
+- Données financières archivées (`/data/finance-archive`) : récupération manuelle par un administrateur ; pas encore de
+  « ré-attacher à un compte » depuis l'UI ; `finance_goals`/`finance_schedule_meta` ne sont pas purgés à l'archivage.
+- Caméra iPhone : exige HTTPS (Safari) ; scanner testé en saisie manuelle et rendu, pas sur appareil réel.
+- Images Docker : construites par la CI uniquement ; migrations 004–009 additives, sauvegarder avant déploiement ;
+  `AGENT_KEY` requis ; le worker financier embarque better-sqlite3 compilé sous Alpine.
+- Comptes hérités `tech_scope='all'` conservés ; l'admin serveur reste tout-puissant (accès fichiers).
+- Moteur Actual : « revenus » d'Actual inclut les soldes initiaux (nos indicateurs les excluent) ; budgets par catégorie
+  restent ceux d'Actual (report de solde inclus côté moteur, non affiché comme « à budgéter »).
 
 ## Derniers commits significatifs
 - `b9df4a8`/`b198521` L1-B ; `fix(L1-B)` états/automatisations ; `feat(L1-C)` coffre ; `feat(L1-D)` agent ;

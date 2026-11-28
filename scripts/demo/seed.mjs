@@ -111,4 +111,30 @@ if ((await call("GET", F(common, "/accounts"))).json.accounts.length === 0) {
   }
   await call("POST", F(common, "/import"), { accountId: joint, csv: rows.join("\n"), mapping: { dateCol: 0, dateFormat: "DMY", amountMode: "single", amountCol: 2, labelCol: 1, decimal: ",", hasHeader: true } });
 }
+// ---- food module (against the Grocy/Mealie SIMULATORS in scripts/demo/fake-food.mjs, or real instances via env) ----
+if (process.env.SEED_FOOD !== "0") {
+  const GROCY = process.env.GROCY_URL ?? "http://127.0.0.1:3101", MEALIE = process.env.MEALIE_URL ?? "http://127.0.0.1:3102";
+  await call("PUT", "/integrations/grocy", { enabled: true, config: { baseUrl: GROCY }, secrets: { apiKey: process.env.GROCY_API_KEY ?? "grocy-key" } });
+  await call("PUT", "/integrations/mealie", { enabled: true, config: { baseUrl: MEALIE }, secrets: { apiKey: process.env.MEALIE_API_TOKEN ?? "mealie-token" } });
+  await call("PUT", `/households/${hid}/modules/food`, { enabled: true });
+  const FH = `/food/${hid}`;
+  const shopping = (await call("GET", FH + "/shopping")).json.items;
+  if (shopping.length === 0) {
+    await call("POST", FH + "/shopping/add-missing");
+    await call("POST", FH + "/shopping", { note: "Papier toilette", amount: 1 });
+    await call("POST", FH + "/shopping", { note: "Liquide vaisselle", amount: 1 });
+    const items = (await call("GET", FH + "/shopping")).json.items;
+    for (const it of items.slice(0, 2)) await call("PUT", `${FH}/shopping/${it.id}`, { done: true });
+  }
+  const monday = new Date(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const iso = (n) => { const x = new Date(monday); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+  const plan = (await call("GET", `${FH}/plan?start=${iso(0)}&end=${iso(6)}`)).json.entries;
+  if (plan.length === 0) {
+    const recipes = (await call("GET", FH + "/recipes")).json.recipes;
+    const id = (n) => recipes.find((r) => r.name === n).id;
+    for (const [day, type, name] of [[0, "dinner", "Pâtes à la crème"], [1, "dinner", "Omelette au fromage"], [2, "dinner", "Poulet riz aux carottes"], [3, "lunch", "Gratin de pâtes tomate"], [5, "lunch", "Crêpes"], [5, "dinner", "Risotto aux poireaux"]]) {
+      await call("POST", FH + "/plan", { date: iso(day), entryType: type, recipeId: id(name) });
+    }
+  }
+}
 console.log("seed ok", { household: hid, privateSpace: priv, commonSpace: common });

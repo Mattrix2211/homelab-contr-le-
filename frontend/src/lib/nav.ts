@@ -17,6 +17,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { id: "home", label: "Accueil", path: "/", group: "home", pinned: true },
   { id: "finance", label: "Finances", path: "/finances", group: "modules", module: "finance" },
+  { id: "food", label: "Alimentation", path: "/alimentation", group: "modules", module: "food" },
   { id: "homelab", label: "Cockpit", path: "/homelab", group: "homelab" },
   { id: "infrastructure", label: "Infrastructure", path: "/infrastructure", group: "homelab" },
   { id: "services", label: "Services", path: "/services", group: "homelab" },
