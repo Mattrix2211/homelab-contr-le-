@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrgSpaces } from "../api/hooks";
-import { useAgenda, useCalendarAccounts, useCalendarMutations, type AgendaItem } from "../api/calendar";
+import { useAgenda, useCalendarAccounts, useCalendarMutations, useCalendarPrefs, useSetCalendarPrefs, DEFAULT_CALENDAR_PREFS, type AgendaItem, type CalendarPrefs } from "../api/calendar";
+import { ProCalendar } from "../calendar/ProCalendar";
+import { SOURCE_LABEL, defaultSourceColor } from "../calendar/shim";
 import { EmptyState } from "../components/EmptyState";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { formatDay, monthKey, monthLabel, shiftMonth } from "../lib/money";
@@ -10,7 +12,7 @@ import { useToast } from "../store/toast";
 const SOURCES: Record<string, { label: string; color: string }> = {
   event: { label: "Événements", color: "var(--accent)" }, task: { label: "Tâches", color: "var(--color-amber)" },
   milestone: { label: "Jalons", color: "var(--color-green-tech)" }, finance: { label: "Échéances financières", color: "var(--color-red)" },
-  asset: { label: "Véhicules, animaux, biens", color: "var(--color-wake)" }, other: { label: "Autres", color: "var(--color-fog)" },
+  asset: { label: "Véhicules, animaux, biens", color: "var(--color-wake)" }, meal: { label: "Repas", color: "var(--color-amber)" }, other: { label: "Autres", color: "var(--color-fog)" },
 };
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -74,6 +76,31 @@ function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
   );
 }
 
+
+function ProSettings({ prefs, set }: { prefs: CalendarPrefs; set: (p: CalendarPrefs) => void }) {
+  const toggle = (k: string) => set({ ...prefs, hidden: prefs.hidden.includes(k) ? prefs.hidden.filter((x) => x !== k) : [...prefs.hidden, k] });
+  return (
+    <div className="card" style={{ display: "grid", gap: 12 }}>
+      <div className="section-title">Affichage du calendrier</div>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <label className="field">Vue<select value={prefs.view} onChange={(e) => set({ ...prefs, view: e.target.value as CalendarPrefs["view"] })}><option value="month">Mois</option><option value="grid">Semaine (grille)</option><option value="column">Semaine (colonnes)</option><option value="list">Agenda</option></select></label>
+        <label className="field">Premier jour<select value={prefs.firstDay} onChange={(e) => set({ ...prefs, firstDay: e.target.value as CalendarPrefs["firstDay"] })}><option value="monday">Lundi</option><option value="sunday">Dimanche</option><option value="system">Selon la langue</option></select></label>
+        <label style={{ display: "flex", gap: 6, alignItems: "end" }}><input type="checkbox" checked={prefs.weekNumbers} onChange={(e) => set({ ...prefs, weekNumbers: e.target.checked })} />Numéros de semaine</label>
+      </div>
+      <div style={{ display: "grid", gap: 6 }}>
+        {Object.keys(SOURCE_LABEL).map((k) => (
+          <div key={k} style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <input type="checkbox" aria-label={`Afficher ${SOURCE_LABEL[k]}`} checked={!prefs.hidden.includes(k)} onChange={() => toggle(k)} />
+            <input type="color" aria-label={`Couleur ${SOURCE_LABEL[k]}`} value={prefs.sourceColors[k] ?? defaultSourceColor(k)} onChange={(e) => set({ ...prefs, sourceColors: { ...prefs.sourceColors, [k]: e.target.value } })} />
+            {SOURCE_LABEL[k]}
+          </div>
+        ))}
+      </div>
+      <button className="btn btn--sm btn--ghost" style={{ justifySelf: "start" }} onClick={() => set({ ...DEFAULT_CALENDAR_PREFS, engine: prefs.engine })}>Réinitialiser</button>
+    </div>
+  );
+}
+
 export function CalendarPage() {
   const { data: sp, isLoading } = useOrgSpaces();
   const spaces = sp?.spaces ?? [];
@@ -83,6 +110,11 @@ export function CalendarPage() {
   const [selected, setSelected] = useState(todayIso());
   const [off, setOff] = useState<Set<string>>(new Set());
   const [manage, setManage] = useState(false);
+  const prefsQ = useCalendarPrefs();
+  const setPrefs = useSetCalendarPrefs();
+  const prefs = prefsQ.data ?? DEFAULT_CALENDAR_PREFS;
+  const [customize, setCustomize] = useState(false);
+  const classic = prefs.engine === "classic";
 
   const [y, mo] = month.split("-").map(Number);
   const first = new Date(y, mo - 1, 1);
@@ -108,7 +140,16 @@ export function CalendarPage() {
       {space && (
         <>
           {(data?.errors ?? []).map((e, i) => <div key={i} role="alert" className="card" style={{ borderColor: "var(--color-amber)", fontSize: 13 }}>{e.source} : {e.error === "caldav_unauthorized" ? "mot de passe refusé — reconnectez le calendrier" : "indisponible pour le moment"}</div>)}
-          <div className="card">
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="seg" role="group" aria-label="Moteur d’affichage">
+              <button aria-pressed={!classic} className={!classic ? "is-active" : ""} onClick={() => setPrefs.mutate({ ...prefs, engine: "pro" })}>Calendar Card Pro</button>
+              <button aria-pressed={classic} className={classic ? "is-active" : ""} onClick={() => setPrefs.mutate({ ...prefs, engine: "classic" })}>Vue classique</button>
+            </div>
+            {!classic && <button className="btn btn--sm btn--ghost" aria-expanded={customize} onClick={() => setCustomize(!customize)}>Personnaliser</button>}
+          </div>
+          {!classic && customize && <ProSettings prefs={prefs} set={(p) => setPrefs.mutate(p)} />}
+          {!classic && <div className="card" style={{ padding: 8 }}><ProCalendar spaceId={space.spaceId} prefs={prefs} /></div>}
+          {classic && <div className="card">
             <div className="page__header" style={{ marginBottom: 8 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <button className="btn btn--sm btn--ghost" aria-label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
@@ -118,7 +159,7 @@ export function CalendarPage() {
                 {isFetching && <span className="text-tertiary" style={{ fontSize: 12 }}>…</span>}
               </div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                {Object.entries(SOURCES).filter(([k]) => ["event", "task", "milestone", "finance", "asset"].includes(k)).map(([k, s]) => (
+                {Object.entries(SOURCES).filter(([k]) => ["event", "task", "milestone", "finance", "asset", "meal"].includes(k)).map(([k, s]) => (
                   <label key={k} style={{ fontSize: 12, display: "flex", gap: 4, alignItems: "center" }}>
                     <input type="checkbox" checked={!off.has(k)} onChange={() => setOff((o) => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; })} />
                     <span style={{ width: 8, height: 8, borderRadius: "50%", background: s.color }} aria-hidden />{s.label}
@@ -140,9 +181,9 @@ export function CalendarPage() {
                 );
               })}
             </div>
-          </div>
+          </div>}
 
-          <div className="grid grid--two">
+          {classic && <div className="grid grid--two">
             <div className="card">
               <div className="section-title" style={{ marginBottom: 8, textTransform: "capitalize" }}>{new Date(selected + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>
               {dayItems.length === 0 ? <EmptyState title="Rien de prévu" /> : (
@@ -165,7 +206,7 @@ export function CalendarPage() {
                 ))}</div>
               )}
             </div>
-          </div>
+          </div>}
           <div><button className="btn btn--sm btn--ghost" aria-expanded={manage} onClick={() => setManage(!manage)}>{manage ? "Masquer" : "Gérer les calendriers connectés"}</button></div>
           {manage && <Accounts spaceId={space.spaceId} canWrite={space.canWrite} />}
         </>

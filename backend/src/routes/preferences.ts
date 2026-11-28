@@ -105,3 +105,23 @@ preferencesRouter.put("/home-layout", (req, res) => {
   userPreferencesRepo.setHomeLayout(req.auth!.user.id, parsed.data);
   res.json({ ok: true });
 });
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const calendarPrefsSchema = z.object({
+  view: z.enum(["list", "column", "grid", "month"]),
+  firstDay: z.enum(["monday", "sunday", "system"]),
+  weekNumbers: z.boolean(),
+  engine: z.enum(["pro", "classic"]),
+  sourceColors: z.record(z.string().max(40), hex).default({}),
+  hidden: z.array(z.string().max(300)).max(100).default([]),
+});
+preferencesRouter.get("/calendar", (req, res) => {
+  const prefs = userPreferencesRepo.get(req.auth!.user.id);
+  res.json({ prefs: prefs?.calendar_prefs ? JSON.parse(prefs.calendar_prefs) : null });
+});
+preferencesRouter.put("/calendar", (req, res) => {
+  const p = calendarPrefsSchema.safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  userPreferencesRepo.setCalendarPrefs(req.auth!.user.id, p.data);
+  res.json({ ok: true });
+});

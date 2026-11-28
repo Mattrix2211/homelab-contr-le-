@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@mdi/js": "^7.4.47",
     "@tanstack/react-query": "^5.51.23",
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",

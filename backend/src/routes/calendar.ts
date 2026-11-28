@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { z } from "zod";
 import { auditRepo } from "../db/repo.js";
 import { canAccessSpace } from "../engines/households.js";
-import { accountInSpace, addAccount, agenda, clearCalendarCache, listAccounts, refreshCalendars, removeAccount, setEnabled } from "../engines/calendar.js";
+import { accountInSpace, addAccount, agenda, clearCalendarCache, listAccounts, refreshCalendars, removeAccount, setColors, setEnabled } from "../engines/calendar.js";
 import { getChannels, listNotifications, markAllRead, removeChannel, setChannel, testChannel } from "../engines/userNotify.js";
 
 export const calendarRouter = Router();
@@ -55,6 +55,15 @@ calendarRouter.put(`${S}/calendar-accounts/:id/calendars`, guard("write"), (req,
   setEnabled(req.params.id, p.data.enabled);
   clearCalendarCache();
   audit(req, "calendar.selection");
+  res.json({ ok: true });
+});
+
+calendarRouter.put(`${S}/calendar-accounts/:id/colors`, guard("write"), (req, res) => {
+  const p = z.object({ colors: z.record(z.string().max(500), z.string().regex(/^#[0-9a-fA-F]{6}$/)).refine((o) => Object.keys(o).length <= 100) }).safeParse(req.body);
+  if (!p.success || !accountInSpace(req.params.spaceId, req.params.id)) return res.status(p.success ? 404 : 400).json({ error: p.success ? "not_found" : "invalid_input" });
+  setColors(req.params.id, p.data.colors);
+  clearCalendarCache();
+  audit(req, "calendar.colors");
   res.json({ ok: true });
 });
 

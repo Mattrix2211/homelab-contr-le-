@@ -339,6 +339,7 @@ export const notificationChannelsRepo = {
 export interface UserPreferencesRow {
   user_id: string;
   appearance: string | null;
+  calendar_prefs: string | null;
   home_layout: string | null;
   cockpit_layout: string | null;
   display_settings: string | null;
@@ -368,6 +369,12 @@ export const userPreferencesRepo = {
     db.prepare(
       `INSERT INTO user_preferences (user_id, appearance, updated_at) VALUES (?, ?, datetime('now'))
        ON CONFLICT(user_id) DO UPDATE SET appearance = excluded.appearance, updated_at = datetime('now')`
+    ).run(userId, JSON.stringify(v));
+  },
+  setCalendarPrefs(userId: string, v: unknown) {
+    db.prepare(
+      `INSERT INTO user_preferences (user_id, calendar_prefs, updated_at) VALUES (?, ?, datetime('now'))
+       ON CONFLICT(user_id) DO UPDATE SET calendar_prefs = excluded.calendar_prefs, updated_at = datetime('now')`
     ).run(userId, JSON.stringify(v));
   },
   setHomeLayout(userId: string, v: unknown) {

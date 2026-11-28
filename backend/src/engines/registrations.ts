@@ -10,6 +10,9 @@ import { registerAgendaSource } from "./calendar.js";
 import { registerDueSource } from "./reminders.js";
 import { registerTrigger } from "./flows.js";
 import { expiryOf } from "./batch.js";
+import { getSpace, moduleEnabled } from "./households.js";
+import { getPlan } from "./food.js";
+import { mealieAvailable } from "../integrations/mealie.js";
 
 const KIND_MODULE = { vehicle: "vehicles", pet: "pets", property: "property" } as const;
 const KIND_LINK = { vehicle: "/vehicules", pet: "/animaux", property: "/immobilier" } as const;
@@ -60,4 +63,13 @@ registerTrigger({
 registerDueSource(() => {
   const rows = db.prepare("SELECT b.*, (SELECT id FROM spaces s WHERE s.household_id = b.household_id AND s.kind = 'common') AS space_id FROM food_batches b WHERE b.count > 0").all() as any[];
   return rows.filter((r) => r.space_id).map((r) => ({ key: `batch:${r.id}`, spaceId: r.space_id, title: `Plat préparé « ${r.name} » (${r.location === "fridge" ? "frigo" : "congélateur"})`, dueDate: expiryOf(r), remindDays: r.location === "fridge" ? 1 : 7, link: "/alimentation", module: "food" }));
+});
+
+// Meal plan (Mealie) in the shared calendar: only in the household's COMMON space, only for members who can read the food module.
+const MEAL_LABEL: Record<string, string> = { breakfast: "Petit-déjeuner", lunch: "Déjeuner", dinner: "Dîner", side: "Accompagnement" };
+registerAgendaSource("meals", async ({ spaceId, userId, from, to }) => {
+  const space = getSpace(spaceId);
+  if (!space || space.kind !== "common" || !mealieAvailable() || !moduleEnabled(space.household_id, "food") || !canAccessSpace(userId, spaceId, "food", "read")) return [];
+  const plan = await getPlan(from, to);
+  return plan.map((e) => ({ id: `meal:${e.id}`, source: "meal" as const, title: `${MEAL_LABEL[e.entryType] ?? "Repas"} · ${e.name}`, start: e.date, end: null, allDay: true }));
 });

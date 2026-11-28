@@ -1,0 +1,85 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { registerHaElements } from "./haElements";
+import { createHass, type CalEntity, type ShimOptions } from "./shim";
+import type { AgendaItem } from "../api/calendar";
+import { resolveTheme, useAppearance } from "../lib/appearance";
+
+export type CalView = "list" | "column" | "grid" | "month";
+export interface CalendarCardProProps {
+  view: CalView;
+  entities: (CalEntity & { calendarKey?: string })[];
+  fetchAgenda: (from: string, to: string) => Promise<AgendaItem[]>;
+  firstDay?: "monday" | "sunday" | "system";
+  weekNumbers?: boolean;
+  toolbar?: boolean;
+  daysToShow?: number;
+  height?: string;
+  onFailure?: () => void;
+}
+
+let loading: Promise<void> | null = null;
+// The bundle is a static file of the app (public/vendor/calendar-card-pro); loaded once, on demand.
+export function loadCalendarCardPro(): Promise<void> {
+  registerHaElements();
+  loading ??= new Promise<void>((resolve, reject) => {
+    if (customElements.get("calendar-card-pro")) return resolve();
+    const s = document.createElement("script");
+    s.type = "module";
+    s.src = `${import.meta.env.BASE_URL}vendor/calendar-card-pro/calendar-card-pro.js`;
+    s.onerror = () => { loading = null; reject(new Error("calendar_card_pro_load_failed")); };
+    document.head.appendChild(s);
+    customElements.whenDefined("calendar-card-pro").then(() => resolve());
+  });
+  return loading;
+}
+
+// Master Design System tokens exposed under the names the component reads (it themes itself from CSS variables).
+const THEME_VARS: Record<string, string> = {
+  "--primary-color": "var(--accent)", "--primary-text-color": "var(--color-text-primary)", "--secondary-text-color": "var(--color-text-secondary)",
+  "--text-primary-color": "var(--color-on-accent)", "--divider-color": "var(--color-border)", "--card-background-color": "var(--color-surface)",
+  "--ha-card-background": "var(--color-surface)", "--primary-background-color": "var(--color-background)", "--secondary-background-color": "var(--color-hover)",
+  "--error-color": "var(--color-red)", "--ha-card-border-radius": "var(--radius-lg)", "--ha-card-box-shadow": "none",
+  "--ha-font-weight-normal": "400", "--ha-font-weight-medium": "600", "--ha-font-weight-bold": "700",
+  "--paper-font-body1_-_font-family": "var(--font-body)", fontFamily: "var(--font-body)",
+};
+
+export function CalendarCardPro(p: CalendarCardProProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const el = useRef<HTMLElement | null>(null);
+  const [failed, setFailed] = useState(false);
+  const appearance = useAppearance();
+  const dark = resolveTheme(appearance.theme) === "dark";
+
+  const config = useMemo(() => ({
+    type: "custom:calendar-card-pro",
+    entities: p.entities.map((e) => ({ entity: e.entityId, color: e.color, label: e.name })),
+    view: p.view,
+    language: "fr",
+    first_day_of_week: p.firstDay ?? "monday",
+    show_week_numbers: p.weekNumbers ? "iso" : null,
+    days_to_show: p.daysToShow ?? (p.view === "list" ? 14 : 7),
+    toolbar: p.toolbar === false ? { show: false } : { show: true, add_event: false },
+    ...(p.height ? { card_height: p.height } : {}),
+  }), [p.entities, p.view, p.firstDay, p.weekNumbers, p.toolbar, p.daysToShow, p.height]);
+  const configKey = JSON.stringify(config);
+
+  const shimKey = JSON.stringify([p.entities.map((e) => [e.entityId, e.calendarKey]), dark]);
+  const hass = useMemo(() => createHass({ entities: p.entities, fetchAgenda: p.fetchAgenda, dark } satisfies ShimOptions), [shimKey, p.fetchAgenda]); // eslint-disable-line
+
+  useEffect(() => {
+    let cancelled = false;
+    loadCalendarCardPro().then(() => {
+      if (cancelled || !host.current) return;
+      if (!el.current) { el.current = document.createElement("calendar-card-pro"); host.current.appendChild(el.current); }
+      const card = el.current as HTMLElement & { setConfig: (c: unknown) => void; hass: unknown };
+      card.setConfig(JSON.parse(configKey));
+      card.hass = hass;
+    }).catch(() => { if (!cancelled) { setFailed(true); p.onFailure?.(); } });
+    return () => { cancelled = true; };
+  }, [configKey, hass]); // eslint-disable-line
+
+  useEffect(() => () => { el.current?.remove(); el.current = null; }, []);
+
+  if (failed) return <div role="alert" className="card" style={{ fontSize: 13 }}>Le composant calendrier n’a pas pu être chargé. Utilisez la vue classique.</div>;
+  return <div ref={host} className="ccp-host" style={THEME_VARS as React.CSSProperties} data-testid="calendar-card-pro" />;
+}

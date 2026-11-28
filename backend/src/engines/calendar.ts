@@ -9,13 +9,16 @@ import { financeEngine } from "./finance/pool.js";
 
 export interface AgendaItem {
   id: string;
-  source: "task" | "milestone" | "event" | "finance" | "asset" | "other";
+  source: "task" | "milestone" | "event" | "finance" | "asset" | "meal" | "other";
   title: string;
   start: string; // YYYY-MM-DD (all-day) or ISO datetime
   end: string | null;
   allDay: boolean;
   color?: string | null;
   calendar?: string | null;
+  /** stable id of the CalDAV calendar the event comes from (filters, colours) */
+  calendarKey?: string | null;
+  location?: string | null;
   done?: boolean;
   ref?: Record<string, string>;
 }
@@ -78,6 +81,12 @@ export function setEnabled(accountId: string, urls: string[]) {
   })();
 }
 
+export function setColors(accountId: string, colors: Record<string, string>) {
+  db.transaction(() => {
+    for (const [url, color] of Object.entries(colors)) db.prepare("UPDATE calendar_selection SET color = ? WHERE account_id = ? AND calendar_url = ?").run(color, accountId, url);
+  })();
+}
+
 export function removeAccount(spaceId: string, id: string): boolean {
   return db.prepare("DELETE FROM calendar_accounts WHERE id = ? AND space_id = ?").run(id, spaceId).changes > 0;
 }
@@ -111,7 +120,7 @@ export async function agenda(spaceId: string, userId: string, from: string, to: 
     const cals = db.prepare("SELECT calendar_url, display_name, color FROM calendar_selection WHERE account_id = ? AND enabled = 1").all(a.id) as any[];
     for (const c of cals) {
       try {
-        for (const e of await eventsFor(a, c.calendar_url, f, t)) items.push({ id: `event:${a.id}:${e.uid}:${e.start}`, source: "event", title: e.title, start: e.start, end: e.end, allDay: e.allDay, color: c.color, calendar: `${a.name} · ${c.display_name}` });
+        for (const e of await eventsFor(a, c.calendar_url, f, t)) items.push({ id: `event:${a.id}:${e.uid}:${e.start}`, source: "event", title: e.title, start: e.start, end: e.end, allDay: e.allDay, color: c.color, calendar: `${a.name} · ${c.display_name}`, calendarKey: `${a.id}|${c.calendar_url}`, location: e.location });
         db.prepare("UPDATE calendar_accounts SET last_error = NULL WHERE id = ?").run(a.id);
       } catch (e) {
         const message = e instanceof Error ? e.message : "caldav_error";

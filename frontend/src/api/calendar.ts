@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-export interface AgendaItem { id: string; source: "task" | "milestone" | "event" | "finance" | "asset" | "other"; title: string; start: string; end: string | null; allDay: boolean; color?: string | null; calendar?: string | null; done?: boolean }
+export interface AgendaItem { id: string; source: "task" | "milestone" | "event" | "finance" | "asset" | "meal" | "other"; title: string; start: string; end: string | null; allDay: boolean; color?: string | null; calendar?: string | null; calendarKey?: string | null; location?: string | null; done?: boolean }
 export interface CalendarAccount { id: string; name: string; serverUrl: string; username: string; lastSyncAt: string | null; lastError: string | null; calendars: { url: string; name: string; color: string | null; enabled: boolean }[] }
 export interface UserNotification { id: string; title: string; body: string; link: string | null; createdAt: string; readAt: string | null }
 export interface UserChannel { kind: "discord" | "homeassistant"; enabled: boolean; lastTestAt: string | null; lastTestOk: boolean | null }
@@ -42,3 +42,15 @@ export function useMyChannelMutations() {
     test: useMutation({ mutationFn: (kind: string) => api.post<{ ok: boolean; error?: string }>(`/me/channels/${kind}/test`), onSettled: refresh }),
   };
 }
+
+export interface CalendarPrefs { view: "list" | "column" | "grid" | "month"; firstDay: "monday" | "sunday" | "system"; weekNumbers: boolean; engine: "pro" | "classic"; sourceColors: Record<string, string>; hidden: string[] }
+export const DEFAULT_CALENDAR_PREFS: CalendarPrefs = { view: "month", firstDay: "monday", weekNumbers: false, engine: "pro", sourceColors: {}, hidden: [] };
+export function useCalendarPrefs() {
+  return useQuery({ queryKey: ["prefs", "calendar"], queryFn: async () => { const r = await api.get<{ prefs?: Partial<CalendarPrefs> | null }>("/preferences/calendar"); return { ...DEFAULT_CALENDAR_PREFS, ...(r?.prefs ?? {}) } as CalendarPrefs; } });
+}
+export function useSetCalendarPrefs() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (p: CalendarPrefs) => api.put("/preferences/calendar", p), onSuccess: (_d, p) => qc.setQueryData(["prefs", "calendar"], p) });
+}
+export const fetchAgenda = (spaceId: string, from: string, to: string) =>
+  api.get<{ items: AgendaItem[] }>(`/org/${spaceId}/agenda?from=${from}&to=${to}`).then((r) => r.items ?? []);
