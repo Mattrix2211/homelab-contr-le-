@@ -9,6 +9,8 @@ export interface Appearance {
   density: "comfortable" | "compact";
   navHidden: string[];
   navOrder: string[];
+  /** the 3 modules pinned in the phone bottom bar (empty = automatic: first modules available) */
+  mobileNav?: string[];
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {

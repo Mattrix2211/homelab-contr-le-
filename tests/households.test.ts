@@ -125,6 +125,9 @@ describe('appearance and home layout preferences', () => {
     expect((await bob.get('/preferences/appearance')).body.appearance).toBeNull();
     expect((await alice.put('/preferences/appearance', { ...ap, accent: 'red' })).status).toBe(400);
     expect((await alice.put('/preferences/appearance', { ...ap, theme: 'neon' })).status).toBe(400);
+    expect((await alice.put('/preferences/appearance', { ...ap, mobileNav: ['finance', 'food', 'calendar', 'pets'] })).status).toBe(400);
+    expect((await alice.put('/preferences/appearance', { ...ap, mobileNav: ['finance', 'food', 'calendar'] })).status).toBe(200);
+    expect((await alice.put('/preferences/appearance', ap)).status).toBe(200);
     const layout = { widgets: [{ id: 'alerts', visible: false, size: 'l' }] };
     expect((await alice.put('/preferences/home-layout', layout)).status).toBe(200);
     expect((await alice.get('/preferences/home-layout')).body.layout).toEqual(layout);

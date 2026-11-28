@@ -60,8 +60,24 @@ function NavigationPanel() {
   const items = NAV_ITEMS.filter((i) => !i.pinned && (!i.admin || user?.role === "admin"));
   const toggle = (id: string) =>
     set.mutate({ ...a, navHidden: a.navHidden.includes(id) ? a.navHidden.filter((x) => x !== id) : [...a.navHidden, id] });
+  const visible = NAV_ITEMS.filter((i) => i.group !== "home" && !a.navHidden.includes(i.id) && (!i.admin || user?.role === "admin"));
+  const fav = a.mobileNav ?? [];
+  const setFav = (slot: number, id: string) => {
+    const next = [0, 1, 2].map((k) => (k === slot ? id : fav[k] ?? "")).filter(Boolean);
+    set.mutate({ ...a, mobileNav: [...new Set(next)] });
+  };
   return (
     <Panel title="Navigation" hint="Masquez les pages que vous n’utilisez pas (l’accès aux données n’en est pas modifié).">
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+        {[0, 1, 2].map((k) => (
+          <label key={k} className="field" style={{ flex: "1 1 140px" }}>Barre du bas · {k + 1}
+            <select value={fav[k] ?? ""} onChange={(e) => setFav(k, e.target.value)}>
+              <option value="">Automatique</option>
+              {visible.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
       <div className="row-list">
         {items.map((i) => (
           <CheckRow key={i.id} checked={!a.navHidden.includes(i.id)} onChange={() => toggle(i.id)} label={i.label} />
@@ -77,8 +93,7 @@ function NavigationPanel() {
 function Panel({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: hint ? 4 : 12 }}>{title}</div>
-      {hint && <p className="text-tertiary" style={{ fontSize: 12, marginBottom: 12 }}>{hint}</p>}
+      <div className="section-title" style={{ marginBottom: 12 }}>{title}{hint && <InfoButton title={title}>{hint}</InfoButton>}</div>
       {children}
     </div>
   );

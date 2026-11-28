@@ -11,7 +11,11 @@ export function BottomNav({ onMore }: { onMore: () => void }) {
   const { data } = useHouseholds();
   const appearance = useAppearance();
   const items = visibleNav({ isAdmin: user?.role === "admin", restricted: user?.techScope === "restricted", households: data?.households ?? [], appearance });
-  const main = [...items.filter((i) => i.group === "home"), ...items.filter((i) => i.group === "modules")].slice(0, 4);
+  const home = items.filter((i) => i.group === "home");
+  const chosen = (appearance.mobileNav ?? []).map((id) => items.find((i) => i.id === id && i.group !== "home")).filter((i): i is NonNullable<typeof i> => !!i);
+  // user's 3 favourites when set (and still allowed), otherwise the first available business modules
+  const favourites = chosen.length > 0 ? chosen : items.filter((i) => i.group === "modules").slice(0, 3);
+  const main = [...home, ...favourites.slice(0, 3)];
   return (
     <nav className="bottom-nav" aria-label="Navigation rapide">
       {main.map((i) => (

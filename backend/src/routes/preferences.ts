@@ -66,6 +66,7 @@ const appearanceSchema = z.object({
   density: z.enum(["comfortable", "compact"]),
   navHidden: z.array(z.string().max(40)).max(40),
   navOrder: z.array(z.string().max(40)).max(40),
+  mobileNav: z.array(z.string().max(40)).max(3).optional(),
 });
 
 preferencesRouter.get("/appearance", (req, res) => {
