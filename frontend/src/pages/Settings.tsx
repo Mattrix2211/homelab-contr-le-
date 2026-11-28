@@ -38,7 +38,7 @@ function AppearancePanel() {
             {ACCENT_PRESETS.map((c) => (
               <button key={c} className="swatch" style={{ background: c }} aria-label={`Accent ${c}`} aria-pressed={a.accent.toLowerCase() === c} onClick={() => save({ accent: c })} />
             ))}
-            <input type="color" aria-label="Couleur personnalisée" value={a.accent} onChange={(e) => save({ accent: e.target.value })} style={{ width: 36, height: 28, padding: 0, border: 0, background: "none" }} />
+            <input type="color" aria-label="Couleur personnalisée" value={a.accent} onChange={(e) => save({ accent: e.target.value })} />
           </div>
         </div>
         <div className="field">

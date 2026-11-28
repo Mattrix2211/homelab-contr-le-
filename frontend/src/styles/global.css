@@ -1083,3 +1083,13 @@ p a, .info-pop__content a, .text-secondary a { text-decoration: underline; text-
   .row { flex-wrap: wrap; }
   .row__primary { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* Help popup renders inside its host element (a title): reset inherited text styling so content never inherits bold/uppercase */
+.info-pop { font-family: var(--font-body); font-weight: 400; font-size: 13px; letter-spacing: 0; text-transform: none; line-height: 1.5; }
+.info-pop__head strong { font-weight: 600; font-size: 14px; }
+/* custom colour pickers: round swatch like the presets */
+input[type="color"] { -webkit-appearance: none; appearance: none; width: 28px; height: 28px; padding: 0; border: 2px solid var(--color-border); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+input[type="color"]::-moz-color-swatch { border: 0; border-radius: 50%; }
+input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; }
