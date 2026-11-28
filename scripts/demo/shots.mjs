@@ -67,6 +67,8 @@ for (const dev of DEVICES) {
       if (s.tab) await page.getByRole("tab", { name: s.tab }).click();
       if (s.steps) await s.steps(page);
       await page.waitForTimeout(900); // charts animate in
+      // a fixed bottom bar would land in the middle of a full-page capture: hide it there (viewport shots keep it)
+      if (s.full) await page.addStyleTag({ content: ".bottom-nav{display:none!important}" });
       mkdirSync(`${OUT}${s.module}`, { recursive: true });
       const file = `${s.module}/${s.name}-${dev.id}-${theme}.png`;
       await page.screenshot({ path: OUT + file, fullPage: !!s.full && dev.id === "desktop" ? true : !!s.full });

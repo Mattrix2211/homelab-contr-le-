@@ -16,13 +16,13 @@ export function SpaceSelect({ spaces, value, onChange }: { spaces: OrgSpace[]; v
   if (spaces.length === 0) return null;
   const cur = spaces.find((s) => s.spaceId === value) ?? spaces[0];
   return (
-    <div className="space-select">
-      <SpaceBadge kind={cur.kind} />
-      <label className="field">Espace
+    <label className="field space-select">Espace
+      <span className="space-select__row">
+        <SpaceBadge kind={cur.kind} />
         <select value={cur.spaceId} onChange={(e) => onChange(e.target.value)}>
           {spaces.map((s) => <option key={s.spaceId} value={s.spaceId}>{s.kind === "private" ? "Personnel" : "Commun"} · {s.household}</option>)}
         </select>
-      </label>
-    </div>
+      </span>
+    </label>
   );
 }
