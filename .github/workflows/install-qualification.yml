@@ -158,7 +158,12 @@ jobs:
           echo "new key page -> $(curl -sS -b "$J" -o /dev/null -w '%{http_code}' $G/manageapikeys/new)"
           curl -sS -b "$J" -L -o /tmp/keys.html -w 'keys page -> %{http_code}\n' $G/manageapikeys
           # Grocy API keys are 50 alphanumeric characters shown on the management page
-          GKEY="$(grep -oE '[A-Za-z0-9]{50}' /tmp/keys.html | head -1)"
+          GKEY=""
+          for cand in $(grep -oE '[A-Za-z0-9]{40,64}' /tmp/keys.html | sort -u); do
+            c="$(curl -sS -o /dev/null -w '%{http_code}' -H "GROCY-API-KEY: $cand" $G/api/system/info)"
+            echo "key candidate (${#cand} chars) -> $c"; [ "$c" = 200 ] && { GKEY="$cand"; break; }
+          done
+          [ -n "$GKEY" ] || { echo "== key page excerpt"; grep -n -i -E 'api.?key|<td|<code' /tmp/keys.html | cut -c1-220 | head -30; }
           test -n "$GKEY" || { echo "no Grocy API key found on the page"; head -c 600 /tmp/keys.html; exit 1; }
           T="$(curl -sS -d 'username=changeme@example.com&password=MyPassword' http://127.0.0.1:19000/api/auth/token | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')"
           MKEY="$(curl -sS -X POST -H "Authorization: Bearer $T" -H 'content-type: application/json' -d '{"name":"ci"}' http://127.0.0.1:19000/api/users/api-tokens | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
