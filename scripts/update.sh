@@ -1,17 +1,55 @@
 #!/usr/bin/env bash
-# Update with a safety net: stop the backend, snapshot the data volume to backups/, rebuild, restart.
-# Roll back with scripts/rollback.sh <backups/xxx.tgz>.
+# Safe update. Order matters and every step is re-runnable:
+#   1 verify the running stack  2 ENCRYPTED backup with the app's own engine, copied out and re-verified  3 git (errors are shown)
+#   4 rebuild + restart  5 health + smoke before announcing success (with --auto-rollback a failed update is rolled back)
+#   scripts/update.sh [--env-file F] [--no-pull] [--auto-rollback]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mkdir -p backups
-STAMP="$(date +%Y%m%d-%H%M%S)"
+# shellcheck source=scripts/lib.sh
+. scripts/lib.sh
+PULL=1; AUTO=0
+while [ $# -gt 0 ]; do case "$1" in
+  --env-file) ENVF="$2"; shift 2 ;; --no-pull) PULL=0; shift ;; --auto-rollback) AUTO=1; shift ;; *) die "unknown option $1" ;; esac; done
+need docker; init_compose; ensure_passphrase
+umask 077; mkdir -p backups; chmod 700 backups
+MARK="backups/.update-in-progress.${PROJECT}"
+[ ! -f "$MARK" ] || echo "NOTE: a previous update did not finish (backup recorded in $MARK). Continuing is safe: nothing was destroyed." >&2
+
+echo "[1/5] Checking the running installation..."
+scripts/smoke.sh --env-file "$ENVF" --no-login >/dev/null || die "the current installation is not healthy: fix it first (scripts/smoke.sh --env-file $ENVF)"
+
+echo "[2/5] Encrypted backup with the application's backup engine..."
+NAME="$(backup_cli create | tail -1)"
+case "$NAME" in md-*.mdbak) ;; *) die "backup failed: $NAME" ;; esac
 REV="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
-VOL="$(docker compose config --volumes | grep -m1 data)"
-PROJECT="$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')"
-docker compose stop backend
-docker run --rm -v "${PROJECT}_${VOL}:/data:ro" -v "$PWD/backups:/backup" alpine:3.20 tar czf "/backup/data-${STAMP}.tgz" -C /data .
-echo "$REV" > "backups/data-${STAMP}.rev"
-echo "Data snapshot: backups/data-${STAMP}.tgz (revision ${REV})"
-git pull --ff-only 2>/dev/null || echo "(not a git checkout or nothing to pull: rebuilding the current sources)"
-docker compose up -d --build
-echo "Updated. Previous revision: ${REV}"
+CID="$(dc ps -q backend)"
+docker cp "$CID:/data/system-backups/$NAME" "backups/$NAME.part"
+INSIDE="$(dc exec -T backend sha256sum "/data/system-backups/$NAME" | cut -d' ' -f1)"
+OUTSIDE="$( { if command -v sha256sum >/dev/null 2>&1; then sha256sum "backups/$NAME.part"; else shasum -a 256 "backups/$NAME.part"; fi; } | cut -d' ' -f1)"
+[ "$INSIDE" = "$OUTSIDE" ] || { rm -f "backups/$NAME.part"; die "copied archive differs from the original (checksum): aborting before any change"; }
+mv "backups/$NAME.part" "backups/$NAME"; chmod 600 "backups/$NAME"
+echo "$REV" > "backups/$NAME.rev"; chmod 600 "backups/$NAME.rev"
+backup_cli verify "$NAME" >/dev/null || die "the backup just made does not verify: aborting before any change"
+echo "$NAME $REV" > "$MARK"
+echo "      backups/$NAME (verified; revision $REV)"
+
+echo "[3/5] Sources..."
+if [ "$PULL" = 1 ]; then
+  git rev-parse --git-dir >/dev/null 2>&1 || die "not a git checkout: use --no-pull to rebuild the current sources"
+  git pull --ff-only   # errors stay visible and stop the update (set -e): nothing has been touched yet
+else echo "      --no-pull: rebuilding the current sources"; fi
+
+echo "[4/5] Rebuild and restart..."
+dc up -d --build
+wait_services_healthy 100 || { echo "Services are not healthy after the update." >&2; FAILED=1; }
+
+echo "[5/5] Smoke checks..."
+FAILED="${FAILED:-0}"
+scripts/smoke.sh --env-file "$ENVF" $( [ "$(envget DOCKER_ENABLED)" = true ] && echo --expect-agent ) || FAILED=1
+if [ "$FAILED" != 0 ]; then
+  echo "UPDATE FAILED. Previous data: backups/$NAME  (revision $REV)" >&2
+  if [ "$AUTO" = 1 ]; then exec scripts/rollback.sh --env-file "$ENVF" --yes "backups/$NAME"; fi
+  echo "Roll back with: scripts/rollback.sh --env-file $ENVF backups/$NAME" >&2; exit 1
+fi
+rm -f "$MARK"
+echo "Update verified. Backup kept: backups/$NAME"

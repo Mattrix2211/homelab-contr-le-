@@ -75,6 +75,13 @@ describe.skipIf(skip)('system backup and restore', () => {
     expect(pendingRestore()).toBe(false);
     expect((await as(admin).get('/api/system-backups/..%2F..%2Fx/download')).status).toBe(404);
   });
+  it('verify (dry run) runs every check and stages nothing', async () => {
+    const ok = await stageRestore(name, PASS, { dryRun: true });
+    expect(ok.migrations).toBeGreaterThan(0);
+    expect(pendingRestore()).toBe(false);
+    await expect(stageRestore(name, 'wrong passphrase here', { dryRun: true })).rejects.toThrow('bad_passphrase_or_corrupted');
+    expect(pendingRestore()).toBe(false);
+  });
   it('stages a verified restore, applies it at boot, keeps the previous state, and restores data + keyring', async () => {
     // state change AFTER the backup: the user and the finance account must come back with the restore
     await financeEngine().call(alicePriv, 'createAccount', { name: 'Ajouté après', openingBalance: 1 });

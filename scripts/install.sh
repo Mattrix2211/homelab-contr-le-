@@ -1,70 +1,126 @@
 #!/usr/bin/env bash
-# Master Dashboard — reproducible install (Docker Compose). Generates secrets, writes .env, starts the stack.
-#   scripts/install.sh                       HTTP on port 8080 (local network / localhost)
-#   scripts/install.sh --https dash.home.lan HTTPS through Caddy (internal CA); add --acme you@example.org for Let's Encrypt
-#   scripts/install.sh --force               regenerate .env (the existing one is saved as .env.bak)
+# Master Dashboard — reproducible install (Docker Compose). Generates secrets, writes the env file, starts the stack and VERIFIES it
+# end-to-end (scripts/smoke.sh): "installed" is only announced when the app really works, not when the backend answers.
+#
+#   scripts/install.sh                          HTTP on :8080
+#   scripts/install.sh --port 18080 --project md-beta        isolated beta install (own containers, network and volumes)
+#   scripts/install.sh --proxy https://dash.example.org      behind YOUR reverse proxy (Nginx Proxy Manager...): HTTP on 127.0.0.1:8080
+#   scripts/install.sh --https dash.home.lan [--acme you@example.org]      HTTPS through the optional Caddy profile
+#   scripts/install.sh --docker-agent --agent-scope "app-*,media-*"        enable Docker control, limited to these container names
+#   scripts/install.sh --demo                   isolated demo (own project/env file/port 18080) with fictional data
+# Other: --env-file F  --bind ADDR  --http-port N --https-port N (Caddy)  --force (regenerate, old file kept as .bak)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/lib.sh
+. scripts/lib.sh
 
-HTTPS_HOST=""; ACME=""; FORCE=0
+HTTPS_HOST=""; ACME=""; FORCE=0; PORT=""; BIND=""; PROXY_URL=""; AGENT=0; SCOPE=""; DEMO=0; HTTP_PORT=""; HTTPS_PORT=""; PROJECT_OPT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --https) HTTPS_HOST="${2:?--https needs a host name}"; shift 2 ;;
     --acme) ACME="${2:?--acme needs an e-mail}"; shift 2 ;;
+    --proxy) PROXY_URL="${2:?--proxy needs the public URL (https://...)}"; shift 2 ;;
+    --port) PORT="${2:?}"; shift 2 ;;
+    --bind) BIND="${2:?}"; shift 2 ;;
+    --http-port) HTTP_PORT="${2:?}"; shift 2 ;;
+    --https-port) HTTPS_PORT="${2:?}"; shift 2 ;;
+    --project) PROJECT_OPT="${2:?}"; shift 2 ;;
+    --env-file) ENVF="${2:?}"; shift 2 ;;
+    --docker-agent) AGENT=1; shift ;;
+    --agent-scope) SCOPE="${2:?--agent-scope needs container name patterns}"; shift 2 ;;
+    --demo) DEMO=1; shift ;;
     --force) FORCE=1; shift ;;
-    -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
-    *) echo "unknown option: $1" >&2; exit 2 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    *) die "unknown option: $1" ;;
   esac
 done
+[ -z "$HTTPS_HOST" ] || [ -z "$PROXY_URL" ] || die "--https (Caddy) and --proxy (your own reverse proxy) are mutually exclusive"
+if [ "$AGENT" = 1 ]; then
+  [ -n "$SCOPE" ] || die "--docker-agent needs --agent-scope (explicit container name patterns; a bare * is refused)"
+  case ",$SCOPE," in *,\*,*) die "--agent-scope '*' is refused: name the containers the agent may act on" ;; esac
+fi
+[ -z "$SCOPE" ] || [ "$AGENT" = 1 ] || die "--agent-scope given without --docker-agent"
 
-need() { command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 1; }; }
-need docker; docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is required" >&2; exit 1; }
+if [ "$DEMO" = 1 ]; then
+  [ "$ENVF" != ".env" ] || ENVF=".env.demo"
+  PROJECT_OPT="${PROJECT_OPT:-master-dashboard-demo}"; PORT="${PORT:-18080}"
+fi
+need docker; docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required"
+need curl
 rand_hex() { if command -v openssl >/dev/null 2>&1; then openssl rand -hex "$1"; else head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; fi; }
-rand_pw() { rand_hex 12; }
 
-if [ -f .env ] && [ "$FORCE" -ne 1 ]; then
-  echo ".env already exists: keeping it (use --force to regenerate)."
-  GENERATED_PW=""
+GENERATED_PW=""
+if [ -f "$ENVF" ] && [ "$FORCE" -ne 1 ]; then
+  echo "$ENVF already exists: keeping it (use --force to regenerate)."
 else
-  [ -f .env ] && cp .env .env.bak
-  GENERATED_PW="$(rand_pw)"
+  [ -f "$ENVF" ] && cp "$ENVF" "$ENVF.bak"
+  GENERATED_PW="$(rand_hex 12)"
+  : "${PORT:=8080}"
+  PROJECT_NAME="${PROJECT_OPT:-master-dashboard}"
+  if [ -n "$HTTPS_HOST" ]; then PUBLIC="https://${HTTPS_HOST}${HTTPS_PORT:+:$HTTPS_PORT}"; BIND="${BIND:-127.0.0.1}"
+  elif [ -n "$PROXY_URL" ]; then PUBLIC="${PROXY_URL%/}"; BIND="${BIND:-127.0.0.1}"
+  else PUBLIC="http://localhost:${PORT}"; BIND="${BIND:-0.0.0.0}"; fi
   umask 077
   {
-    sed -e '/^JWT_SECRET=/d' -e '/^ADMIN_PASSWORD=/d' -e '/^AGENT_KEY=/d' -e '/^COOKIE_SECURE=/d' -e '/^CORS_ORIGIN=/d' .env.example
+    sed -e '/^JWT_SECRET=/d' -e '/^ADMIN_PASSWORD=/d' -e '/^AGENT_KEY=/d' -e '/^COOKIE_SECURE=/d' -e '/^CORS_ORIGIN=/d' \
+        -e '/^WEB_PORT=/d' -e '/^DOCKER_ENABLED=/d' -e '/^#* *AGENT_ALLOWED_CONTAINERS=/d' .env.example
     echo ""
     echo "# --- generated by scripts/install.sh ---"
+    echo "COMPOSE_PROJECT_NAME=${PROJECT_NAME}"
     echo "JWT_SECRET=$(rand_hex 32)"
-    echo "AGENT_KEY=$(rand_hex 32)"
     echo "ADMIN_PASSWORD=${GENERATED_PW}"
+    echo "WEB_PORT=${PORT}"
+    echo "WEB_BIND=${BIND}"
+    echo "PUBLIC_URL=${PUBLIC}"
+    echo "CORS_ORIGIN=${PUBLIC}"
+    case "$PUBLIC" in https://*) echo "COOKIE_SECURE=true" ;; *) echo "COOKIE_SECURE=false" ;; esac
+    PROFILES=""
     if [ -n "$HTTPS_HOST" ]; then
-      echo "COOKIE_SECURE=true"
-      echo "CORS_ORIGIN=https://${HTTPS_HOST}"
-      echo "SITE_ADDRESS=${HTTPS_HOST}"
-      echo "CADDY_TLS=${ACME:-internal}"
-      echo "WEB_BIND=127.0.0.1"
-      echo "COMPOSE_PROFILES=https"
-    else
-      echo "COOKIE_SECURE=false"
-      echo "CORS_ORIGIN=http://localhost:8080"
+      echo "SITE_ADDRESS=${HTTPS_HOST}"; echo "CADDY_TLS=${ACME:-internal}"
+      [ -z "$HTTP_PORT" ] || echo "HTTP_PORT=${HTTP_PORT}"; [ -z "$HTTPS_PORT" ] || echo "HTTPS_PORT=${HTTPS_PORT}"
+      PROFILES="https"
     fi
-  } > .env
-  chmod 600 .env
+    if [ "$AGENT" = 1 ]; then
+      echo "DOCKER_ENABLED=true"; echo "AGENT_KEY=$(rand_hex 32)"; echo "AGENT_ALLOWED_CONTAINERS=${SCOPE}"
+      PROFILES="${PROFILES:+$PROFILES,}docker-agent"
+    else
+      echo "DOCKER_ENABLED=false"; echo "AGENT_KEY="
+    fi
+    [ -z "$PROFILES" ] || echo "COMPOSE_PROFILES=${PROFILES}"
+  } > "$ENVF"
+  chmod 600 "$ENVF"
 fi
 
-docker compose up -d --build
+init_compose
+ensure_passphrase
+dc up -d --build
 
-echo "Waiting for the backend to become healthy..."
-for _ in $(seq 1 60); do
-  state="$(docker compose ps --format '{{.Service}} {{.Health}}' 2>/dev/null | awk '$1=="backend"{print $2}')"
-  [ "$state" = "healthy" ] && break
-  sleep 3
-done
-[ "${state:-}" = "healthy" ] || { echo "Backend is not healthy: docker compose logs backend" >&2; exit 1; }
+echo "Waiting for every service to become healthy..."
+wait_services_healthy 100 || { echo "See: docker compose -p $PROJECT logs" >&2; exit 1; }
 
-URL="http://localhost:8080"; [ -n "$HTTPS_HOST" ] && URL="https://${HTTPS_HOST}"
+URL="$(public_url)"
+# Smoke runs against the local port (works before any external proxy/DNS exists); HTTPS (Caddy) is checked on its own URL.
+LOCAL="http://127.0.0.1:$(envget WEB_PORT)"
+SMOKE_ARGS="--env-file $ENVF"; if [ "$(envget DOCKER_ENABLED)" = true ]; then SMOKE_ARGS="$SMOKE_ARGS --expect-agent"; fi
+# shellcheck disable=SC2086
+scripts/smoke.sh $SMOKE_ARGS --url "$LOCAL" || { echo "Installation started but did NOT pass the smoke checks (see above)." >&2; exit 1; }
+if [ -n "$HTTPS_HOST" ]; then
+  HURL="https://${HTTPS_HOST}${HTTPS_PORT:+:$HTTPS_PORT}"
+  # shellcheck disable=SC2086
+  scripts/smoke.sh $SMOKE_ARGS --url "$HURL" --insecure || { echo "HTTP works but HTTPS (Caddy) did NOT pass the checks." >&2; exit 1; }
+fi
+
+if [ "$DEMO" = 1 ]; then
+  if command -v node >/dev/null 2>&1; then
+    echo "Seeding fictional demo data..."
+    BASE_URL="$LOCAL" ADMIN_EMAIL="$(envget ADMIN_EMAIL)" ADMIN_PASSWORD="$(envget ADMIN_PASSWORD)" node scripts/demo/seed.mjs >/dev/null && echo "Demo data loaded (all fictional)."
+  else echo "node not found: demo data not loaded (run scripts/demo/seed.mjs with Node 22)."; fi
+fi
+
 echo ""
-echo "Master Dashboard is running: ${URL}"
+echo "Master Dashboard is installed and verified: ${URL}   (project: ${PROJECT}, env file: ${ENVF})"
 if [ -n "$GENERATED_PW" ]; then
-  echo "Sign in with  admin@homelab.local  /  ${GENERATED_PW}"
-  echo "(stored in .env — change it at first login: Settings > Password.)"
+  echo "Sign in with  $(envget ADMIN_EMAIL)  /  ${GENERATED_PW}   (stored in ${ENVF}, mode 600) — change it at first login: Settings > Password."
 fi
+echo "Backup passphrase: $(pass_file)  — keep a copy outside this machine."
+[ "$DEMO" != 1 ] || echo "DEMO MODE: fictional data, own volumes. Remove with: docker compose --env-file ${ENVF} -p ${PROJECT} down -v"

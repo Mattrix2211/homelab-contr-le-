@@ -142,7 +142,8 @@ export interface StageResult {
   migrations: number;
 }
 
-export async function stageRestore(name: string, passphrase: string): Promise<StageResult> {
+/** dryRun: run EVERY check (decrypt, hashes, no extra files, integrity, FK, schema compatibility, keyring) and stage nothing. */
+export async function stageRestore(name: string, passphrase: string, opts: { dryRun?: boolean } = {}): Promise<StageResult> {
   if (!SAFE_NAME.test(name) || !existsSync(backupPath(name))) throw new Error("not_found");
   const tmp = mkdtempSync(join(dataDir(), "tmp-restore-"));
   try {
@@ -170,6 +171,7 @@ export async function stageRestore(name: string, passphrase: string): Promise<St
       snap.close();
     }
     if (manifest.keyring === "file" && !existsSync(join(x, "secrets.keyring.json"))) throw new Error("backup_keyring_missing");
+    if (opts.dryRun) return { createdAt: manifest.createdAt, spaces: existsSync(join(x, "finance")) ? readdirSync(join(x, "finance")).length : 0, migrations: manifest.migrations.length };
     const staged = join(dataDir(), "restore-pending");
     rmSync(staged, { recursive: true, force: true });
     renameSync(x, staged);

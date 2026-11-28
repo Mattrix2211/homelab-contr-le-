@@ -20,3 +20,7 @@ tsconfig.tsbuildinfo
 playwright-report/
 test-results/
 coverage/
+secrets/
+backups/
+.env.*
+!.env.example

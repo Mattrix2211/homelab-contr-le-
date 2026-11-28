@@ -1,3 +1,6 @@
+# Project name isolates containers, network and volumes: several installs (beta, demo, CI) can coexist on one host.
+name: ${COMPOSE_PROJECT_NAME:-master-dashboard}
+
 services:
   backend:
     build:
@@ -16,9 +19,10 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
 
-      DOCKER_ENABLED: ${DOCKER_ENABLED:-true}
+      # Docker control is OFF by default: enable it explicitly with scripts/install.sh --docker-agent --agent-scope "name-*"
+      DOCKER_ENABLED: ${DOCKER_ENABLED:-false}
       DOCKER_AGENT_URL: http://docker-agent:4100
-      DOCKER_AGENT_KEY: ${AGENT_KEY:?AGENT_KEY is required (32+ characters, shared with docker-agent)}
+      DOCKER_AGENT_KEY: ${AGENT_KEY:-}
 
       PROMETHEUS_ENABLED: ${PROMETHEUS_ENABLED:-false}
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
@@ -92,15 +96,17 @@ services:
   # The ONLY service that touches /var/run/docker.sock. It speaks a closed,
   # HMAC-authenticated protocol (list, logs, start/stop/restart/pause/unpause,
   # image digest) - no create/exec/remove - and has no published port.
+  # Disabled unless the profile "docker-agent" is selected AND a container scope is given (it refuses "*").
   docker-agent:
+    profiles: ["docker-agent"]
     build:
       context: ./agent
     image: homelab-control-center-docker-agent:local
     restart: unless-stopped
     environment:
-      AGENT_KEY: ${AGENT_KEY:?AGENT_KEY is required (32+ characters)}
+      AGENT_KEY: ${AGENT_KEY:-}
       AGENT_ALLOWED_ACTIONS: ${AGENT_ALLOWED_ACTIONS:-start,stop,restart,pause,unpause}
-      AGENT_ALLOWED_CONTAINERS: ${AGENT_ALLOWED_CONTAINERS:-*}
+      AGENT_ALLOWED_CONTAINERS: ${AGENT_ALLOWED_CONTAINERS:-}
       AGENT_PROTECTED_CONTAINERS: ${AGENT_PROTECTED_CONTAINERS:-*docker-agent*,*backend*}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -136,8 +142,8 @@ services:
     profiles: ["https"]
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
       CADDY_TLS: ${CADDY_TLS:-internal}

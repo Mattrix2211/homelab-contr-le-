@@ -1,0 +1,110 @@
+name: Installation qualification
+
+# Real Docker Compose installs on an ephemeral runner: HTTP, demo (isolated project + fictional data), HTTPS (Caddy),
+# Docker agent on FICTIONAL containers only, update + rollback with fictional data. Nothing here touches real infrastructure.
+on:
+  push:
+    branches: [develop/master-dashboard]
+  workflow_dispatch:
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: "Stage 1 - demo install (isolated project, own env file/port, fictional data, agent OFF)"
+        run: |
+          scripts/install.sh --demo --env-file .env.demo
+          # the agent is not part of a default install
+          ! docker ps --format '{{.Names}}' | grep -q docker-agent
+          # permissions of secrets
+          test "$(stat -c %a .env.demo)" = 600
+          test "$(stat -c %a secrets)" = 700
+
+      - name: "Stage 2 - update then rollback with fictional data (demo install)"
+        run: |
+          . scripts/qualify/ci-api.sh
+          EMAIL="$(grep ^ADMIN_EMAIL= .env.demo | cut -d= -f2-)"; PW="$(grep ^ADMIN_PASSWORD= .env.demo | cut -d= -f2-)"
+          URL=http://127.0.0.1:18080
+          api_login "$URL" "$EMAIL" "$PW"
+          SPACE="$(api GET /org/spaces | jget '[s for s in d["spaces"] if s["kind"]=="common"][0]["spaceId"]')"
+          api POST "/org/$SPACE/tasks" '{"title":"T-BEFORE-SNAPSHOT"}' >/dev/null
+          scripts/update.sh --no-pull --env-file .env.demo
+          ARCH="$(ls backups/md-*.mdbak | head -1)"; echo "archive: $ARCH"
+          # archive protection: private files, encrypted (the task title must not appear in clear)
+          test "$(stat -c %a "$ARCH")" = 600
+          ! grep -aq "T-BEFORE-SNAPSHOT" "$ARCH"
+          api_login "$URL" "$EMAIL" "$PW"
+          api POST "/org/$SPACE/tasks" '{"title":"T-AFTER-SNAPSHOT"}' >/dev/null
+          # a TAMPERED archive is refused BEFORE anything changes
+          cp "$ARCH" backups/md-2000-01-01T00-00-00.000Z.mdbak; printf 'X' | dd of=backups/md-2000-01-01T00-00-00.000Z.mdbak bs=1 seek=100 conv=notrunc 2>/dev/null
+          if scripts/rollback.sh --yes --env-file .env.demo backups/md-2000-01-01T00-00-00.000Z.mdbak; then echo "tampered archive was ACCEPTED"; exit 1; fi
+          api_login "$URL" "$EMAIL" "$PW"
+          api GET "/org/$SPACE/tasks" | grep -q T-AFTER-SNAPSHOT   # data untouched by the refused rollback
+          # real rollback
+          scripts/rollback.sh --yes --env-file .env.demo "$ARCH"
+          api_login "$URL" "$EMAIL" "$PW"
+          T="$(api GET "/org/$SPACE/tasks")"
+          echo "$T" | grep -q T-BEFORE-SNAPSHOT
+          ! echo "$T" | grep -q T-AFTER-SNAPSHOT
+          ls backups/pre-rollback-md-*.mdbak
+          test "$(stat -c %a backups/pre-rollback-md-*.mdbak | sort -u)" = 600
+
+      - name: "Stage 3 - HTTPS through Caddy (internal CA, custom ports)"
+        run: scripts/install.sh --https localhost --project mdci-https --port 18081 --http-port 18082 --https-port 18443 --env-file .env.https
+
+      - name: "Stage 4 - behind an existing reverse proxy (Nginx Proxy Manager style): loopback bind + external HTTPS URL"
+        run: |
+          scripts/install.sh --proxy https://dash.example.test --project mdci-proxy --port 18084 --env-file .env.proxy
+          # bound to loopback only; cookies Secure; CORS origin is the public URL
+          grep -q '^WEB_BIND=127.0.0.1' .env.proxy
+          grep -q '^COOKIE_SECURE=true' .env.proxy
+          grep -q '^CORS_ORIGIN=https://dash.example.test' .env.proxy
+          ! ss -ltn | grep -E '0\.0\.0\.0:18084|\*:18084'
+
+      - name: "Stage 5 - Docker agent on FICTIONAL containers only"
+        run: |
+          for n in mdtest-a mdtest-b other-x; do docker run -d --name "$n" alpine:3.20 sleep 3600 >/dev/null; done
+          # a bare * scope is refused
+          if scripts/install.sh --docker-agent --agent-scope '*' --project mdci-bad --env-file .env.bad; then exit 1; fi
+          scripts/install.sh --docker-agent --agent-scope 'mdtest-*' --project mdci-agent --port 18083 --env-file .env.agent
+          . scripts/qualify/ci-api.sh
+          EMAIL="$(grep ^ADMIN_EMAIL= .env.agent | cut -d= -f2-)"; PW="$(grep ^ADMIN_PASSWORD= .env.agent | cut -d= -f2-)"
+          api_login http://127.0.0.1:18083 "$EMAIL" "$PW"
+          sleep 12   # monitoring loop
+          LIST="$(api GET /containers)"; echo "$LIST" | head -c 600
+          idof() { echo "$LIST" | python3 -c "import json,sys; d=json.load(sys.stdin)['containers']; print(next((c['id'] for c in d if c['name'].lstrip('/')=='$1'),''))"; }
+          A="$(idof mdtest-a)"; X="$(idof other-x)"; B="$(idof mdci-agent-backend-1)"
+          test -n "$A"
+          BEFORE="$(docker inspect -f '{{.State.StartedAt}}' mdtest-a)"
+          api POST "/containers/$A/actions" '{"action":"restart"}' >/dev/null
+          sleep 2; AFTER="$(docker inspect -f '{{.State.StartedAt}}' mdtest-a)"
+          test "$BEFORE" != "$AFTER"                       # in-scope container really restarted
+          if [ -n "$X" ]; then if api POST "/containers/$X/actions" '{"action":"restart"}' >/dev/null; then echo "out-of-scope container was ACTED ON"; exit 1; fi; fi
+          OB="$(docker inspect -f '{{.State.StartedAt}}' other-x)"; sleep 1; test "$OB" = "$(docker inspect -f '{{.State.StartedAt}}' other-x)"
+          if [ -n "$B" ]; then if api POST "/containers/$B/actions" '{"action":"stop"}' >/dev/null; then echo "protected backend was acted on"; exit 1; fi; fi
+          docker ps --format '{{.Names}}' | grep -q mdci-agent-backend-1   # backend still running
+
+      - name: Logs
+        if: always()
+        run: |
+          for pair in master-dashboard-demo:.env.demo mdci-https:.env.https mdci-proxy:.env.proxy mdci-agent:.env.agent; do
+            p="${pair%%:*}"; f="${pair#*:}"; echo "=== $p"; [ -f "$f" ] && docker compose --env-file "$f" -p "$p" $( [ "$p" = mdci-https ] && echo --profile https ) $( [ "$p" = mdci-agent ] && echo --profile docker-agent ) logs --no-color --tail=40 2>&1 || true
+          done
+      - name: Cleanup
+        if: always()
+        run: |
+          for pr in master-dashboard-demo mdci-https mdci-proxy mdci-agent; do
+            docker ps -aq --filter "label=com.docker.compose.project=$pr" | xargs -r docker rm -f
+            docker volume ls -q --filter "label=com.docker.compose.project=$pr" | xargs -r docker volume rm
+          done
+          docker rm -f mdtest-a mdtest-b other-x 2>/dev/null || true
