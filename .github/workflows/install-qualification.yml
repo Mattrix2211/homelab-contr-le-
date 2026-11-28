@@ -135,18 +135,21 @@ jobs:
           G=http://127.0.0.1:18081; J="$(mktemp)"
           # Grocy only creates/migrates its database on the first ordinary page (the login page does not): trigger it, then log in
           curl -sS -o /dev/null -w 'db init page -> %{http_code}\n' -L $G/stockoverview
-          for i in $(seq 1 3); do
+          for i in $(seq 1 2); do
             code="$(curl -sS -c "$J" -o /dev/null -w '%{http_code}' -d 'username=admin&password=admin' $G/login)"
             echo "grocy login attempt $i -> $code"; [ "$code" = 302 ] && break; sleep 4
           done
           if [ "$code" != 302 ]; then
             echo "== where does Grocy run its migrations?"
-            docker exec grocy sh -c "grep -rn 'MigrateDatabase' /app/www --include=*.php | grep -v '/packages/' | cut -c1-200" || true
+            docker exec grocy sh -c "find /app/www -name '*.php' -not -path '*/packages/*' | xargs grep -n 'MigrateDatabase' | cut -c1-200" || true
+            echo "== app.php / index.php"; docker exec grocy sh -c "sed -n 1,200p /app/www/app.php | grep -n -i -E 'migrat|database|dbfile|grocy.db|auth|session' | cut -c1-200" || true
+            echo "== DatabaseMigrationService head"; docker exec grocy sh -c "grep -n -i -E 'function|grocy.db|migrations' /app/www/services/DatabaseMigrationService.php | head -30" || true
+            echo "== DatabaseService"; docker exec grocy sh -c "grep -n -i -E 'function|grocy.db|filesize|file_exists' /app/www/services/DatabaseService.php | head -30" || true
             echo "== remedy: remove the EMPTY database file created by the image and let Grocy create it"
             docker exec grocy sh -c "rm -f /config/data/grocy.db"
             for i in 1 2 3; do curl -sS -o /dev/null -w "page after rm -> %{http_code}\n" -L $G/stockoverview; sleep 2; done
             docker exec grocy sh -c "ls -la /config/data/grocy.db" || true
-            for i in $(seq 1 10); do
+            for i in 1 2; do
               code="$(curl -sS -c "$J" -o /dev/null -w '%{http_code}' -d 'username=admin&password=admin' $G/login)"
               echo "grocy login after remedy $i -> $code"; [ "$code" = 302 ] && break; sleep 3
             done
