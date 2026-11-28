@@ -91,7 +91,7 @@ function Dues({ spaceId, asset, items, canWrite }: { spaceId: string; asset: Ass
           <div className="row" key={d.id} style={{ flexWrap: "wrap", gap: 8 }}>
             <span className="row__primary">{recordLabel(asset.kind, d.kind)}{d.label ? <span className="text-tertiary"> · {d.label}</span> : null}</span>
             <span className="num" style={{ fontSize: 12, color: dueTone(d) }}>{formatDay(d.date)} · {dueText(d)}</span>
-            {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Marquer fait : ${recordLabel(asset.kind, d.kind)}`} onClick={() => m.patchRecord.mutate({ assetId: asset.id, id: d.id, patch: { dueDate: null } }, { onError: (e) => push("error", e instanceof Error ? e.message : "Action impossible") })}>Fait</button>}
+            {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Marquer fait : ${recordLabel(asset.kind, d.kind)}`} onClick={() => m.completeRecord.mutate({ assetId: asset.id, id: d.id }, { onSuccess: (r) => push("success", r.next ? `Fait · prochaine échéance le ${formatDay(r.next.dueDate)} ${r.next.dueDate.slice(0, 4)}` : "Fait"), onError: (e) => push("error", e instanceof Error ? e.message : "Action impossible") })}>Fait</button>}
           </div>
         ))}
       </div>
@@ -146,6 +146,7 @@ function History({ spaceId, asset, canWrite, canPost }: { spaceId: string; asset
               <span className="row__primary">{recordLabel(asset.kind, r.kind)}<div className="row__secondary">{detail(r)}</div></span>
               <span className="num asset-rec__amount">{r.amountCents != null ? formatEuro(r.amountCents) : ""}</span>
               <span className="asset-rec__actions">
+                {r.doneAt && <span className="text-tertiary" style={{ fontSize: 11.5 }}>Fait le {formatDay(r.doneAt)}</span>}
                 {r.ref && <span className="text-tertiary" style={{ fontSize: 11.5 }} title="Écrit dans Finances">Finances ✓</span>}
                 {canWrite && canPost && !r.ref && !!r.amountCents && <RetryPost spaceId={spaceId} assetId={asset.id} rec={r} />}
                 {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Supprimer le relevé du ${r.date}`} onClick={() => setDel(r)}>Supprimer</button>}

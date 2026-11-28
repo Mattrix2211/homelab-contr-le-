@@ -6,7 +6,7 @@ import { auditRepo } from "../db/repo.js";
 import { canAccessSpace, householdsOf, spacesVisibleTo } from "../engines/households.js";
 import { financeEngine } from "../engines/finance/pool.js";
 import {
-  DATA_SCHEMAS, MODULE_OF, assetView, getAsset, loadRecords, recordBody, recordView, summarize, validateRecord,
+  DATA_SCHEMAS, MODULE_OF, addMonthsIso, assetView, getAsset, loadRecords, recordBody, recordView, summarize, validateRecord,
   type AssetKind, type AssetRow, type RecordRow,
 } from "../engines/assets.js";
 
@@ -157,8 +157,8 @@ assetsRouter.post(`${S}/:id/records`, withAsset("write"), async (req, res) => {
   const extra: Record<string, number> = {};
   if (p.data.odometerKm != null) extra.odometerKm = p.data.odometerKm;
   if (p.data.nextKm != null) extra.nextKm = p.data.nextKm;
-  db.prepare("INSERT INTO asset_records (id, asset_id, kind, date, amount_cents, value, note, due_date, extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(id, a.id, p.data.kind, p.data.date, p.data.amountCents ?? null, p.data.value ?? null, p.data.note ?? "", p.data.dueDate ?? null, JSON.stringify(extra));
+  db.prepare("INSERT INTO asset_records (id, asset_id, kind, date, amount_cents, value, note, due_date, extra, renew_months) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(id, a.id, p.data.kind, p.data.date, p.data.amountCents ?? null, p.data.value ?? null, p.data.note ?? "", p.data.dueDate ?? null, JSON.stringify(extra), p.data.renewMonths ?? null);
   audit(req, "assets.record.create", { kind: a.kind, record: p.data.kind });
   let finance: PostResult | undefined;
   if (p.data.postToFinance) {
@@ -184,7 +184,7 @@ assetsRouter.post(`${S}/:id/records/:rid/post-finance`, withAsset("write"), asyn
 
 const patchBody = z.object({
   date: iso.optional(), amountCents: z.number().int().min(0).max(1e12).nullable().optional(), value: z.number().finite().min(0).max(1e9).nullable().optional(),
-  note: z.string().max(500).optional(), dueDate: iso.nullable().optional(), odometerKm: z.number().finite().min(0).max(5e6).nullable().optional(), nextKm: z.number().finite().min(0).max(5e6).nullable().optional(),
+  note: z.string().max(500).optional(), dueDate: iso.nullable().optional(), renewMonths: z.number().int().min(1).max(120).nullable().optional(), odometerKm: z.number().finite().min(0).max(5e6).nullable().optional(), nextKm: z.number().finite().min(0).max(5e6).nullable().optional(),
 }).strict();
 assetsRouter.patch(`${S}/:id/records/:rid`, withAsset("write"), (req, res) => {
   const a = res.locals.asset as AssetRow;
@@ -202,14 +202,45 @@ assetsRouter.patch(`${S}/:id/records/:rid`, withAsset("write"), (req, res) => {
   if (merged.nextKm != null) extra.nextKm = merged.nextKm;
   // un relevé déjà publié dans Finances ne change plus de montant/date ici (la transaction n'est pas réécrite)
   if (r.ref && (p.data.amountCents !== undefined || p.data.date !== undefined)) return res.status(409).json({ error: "already_posted" });
-  db.prepare("UPDATE asset_records SET date = ?, amount_cents = ?, value = ?, note = ?, due_date = ?, extra = ? WHERE id = ?")
-    .run(merged.date, merged.amountCents, merged.value, merged.note, merged.dueDate, JSON.stringify(extra), r.id);
+  db.prepare("UPDATE asset_records SET date = ?, amount_cents = ?, value = ?, note = ?, due_date = ?, extra = ?, renew_months = ? WHERE id = ?")
+    .run(merged.date, merged.amountCents, merged.value, merged.note, merged.dueDate, JSON.stringify(extra), p.data.renewMonths === undefined ? r.renew_months : p.data.renewMonths, r.id);
   audit(req, "assets.record.update", { kind: a.kind });
   res.json({ ok: true });
 });
 
+// "Fait" keeps the due date in the history and, when a renewal period is set, creates the next occurrence. Idempotent: the renewal has a
+// deterministic id, so a double tap / retry never creates two.
+const completeBody = z.object({ doneDate: iso.optional() }).strict();
+assetsRouter.post(`${S}/:id/records/:rid/complete`, withAsset("write"), (req, res) => {
+  const a = res.locals.asset as AssetRow;
+  const p = completeBody.safeParse(req.body ?? {});
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  const r = db.prepare("SELECT * FROM asset_records WHERE id = ? AND asset_id = ?").get(req.params.rid, a.id) as RecordRow | undefined;
+  if (!r) return res.status(404).json({ error: "not_found" });
+  if (!r.due_date) return res.status(400).json({ error: "no_due_date" });
+  const nextId = `${r.id}:renew`;
+  const existingNext = db.prepare("SELECT id, due_date FROM asset_records WHERE id = ?").get(nextId) as { id: string; due_date: string | null } | undefined;
+  if (r.done_at) return res.json({ ok: true, alreadyDone: true, next: existingNext ? { id: existingNext.id, dueDate: existingNext.due_date } : null });
+  const doneDate = p.data.doneDate ?? new Date().toISOString().slice(0, 10);
+  let next: { id: string; dueDate: string } | null = null;
+  db.transaction(() => {
+    db.prepare("UPDATE asset_records SET done_at = ? WHERE id = ? AND done_at IS NULL").run(doneDate, r.id);
+    if (r.renew_months) {
+      const due = addMonthsIso(doneDate, r.renew_months);
+      db.prepare("INSERT OR IGNORE INTO asset_records (id, asset_id, kind, date, amount_cents, value, note, due_date, extra, renew_months, renewed_from) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, '{}', ?, ?)")
+        .run(nextId, a.id, r.kind, doneDate, r.note, due, r.renew_months, r.id);
+      next = { id: nextId, dueDate: due };
+    }
+  })();
+  audit(req, "assets.record.complete", { kind: a.kind, renewed: !!next });
+  res.json({ ok: true, next });
+});
+
 assetsRouter.delete(`${S}/:id/records/:rid`, withAsset("write"), (req, res) => {
   const a = res.locals.asset as AssetRow;
+  // a record already posted to Finances leaves its transaction there: make that consequence explicit before deleting
+  const posted = db.prepare("SELECT ref FROM asset_records WHERE id = ? AND asset_id = ?").get(req.params.rid, a.id) as { ref: string | null } | undefined;
+  if (posted?.ref && req.query.confirm !== "1") return res.status(409).json({ error: "finance_transaction_stays" });
   const r = db.prepare("DELETE FROM asset_records WHERE id = ? AND asset_id = ?").run(req.params.rid, a.id);
   if (!r.changes) return res.status(404).json({ error: "not_found" });
   audit(req, "assets.record.delete", { kind: a.kind });

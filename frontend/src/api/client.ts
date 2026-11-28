@@ -23,6 +23,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   backup_hash_mismatch: "Archive altérée : vérification d’intégrité échouée",
   passphrase_too_short: "Mot de passe trop court (12 caractères minimum)",
   finance_forbidden: "Vous n’avez pas le droit d’écrire dans Finances pour cet espace",
+  finance_transaction_stays: "La transaction déjà écrite dans Finances reste en place",
+  no_due_date: "Ce relevé n’a pas d’échéance",
   already_posted: "Ce relevé est déjà enregistré dans Finances : montant et date ne sont plus modifiables",
   invalid_record_kind: "Type de relevé non pris en charge",
   value_required: "La valeur du relevé est obligatoire",

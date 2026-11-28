@@ -13,6 +13,7 @@ export interface AssetRow { id: string; space_id: string; kind: AssetKind; name:
 export interface RecordRow {
   id: string; asset_id: string; kind: string; date: string; amount_cents: number | null; value: number | null; note: string;
   due_date: string | null; extra: string; ref: string | null; created_at: string;
+  done_at: string | null; renew_months: number | null; renewed_from: string | null;
 }
 
 // ---------- validation ----------
@@ -51,6 +52,7 @@ export const recordBody = z.object({
   value: z.number().finite().min(0).max(1e9).nullable().optional(),
   note: z.string().max(500).optional(),
   dueDate: iso.nullable().optional(),
+  renewMonths: z.number().int().min(1).max(120).nullable().optional(),
   odometerKm: z.number().finite().min(0).max(5e6).nullable().optional(),
   nextKm: z.number().finite().min(0).max(5e6).nullable().optional(),
   postToFinance: z.object({ accountId: z.string().min(1).max(64), categoryId: z.string().max(64).nullable().optional() }).optional(),
@@ -82,7 +84,7 @@ export function parseExtra(r: Pick<RecordRow, "extra">): { odometerKm?: number; 
 export const assetView = (a: AssetRow) => ({ id: a.id, spaceId: a.space_id, kind: a.kind, name: a.name, data: parseData(a), createdAt: a.created_at, archivedAt: a.archived_at });
 export const recordView = (r: RecordRow) => {
   const x = parseExtra(r);
-  return { id: r.id, assetId: r.asset_id, kind: r.kind, date: r.date, amountCents: r.amount_cents, value: r.value, note: r.note, dueDate: r.due_date, odometerKm: x.odometerKm ?? null, nextKm: x.nextKm ?? null, ref: r.ref, createdAt: r.created_at };
+  return { id: r.id, assetId: r.asset_id, kind: r.kind, date: r.date, amountCents: r.amount_cents, value: r.value, note: r.note, dueDate: r.due_date, odometerKm: x.odometerKm ?? null, nextKm: x.nextKm ?? null, ref: r.ref, doneAt: r.done_at, renewMonths: r.renew_months, renewedFrom: r.renewed_from, createdAt: r.created_at };
 };
 export type RecordView = ReturnType<typeof recordView>;
 
@@ -94,9 +96,9 @@ const round = (n: number, d = 2) => { const f = 10 ** d; return Math.round(n * f
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
 
 export interface DueItem { id: string; kind: string; label: string; date: string; overdue: boolean; daysLeft: number }
-/** Échéances à venir (et en retard) : tout relevé avec une date d'échéance non nulle. « Fait » = retirer l'échéance. */
+/** Échéances à venir (et en retard) : relevés avec une date d'échéance et pas encore faits. « Fait » garde la date dans l'historique (`doneAt`). */
 export function dueItems(records: RecordView[], today: string): DueItem[] {
-  return records.filter((r) => r.dueDate).map((r) => ({ id: r.id, kind: r.kind, label: r.note, date: r.dueDate!, overdue: r.dueDate! < today, daysLeft: daysBetween(today, r.dueDate!) }))
+  return records.filter((r) => r.dueDate && !r.doneAt).map((r) => ({ id: r.id, kind: r.kind, label: r.note, date: r.dueDate!, overdue: r.dueDate! < today, daysLeft: daysBetween(today, r.dueDate!) }))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
@@ -245,8 +247,17 @@ export function assetDues(spaceId: string, from: string, to: string, kinds: Asse
   if (kinds.length === 0) return [];
   const rows = db.prepare(
     `SELECT r.id, r.kind AS rkind, r.due_date, r.note, a.id AS asset_id, a.name, a.kind AS akind FROM asset_records r JOIN assets a ON a.id = r.asset_id
-     WHERE a.space_id = ? AND a.archived_at IS NULL AND r.due_date IS NOT NULL AND r.due_date >= ? AND r.due_date <= ? AND a.kind IN (${kinds.map(() => "?").join(",")})
+     WHERE a.space_id = ? AND a.archived_at IS NULL AND r.due_date IS NOT NULL AND r.done_at IS NULL AND r.due_date >= ? AND r.due_date <= ? AND a.kind IN (${kinds.map(() => "?").join(",")})
      ORDER BY r.due_date, a.name LIMIT 1000`
   ).all(spaceId, from, to, ...kinds) as { id: string; rkind: string; due_date: string; note: string; asset_id: string; name: string; akind: AssetKind }[];
   return rows.map((r) => ({ id: r.id, date: r.due_date, title: `${DUE_LABEL[r.akind][r.rkind] ?? r.rkind} — ${r.name}`, kind: r.akind, assetId: r.asset_id, assetName: r.name, recordKind: r.rkind }));
+}
+
+/** Calendar-month addition on ISO dates (clamps 31 Jan + 1 month to 28/29 Feb). */
+export function addMonthsIso(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, last));
+  return t.toISOString().slice(0, 10);
 }

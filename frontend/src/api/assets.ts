@@ -24,10 +24,11 @@ export interface Asset { id: string; spaceId: string; kind: AssetKind; name: str
 export interface AssetRecord {
   id: string; assetId: string; kind: string; date: string; amountCents: number | null; value: number | null; note: string; dueDate: string | null;
   odometerKm: number | null; nextKm: number | null; ref: string | null;
+  doneAt?: string | null; renewMonths?: number | null; renewedFrom?: string | null;
 }
 export interface RecordInput {
   clientId?: string; kind: string; date: string; amountCents?: number | null; value?: number | null; note?: string; dueDate?: string | null;
-  odometerKm?: number | null; nextKm?: number | null; postToFinance?: { accountId: string; categoryId?: string | null };
+  odometerKm?: number | null; nextKm?: number | null; renewMonths?: number | null; postToFinance?: { accountId: string; categoryId?: string | null };
 }
 export interface FinanceOutcome { status: "posted" | "already" | "failed" | "pending" }
 
@@ -53,7 +54,8 @@ export function useAssetMutations(spaceId: string) {
     remove: useMutation({ mutationFn: (id: string) => api.delete(`${base}/${id}`), onSuccess: refresh }),
     addRecord: useMutation({ mutationFn: (v: { assetId: string; record: RecordInput }) => api.post<{ id: string; duplicate?: boolean; finance?: FinanceOutcome }>(`${base}/${v.assetId}/records`, v.record), onSuccess: refresh }),
     patchRecord: useMutation({ mutationFn: (v: { assetId: string; id: string; patch: Record<string, unknown> }) => api.patch(`${base}/${v.assetId}/records/${v.id}`, v.patch), onSuccess: refresh }),
-    removeRecord: useMutation({ mutationFn: (v: { assetId: string; id: string }) => api.delete(`${base}/${v.assetId}/records/${v.id}`), onSuccess: refresh }),
+    completeRecord: useMutation({ mutationFn: (v: { assetId: string; id: string }) => api.post<{ ok: boolean; alreadyDone?: boolean; next: { id: string; dueDate: string } | null }>(`${base}/${v.assetId}/records/${v.id}/complete`, {}), onSuccess: refresh }),
+    removeRecord: useMutation({ mutationFn: (v: { assetId: string; id: string }) => api.delete(`${base}/${v.assetId}/records/${v.id}?confirm=1`), onSuccess: refresh }),
     postFinance: useMutation({ mutationFn: (v: { assetId: string; id: string; accountId: string; categoryId?: string | null }) => api.post<{ finance: FinanceOutcome }>(`${base}/${v.assetId}/records/${v.id}/post-finance`, { accountId: v.accountId, categoryId: v.categoryId ?? null }), onSuccess: refresh }),
   };
 }

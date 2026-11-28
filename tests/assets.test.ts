@@ -263,3 +263,31 @@ describe('finance link', () => {
     setModuleEnabled(hid, 'finance', true);
   });
 });
+
+describe('due history and renewal', () => {
+  it('"done" keeps the date in the history, renews once even on retry, respects read-only and posted records', async () => {
+    const id = (await as('alice').post(`/${common}/assets`, { kind: 'vehicle', name: 'Zoé', data: {} })).body.id;
+    const rec = await as('alice').post(`/${common}/assets/${id}/records`, { kind: 'insurance', date: '2026-01-10', amountCents: 50000, dueDate: '2026-12-01', renewMonths: 12, note: 'Assurance' });
+    expect(rec.status).toBe(201);
+    const rid = rec.body.id;
+    expect((await as('eve').post(`/${common}/assets/${id}/records/${rid}/complete`, { doneDate: '2026-11-28' })).status).toBe(404); // technical admin: no business access
+    const a = await as('alice').post(`/${common}/assets/${id}/records/${rid}/complete`, { doneDate: '2026-11-28' });
+    expect(a.status).toBe(200);
+    expect(a.body.next).toEqual({ id: `${rid}:renew`, dueDate: '2027-11-28' });
+    const again = await as('alice').post(`/${common}/assets/${id}/records/${rid}/complete`, { doneDate: '2026-11-29' }); // double tap / retry
+    expect(again.body.alreadyDone).toBe(true);
+    const recs = (await as('alice').get(`/${common}/assets/${id}/records`)).body.records as any[];
+    expect(recs.filter((r) => r.renewedFrom === rid)).toHaveLength(1); // exactly one renewal
+    const done = recs.find((r) => r.id === rid);
+    expect(done).toMatchObject({ doneAt: '2026-11-28', dueDate: '2026-12-01' }); // history kept, date NOT erased
+    const dues = assetDues(common, '2026-01-01', '2028-12-31');
+    expect(dues.filter((d) => d.assetId === id).map((d) => d.date)).toEqual(['2027-11-28']); // only the next occurrence is upcoming
+    // a record without a due date cannot be completed
+    const plain = await as('alice').post(`/${common}/assets/${id}/records`, { kind: 'odometer', date: '2026-02-01', value: 12000 });
+    expect((await as('alice').post(`/${common}/assets/${id}/records/${plain.body.id}/complete`, {})).body.error).toBe('no_due_date');
+    // deleting a record already posted to Finances needs an explicit confirmation (the transaction stays)
+    db.prepare("UPDATE asset_records SET ref = 'finance:fake' WHERE id = ?").run(rid);
+    expect((await as('alice').del(`/${common}/assets/${id}/records/${rid}`)).body.error).toBe('finance_transaction_stays');
+    expect((await as('alice').del(`/${common}/assets/${id}/records/${rid}?confirm=1`)).status).toBe(200);
+  });
+});

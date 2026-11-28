@@ -103,8 +103,7 @@ l'est pas (CalDAV/iCloud, Home Assistant, agent Docker sur un vrai démon, Proxm
 5. CalDAV écriture (après qualification de la lecture sur iCloud réel) ; rappels poussés des événements.
 6. UX : poursuivre la suppression des textes superflus et l'harmonisation des formulaires/fenêtres/filtres module par module (axe/débordement
    balayés sur toutes les routes principales) ; LCP des pages lourdes ; WebKit + recette iPhone réelle.
-7. Bêta restante : historique et renouvellement automatique des échéances (véhicules/animaux/biens), fiabilisation du lien dépense ↔ Finances
-   (`finance:pending`, effets de la modification/suppression), sélecteur de foyer actif, premier démarrage sur un vrai démon Docker (INSTALL/BETA),
+7. Bêta restante : rapprochement automatique des `finance:pending` (lien dépense ↔ Finances), sélecteur de foyer actif, premier démarrage sur un vrai démon Docker (INSTALL/BETA),
    qualification des intégrations réelles (voir 1).
 
 ## Blocages
@@ -113,8 +112,10 @@ Aucun.
 ## Risques résiduels
 - **CalDAV/iCloud** et **Home Assistant** : testés contre simulateurs uniquement (Apple exige un mot de passe spécifique à l'app ; la
   structure `/api/history/period` de HA reste à vérifier sur une vraie instance). Pièces Maison déduites du nom d'entité (éditables).
-- Véhicules/Animaux/Immobilier : une échéance « faite » efface sa date (pas d'historique d'échéance) ; la transaction Finances n'est
-  pas modifiée si le relevé l'est ; un plantage entre l'appel Finances et son marqueur laisse `finance:pending` à vérifier à la main.
+- Véhicules/Animaux/Immobilier : « Fait » conserve l'échéance dans l'historique et renouvelle (période optionnelle, idempotent, testé) ; la
+  suppression d'un relevé déjà écrit dans Finances exige une confirmation explicite (la transaction reste) et montant/date ne sont plus
+  modifiables après écriture ; un plantage entre l'appel Finances et son marqueur laisse `finance:pending` à vérifier à la main (pas de
+  rapprochement automatique).
 - Les automatisations Homelab (service/hôte → action) restent dans leur moteur historique (périmètre technique complet uniquement).
 - **Grocy/Mealie non qualifiés en réel** (voir ci-dessus) ; un seul foyer peut lier l'instance Grocy/Mealie (409 sinon) ;
   disponibilité des ingrédients = présence en stock (pas de comparaison de quantités/unités).

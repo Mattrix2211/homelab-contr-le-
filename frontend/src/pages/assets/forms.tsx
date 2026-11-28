@@ -58,7 +58,7 @@ export function RecordForm({ spaceId, asset, canPostFinance }: { spaceId: string
   const clientId = useRef(uuid());
   const [kind, setKind] = useState(cfg.records[0].id);
   const def = cfg.records.find((r) => r.id === kind) ?? cfg.records[0];
-  const blank = { date: today(), amount: "", value: "", note: "", due: "", odo: "", nextKm: "" };
+  const blank = { date: today(), amount: "", value: "", note: "", due: "", renew: "", odo: "", nextKm: "" };
   const [f, setF] = useState(blank);
   const [post, setPost] = useState(false);
   const [accountId, setAccountId] = useState("");
@@ -85,7 +85,7 @@ export function RecordForm({ spaceId, asset, canPostFinance }: { spaceId: string
       assetId: asset.id,
       record: {
         clientId: clientId.current, kind, date: f.date, amountCents: def.amount ? amountCents : null, value: def.value ? value : null, note: f.note.trim(),
-        dueDate: def.due && f.due ? f.due : null, odometerKm, nextKm, ...(post && canPost ? { postToFinance: { accountId, categoryId: categoryId || null } } : {}),
+        dueDate: def.due && f.due ? f.due : null, renewMonths: def.due && f.due && f.renew ? Number(f.renew) : null, odometerKm, nextKm, ...(post && canPost ? { postToFinance: { accountId, categoryId: categoryId || null } } : {}),
       },
     }, {
       onSuccess: (r) => {
@@ -109,6 +109,7 @@ export function RecordForm({ spaceId, asset, canPostFinance }: { spaceId: string
       {def.odometer && <label className="field" style={{ width: 130 }}>Km au compteur<input inputMode="numeric" value={f.odo} onChange={(e) => setF({ ...f, odo: e.target.value })} /></label>}
       {def.nextKm && <label className="field" style={{ width: 130 }}>Prochain à (km)<input inputMode="numeric" value={f.nextKm} onChange={(e) => setF({ ...f, nextKm: e.target.value })} /></label>}
       {def.due && <label className="field">{def.due}<input type="date" value={f.due} min={f.date} onChange={(e) => setF({ ...f, due: e.target.value })} /></label>}
+      {def.due && f.due && <label className="field" style={{ width: 150 }}>Renouveler<select value={f.renew} onChange={(e) => setF({ ...f, renew: e.target.value })}><option value="">Jamais</option><option value="6">Tous les 6 mois</option><option value="12">Tous les ans</option><option value="24">Tous les 2 ans</option><option value="36">Tous les 3 ans</option></select></label>}
       <label className="field" style={{ flex: "1 1 180px" }}>Note<input maxLength={500} placeholder={def.notePlaceholder} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
       {canPost && (
         <div className="asset-post">
