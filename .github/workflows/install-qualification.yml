@@ -135,7 +135,12 @@ jobs:
             code="$(curl -sS -c "$J" -o /dev/null -w '%{http_code}' -d 'username=admin&password=admin' $G/login)"
             echo "grocy login attempt $i -> $code"; [ "$code" = 302 ] && break; sleep 4
           done
-          [ "$code" = 302 ] || { echo "Grocy login never succeeded"; docker logs --tail=40 grocy; exit 1; }
+          [ "$code" = 302 ] || {
+            echo "Grocy login never succeeded; response body:"; curl -sS -d 'username=admin&password=admin' $G/login | head -c 700; echo
+            for f in /config/log/nginx/error.log /config/log/php/error.log /config/log/php/php-error.log; do echo "== $f"; docker exec grocy sh -c "tail -n 25 $f 2>&1" || true; done
+            docker exec grocy sh -c 'ls -la /config /config/data 2>&1 | head -30' || true
+            exit 1
+          }
           echo "new key page -> $(curl -sS -b "$J" -o /dev/null -w '%{http_code}' $G/manageapikeys/new)"
           curl -sS -b "$J" -L -o /tmp/keys.html -w 'keys page -> %{http_code}\n' $G/manageapikeys
           # Grocy API keys are 50 alphanumeric characters shown on the management page
