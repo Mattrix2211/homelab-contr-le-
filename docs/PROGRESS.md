@@ -23,6 +23,10 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
   ajout des produits sous le seuil, réception des courses avec reprise sûre) ; recettes classées selon le stock (anti-gaspi) et
   association ingrédient → produit ; planning hebdomadaire → ingrédients manquants aux courses sans doublon ; scanner de
   codes-barres (caméra via ZXing, saisie manuelle, création de produit) ; historique des mouvements ; Idempotency-Key.
+- **Organisation** : tâches (priorité, échéance, récurrence quotidienne→annuelle, reprise sûre : une double validation ne
+  décale pas deux fois), vues À faire / Aujourd'hui / En retard / Terminées, assignation aux membres du foyer, projets avec
+  jalons, budget et avancement, widget d'accueil ; espaces privé/commun ; testé (8 cas). **Calendrier Apple (CalDAV) : non
+  fait** — prochaine tranche (lecture d'abord).
 - **Galerie** : `docs/demo/` (captures réelles desktop/iPhone × sombre/clair) régénérable : `scripts/demo/seed.mjs` puis
   `scripts/demo/shots.mjs` (données fictives).
 
@@ -37,7 +41,7 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
   et corrigés grâce à elles (axes des graphiques, indicateur « à budgéter » trompeur, onglets tronqués, lignes de stock mobiles).
 
 ## En cours / Prochaines tâches (ordre)
-1. Organisation : calendrier Apple (CalDAV — lecture d'abord), tâches, rappels, projets.
+1. Organisation : calendrier Apple (CalDAV — lecture d'abord), rappels poussés (notifications), vue calendrier.
 2. Maison et énergie (Home Assistant : sélection graphique d'entités, consommation, coûts), puis Immobilier, Véhicules, Animaux.
 3. Automatisations transversales (stock bas → courses, péremption, échéances, dépassement de budget) sur le moteur existant.
 4. Qualification globale ; recette sur instances Grocy/Mealie réelles ; audit BonApp (fonctionnalités à reprendre, batch cooking).
@@ -55,6 +59,8 @@ Aucun.
   répliquées hors serveur (télécharger régulièrement) ; la restauration ferme toutes les sessions.
 - Données financières archivées (`/data/finance-archive`) : récupération manuelle par un administrateur ; pas encore de
   « ré-attacher à un compte » depuis l'UI ; `finance_goals`/`finance_schedule_meta` ne sont pas purgés à l'archivage.
+- Organisation : les tâches/projets d'un espace privé supprimé restent en base, inaccessibles (pas de purge automatique) ;
+  les rappels (`remind_days`) sont stockés mais pas encore diffusés en notification.
 - Caméra iPhone : exige HTTPS (Safari) ; scanner testé en saisie manuelle et rendu, pas sur appareil réel.
 - Images Docker : construites par la CI uniquement ; migrations 004–009 additives, sauvegarder avant déploiement ;
   `AGENT_KEY` requis ; le worker financier embarque better-sqlite3 compilé sous Alpine.

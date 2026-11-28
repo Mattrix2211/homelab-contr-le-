@@ -6,6 +6,7 @@ import { Cockpit } from "./pages/Cockpit";
 import { Home } from "./pages/Home";
 import { Finance } from "./pages/Finance";
 import { Food } from "./pages/Food";
+import { Organization } from "./pages/Organization";
 import { Household } from "./pages/Household";
 import { Infrastructure } from "./pages/Infrastructure";
 import { Services } from "./pages/Services";
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/homelab" element={<Cockpit />} />
         <Route path="/finances" element={<Finance />} />
         <Route path="/alimentation" element={<Food />} />
+        <Route path="/organisation" element={<Organization />} />
         <Route path="/foyer" element={<Household />} />
         <Route path="/infrastructure" element={<Infrastructure />} />
         <Route path="/services" element={<Services />} />

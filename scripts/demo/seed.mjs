@@ -137,4 +137,28 @@ if (process.env.SEED_FOOD !== "0") {
     }
   }
 }
+// ---- organisation ----
+await call("PUT", `/households/${hid}/modules/organization`, { enabled: true });
+{
+  const orgSpaces = (await call("GET", "/org/spaces")).json.spaces;
+  const oc = orgSpaces.find((x) => x.kind === "common").spaceId;
+  if ((await call("GET", `/org/${oc}/tasks?status=all`)).json.tasks.length === 0) {
+    const off = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+    const proj = (await call("POST", `/org/${oc}/projects`, { name: "Rénovation de la salle de bain", dueDate: off(75), budgetCents: 480000 })).json.id;
+    for (const [t, dd] of [["Devis validés", off(-5)], ["Carrelage commandé", off(12)], ["Plomberie terminée", off(40)], ["Réception des travaux", off(70)]]) await call("POST", `/org/${oc}/projects/${proj}/milestones`, { title: t, dueDate: dd });
+    const ms = (await call("GET", `/org/${oc}/projects`)).json.projects[0].milestoneList;
+    await call("PUT", `/org/${oc}/milestones/${ms[0].id}`, { done: true });
+    const mk = (b) => call("POST", `/org/${oc}/tasks`, b);
+    await mk({ title: "Relever le compteur d’eau", dueDate: off(-2), priority: 2 });
+    await mk({ title: "Appeler le plombier pour le rendez-vous", dueDate: off(0), projectId: proj, priority: 2 });
+    await mk({ title: "Choisir la couleur du carrelage", dueDate: off(3), projectId: proj });
+    await mk({ title: "Sortir les poubelles", dueDate: off(1), recurrence: "weekly" });
+    await mk({ title: "Renouveler l’assurance auto", dueDate: off(18), remindDays: 14 });
+    await mk({ title: "Prendre rendez-vous chez le dentiste", dueDate: off(9) });
+    const done = (await mk({ title: "Envoyer le dossier de mutuelle" })).json.id;
+    await call("POST", `/org/${oc}/tasks/${done}/complete`);
+    const op = orgSpaces.find((x) => x.kind === "private").spaceId;
+    await call("POST", `/org/${op}/tasks`, { title: "Préparer le cadeau d’anniversaire", dueDate: off(14) });
+  }
+}
 console.log("seed ok", { household: hid, privateSpace: priv, commonSpace: common });

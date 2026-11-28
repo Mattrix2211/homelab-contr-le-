@@ -906,3 +906,35 @@ export function useFoodMutations(h: string) {
 export async function lookupBarcode(h: string, code: string) {
   return api.get<{ found: false } | { found: true; productId: number; name: string; stockAmount: number }>(F(h, `/barcode/${encodeURIComponent(code)}`));
 }
+
+// ---------- Organisation (tasks, projects) ----------
+export interface OrgSpace { spaceId: string; household: string; kind: "common" | "private"; canWrite: boolean }
+export interface OrgTask { id: string; projectId: string | null; title: string; notes: string; dueDate: string | null; priority: number; recurrence: "none" | "daily" | "weekly" | "monthly" | "yearly"; remindDays: number; assigneeId: string | null; doneAt: string | null }
+export interface OrgProject { id: string; name: string; status: string; dueDate: string | null; budgetCents: number | null; notes: string; tasks: number; tasksDone: number; milestones: number; milestonesDone: number; pct: number; milestoneList: { id: string; title: string; dueDate: string | null; doneAt: string | null }[] }
+export function useOrgSpaces() {
+  return useQuery({ queryKey: ["org", "spaces"], queryFn: () => api.get<{ spaces: OrgSpace[] }>("/org/spaces") });
+}
+export function useOrgTasks(spaceId: string | undefined, status: "open" | "done" | "all" = "open") {
+  return useQuery({ queryKey: ["org", spaceId, "tasks", status], enabled: !!spaceId, queryFn: () => api.get<{ tasks: OrgTask[] }>(`/org/${spaceId}/tasks?status=${status}`) });
+}
+export function useOrgOverview(spaceId: string | undefined) {
+  return useQuery({ queryKey: ["org", spaceId, "overview"], enabled: !!spaceId, queryFn: () => api.get<{ overdue: number; today: number; next7: number; open: number }>(`/org/${spaceId}/overview`) });
+}
+export function useOrgProjects(spaceId: string | undefined) {
+  return useQuery({ queryKey: ["org", spaceId, "projects"], enabled: !!spaceId, queryFn: () => api.get<{ projects: OrgProject[] }>(`/org/${spaceId}/projects`) });
+}
+export function useOrgMutations(spaceId: string) {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["org", spaceId] });
+  return {
+    createTask: useMutation({ mutationFn: (v: Partial<Omit<OrgTask, "id" | "doneAt">> & { title: string }) => api.post(`/org/${spaceId}/tasks`, v), onSuccess: refresh }),
+    updateTask: useMutation({ mutationFn: (v: { id: string; patch: Record<string, unknown> }) => api.patch(`/org/${spaceId}/tasks/${v.id}`, v.patch), onSuccess: refresh }),
+    complete: useMutation({ mutationFn: (v: { id: string; dueDate: string | null }) => api.post<{ done: boolean; nextDue: string | null }>(`/org/${spaceId}/tasks/${v.id}/complete`, { dueDate: v.dueDate }), onSuccess: refresh }),
+    reopen: useMutation({ mutationFn: (id: string) => api.post(`/org/${spaceId}/tasks/${id}/reopen`), onSuccess: refresh }),
+    deleteTask: useMutation({ mutationFn: (id: string) => api.delete(`/org/${spaceId}/tasks/${id}`), onSuccess: refresh }),
+    createProject: useMutation({ mutationFn: (v: { name: string; dueDate?: string | null; budgetCents?: number | null }) => api.post(`/org/${spaceId}/projects`, v), onSuccess: refresh }),
+    deleteProject: useMutation({ mutationFn: (id: string) => api.delete(`/org/${spaceId}/projects/${id}`), onSuccess: refresh }),
+    addMilestone: useMutation({ mutationFn: (v: { projectId: string; title: string; dueDate?: string | null }) => api.post(`/org/${spaceId}/projects/${v.projectId}/milestones`, { title: v.title, dueDate: v.dueDate }), onSuccess: refresh }),
+    setMilestone: useMutation({ mutationFn: (v: { id: string; done: boolean }) => api.put(`/org/${spaceId}/milestones/${v.id}`, { done: v.done }), onSuccess: refresh }),
+  };
+}

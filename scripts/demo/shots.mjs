@@ -26,6 +26,8 @@ export const SHOTS = [
   { module: "food", name: "recettes", path: "/alimentation", tab: "Recettes", full: true },
   { module: "food", name: "planning", path: "/alimentation", tab: "Planning", full: true },
   { module: "food", name: "scanner", path: "/alimentation", tab: "Scanner", full: true, steps: async (p) => { await p.getByLabel("Ou saisir le code").fill("3017620422003"); await p.getByRole("button", { name: "Chercher", exact: true }).click(); await p.getByRole("status").waitFor(); } },
+  { module: "organisation", name: "taches", path: "/organisation", full: true },
+  { module: "organisation", name: "projets", path: "/organisation", tab: "Projets", full: true },
   { module: "homelab", name: "cockpit", path: "/homelab", full: true },
   { module: "settings", name: "parametres", path: "/parametres", full: true },
   { module: "settings", name: "administration-sauvegardes", path: "/administration", full: true },

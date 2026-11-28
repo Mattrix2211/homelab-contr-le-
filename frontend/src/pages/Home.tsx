@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAlerts, useFinanceAccounts, useFinanceForecast, useFinanceSpaces, useFinanceStats, useHomeLayout, useHosts, useHouseholds, useServices, useSetHomeLayout, type HomeWidgetPref } from "../api/hooks";
 import { formatDay, formatEuro, monthKey } from "../lib/money";
+import { useOrgOverview, useOrgSpaces, useOrgTasks } from "../api/hooks";
 import { useAuth } from "../store/auth";
 import { EmptyState } from "../components/EmptyState";
 import { NAV_ITEMS } from "../lib/nav";
@@ -129,7 +130,28 @@ function FinanceUpcoming() {
   );
 }
 
+function TasksWidget() {
+  const { data: sp, isLoading } = useOrgSpaces();
+  const space = (sp?.spaces ?? []).find((s) => s.kind === "common") ?? sp?.spaces[0];
+  const { data: ov } = useOrgOverview(space?.spaceId);
+  const { data } = useOrgTasks(space?.spaceId);
+  if (!space) return isLoading ? null : <div style={{ fontSize: 13 }} className="text-secondary">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
+  const next = (data?.tasks ?? []).slice(0, 4);
+  return (
+    <>
+      <div className="stat-row">
+        <div><div className="stat" style={{ color: ov?.overdue ? "var(--color-red)" : undefined }}>{ov?.overdue ?? 0}</div><div className="stat__label">en retard</div></div>
+        <div><div className="stat">{ov?.today ?? 0}</div><div className="stat__label">aujourd’hui</div></div>
+        <div><div className="stat">{ov?.next7 ?? 0}</div><div className="stat__label">7 prochains jours</div></div>
+      </div>
+      {next.length > 0 && <div className="row-list" style={{ marginTop: 10 }}>{next.map((t) => <div className="row" key={t.id}><span className="row__primary">{t.title}</span>{t.dueDate && <span className="mono" style={{ fontSize: 12 }}>{formatDay(t.dueDate)}</span>}</div>)}</div>}
+      <p style={{ marginTop: 10 }}><Link to="/organisation">Ouvrir les tâches →</Link></p>
+    </>
+  );
+}
+
 export const HOME_WIDGETS: WidgetDef[] = [
+  { id: "tasks", label: "Tâches", defaultSize: "m", render: () => <TasksWidget /> },
   { id: "finance", label: "Finances", defaultSize: "s", render: () => <FinanceSummary /> },
   { id: "upcoming", label: "Échéances à venir", defaultSize: "m", render: () => <FinanceUpcoming /> },
   { id: "alerts", label: "Alertes", defaultSize: "m", render: () => <Alerts /> },
