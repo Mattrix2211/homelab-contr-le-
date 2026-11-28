@@ -27,6 +27,12 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
   décale pas deux fois), vues À faire / Aujourd'hui / En retard / Terminées, assignation aux membres du foyer, projets avec
   jalons, budget et avancement, widget d'accueil ; espaces privé/commun ; testé (8 cas). **Calendrier Apple (CalDAV) : non
   fait** — prochaine tranche (lecture d'abord).
+- **Maison & énergie** (module `home`, au-dessus de l'intégration Home Assistant existante) : sélection graphique des entités
+  (pièce, nom, « pilotable »), tableau de bord par pièce (indisponible / ancien / introuvable affichés honnêtement), commandes
+  limitées à une liste fermée (lumières, prises, volets, scènes, consigne 5–30 °C) et aux entités autorisées, toutes auditées ;
+  énergie (compteur kWh avec remises à zéro ou puissance W intégrée, tarif simple/heures creuses, aujourd'hui/mois/30 j + coût,
+  graphique) ; règles d'alerte de seuil (`evaluateHomeAlerts`, `homeSignals` pour l'automatisation, sans notification) ;
+  un seul foyer peut lier Home Assistant (409 `home_engine_in_use`). Testé contre le simulateur `scripts/demo/fake-ha.mjs`.
 - **Galerie** : `docs/demo/` (captures réelles desktop/iPhone × sombre/clair) régénérable : `scripts/demo/seed.mjs` puis
   `scripts/demo/shots.mjs` (données fictives).
 
@@ -54,6 +60,10 @@ Aucun.
 ## Risques résiduels
 - **Grocy/Mealie non qualifiés en réel** (voir ci-dessus) ; un seul foyer peut lier l'instance Grocy/Mealie (409 sinon) ;
   disponibilité des ingrédients = présence en stock (pas de comparaison de quantités/unités).
+- **Maison & énergie non qualifiée sur un Home Assistant réel** (tests = simulateur) : forme exacte de `/api/history/period`
+  (minimal_response) et unités à confirmer ; l'historique REST d'un capteur très bavard peut être lourd (cache 60 s) ; jours
+  calculés à l'heure du serveur ; pas de notification d'alerte (à brancher via l'automatisation) ; les pièces proposées sont
+  déduites du nom (REST ne donne pas les zones HA).
 - BonApp : audit des fonctionnalités à reprendre **non fait** (non réutilisé pour l'instant) ; ne pas supprimer BonApp.
 - Sauvegarde : mot de passe de la planification conservé chiffré avec le trousseau (compromis documenté) ; archives non
   répliquées hors serveur (télécharger régulièrement) ; la restauration ferme toutes les sessions.

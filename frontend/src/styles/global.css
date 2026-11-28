@@ -907,3 +907,22 @@ button {
 /* Never let a form control or grid child push the page wider than the viewport (iPhone) */
 .grid > * { min-width: 0; }
 .field input, .field select { min-width: 0; max-width: 100%; box-sizing: border-box; }
+
+/* ===== Maison & énergie (pages/HomeEnergy.tsx, pages/homeenergy/*) ===== */
+.home-rooms { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.home-row { flex-wrap: wrap; row-gap: var(--space-2); }
+.home-value { display: inline-flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.home-controls { display: inline-flex; gap: var(--space-2); align-items: end; flex-wrap: wrap; }
+.home-setpoint { width: 110px; margin-bottom: 0; }
+.home-tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+.home-tile__value { font-size: 22px; font-weight: 600; margin: 4px 0; color: var(--color-text-primary); }
+.home-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--space-3); align-items: end; margin-bottom: var(--space-3); }
+.home-form .field, .home-filters .field { margin-bottom: 0; }
+.home-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-3); margin-bottom: var(--space-3); }
+.home-check { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--color-text-secondary); }
+.field select { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); color: var(--color-text-primary); font-size: 13.5px; }
+.home-pick { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); align-items: start; }
+.home-pick__main { display: flex; gap: 10px; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; }
+.home-pick__edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: var(--space-3); align-items: end; padding-left: 26px; }
+.home-pick__edit .field { margin-bottom: 0; }
+@media (max-width: 700px) { .home-filters { grid-template-columns: minmax(0, 1fr); } .home-pick__edit { padding-left: 0; } }
