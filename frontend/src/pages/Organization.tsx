@@ -1,3 +1,4 @@
+import { SpaceSelect } from "../components/SpaceSelect";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useOrgMutations, useOrgOverview, useOrgProjects, useOrgSpaces, useOrgTasks, type OrgTask } from "../api/hooks";
@@ -143,11 +144,7 @@ export function Organization() {
     <div className="page">
       <div className="page__header">
         <div><div className="page__title">Organisation</div></div>
-        {spaces.length > 0 && (
-          <label className="field">Espace
-            <select value={space?.spaceId} onChange={(e) => setSpaceId(e.target.value)}>{spaces.map((s) => <option key={s.spaceId} value={s.spaceId}>{s.kind === "private" ? "Personnel" : "Commun"} · {s.household}</option>)}</select>
-          </label>
-        )}
+        <SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />
       </div>
       {!isLoading && !space && <div className="card"><EmptyState title="Module Organisation non disponible" description="Le responsable du foyer doit l’activer et vous donner accès." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>}
       {space && (

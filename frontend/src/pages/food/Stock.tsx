@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useFoodMutations, useFoodShopping, useFoodStock, type StockItem } from "../../api/hooks";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState, ErrorState, Skeleton } from "../../components/EmptyState";
 import { formatDay } from "../../lib/money";
 import { useToast } from "../../store/toast";
 
@@ -50,7 +50,7 @@ function Row({ h, item, canWrite }: { h: string; item: StockItem; canWrite: bool
 }
 
 export function Stock({ h, canWrite }: { h: string; canWrite: boolean }) {
-  const { data, isLoading } = useFoodStock(h);
+  const { data, isLoading, isError, refetch } = useFoodStock(h);
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
   const items = useMemo(() => {
@@ -67,7 +67,7 @@ export function Stock({ h, canWrite }: { h: string; canWrite: boolean }) {
         </div>
       </div>
       <label className="field" style={{ marginBottom: 12 }}>Rechercher<input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Produit…" /></label>
-      {!isLoading && items.length === 0 ? <EmptyState title="Aucun produit" description="Ajustez le filtre, ou ajoutez des produits via le scanner ou la réception des courses." /> : (
+      {isLoading ? <Skeleton rows={6} /> : isError ? <ErrorState onRetry={() => refetch()} /> : items.length === 0 ? <EmptyState title="Aucun produit" description="Ajustez le filtre, ou ajoutez des produits via le scanner ou la réception des courses." /> : (
         <div className="row-list">{items.map((i) => <Row key={i.productId} h={h} item={i} canWrite={canWrite} />)}</div>
       )}
     </div>

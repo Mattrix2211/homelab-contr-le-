@@ -1,3 +1,4 @@
+import { SpaceSelect } from "../components/SpaceSelect";
 import { InfoButton } from "../components/InfoButton";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -238,13 +239,7 @@ export function Finance() {
         <div>
           <div className="page__title">Finances</div>
         </div>
-        {spaces.length > 0 && (
-          <label className="field">Espace
-            <select value={space?.spaceId} onChange={(e) => setSpaceId(e.target.value)}>
-              {spaces.map((s) => <option key={s.spaceId} value={s.spaceId}>{s.kind === "private" ? "Personnel" : "Commun"} · {s.household}</option>)}
-            </select>
-          </label>
-        )}
+        <SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />
       </div>
       {!isLoading && !space && (
         <div className="card">

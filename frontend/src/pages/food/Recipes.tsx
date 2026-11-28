@@ -1,7 +1,7 @@
 import { InfoButton } from "../../components/InfoButton";
 import { useState } from "react";
 import { useFoodMutations, useFoodStock, useFoodSuggestions, useFoodUnmapped, type FoodRecipe } from "../../api/hooks";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState, ErrorState, Skeleton } from "../../components/EmptyState";
 import { useToast } from "../../store/toast";
 
 export function Coverage({ r }: { r: FoodRecipe }) {
@@ -17,7 +17,7 @@ export function Coverage({ r }: { r: FoodRecipe }) {
 }
 
 export function Recipes({ h, canWrite }: { h: string; canWrite: boolean }) {
-  const { data, isLoading } = useFoodSuggestions(h);
+  const { data, isLoading, isError, refetch } = useFoodSuggestions(h);
   const { data: stock } = useFoodStock(h);
   const { data: unmapped } = useFoodUnmapped(h);
   const m = useFoodMutations(h);
@@ -36,7 +36,7 @@ export function Recipes({ h, canWrite }: { h: string; canWrite: boolean }) {
         </div>
         {best.length > 0 && <p style={{ fontSize: 13, marginBottom: 10 }}>🍽️ <strong>{best.length}</strong> recette(s) réalisable(s) tout de suite : {best.slice(0, 3).map((r) => r.name).join(", ")}.</p>}
         <label className="field" style={{ marginBottom: 12 }}>Rechercher<input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Recette…" /></label>
-        {!isLoading && list.length === 0 ? <EmptyState title="Aucune recette" description="Ajoutez des recettes dans Mealie : elles apparaissent ici automatiquement." /> : (
+        {isLoading ? <Skeleton rows={5} /> : isError ? <ErrorState onRetry={() => refetch()} /> : list.length === 0 ? <EmptyState title="Aucune recette" description="Ajoutez des recettes dans Mealie : elles apparaissent ici automatiquement." /> : (
           <div className="grid grid--two">
             {list.map((r) => (
               <button key={r.id} className="card card--interactive" style={{ textAlign: "left", display: "grid", gap: 8 }} onClick={() => setOpen(r)}>

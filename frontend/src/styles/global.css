@@ -1052,3 +1052,16 @@ p a, .info-pop__content a, .text-secondary a { text-decoration: underline; text-
 .react-grid-item > .react-resizable-handle::after { border-color: var(--color-text-tertiary); }
 .react-grid-item.react-draggable-dragging { box-shadow: 0 12px 32px rgb(0 0 0 / 0.3); z-index: 5; }
 @media (prefers-reduced-motion: reduce) { .react-grid-item { transition: none !important; } }
+
+/* ---------- Space indicator ---------- */
+.space-select { display: flex; align-items: flex-end; gap: 10px; }
+.space-badge { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.space-badge--private { background: color-mix(in srgb, var(--color-amber) 18%, transparent); color: var(--color-text-primary); }
+.space-badge--common { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--color-text-primary); }
+@media (max-width: 520px) { .space-select { width: 100%; } .space-select .field { flex: 1; } }
+
+/* ---------- Loading / error states ---------- */
+.skeleton { display: grid; gap: 10px; padding: 6px 0; }
+.skeleton__row { height: 16px; border-radius: 8px; background: linear-gradient(90deg, var(--color-hover) 25%, color-mix(in srgb, var(--color-hover) 55%, var(--color-surface)) 50%, var(--color-hover) 75%); background-size: 200% 100%; animation: skeleton 1.4s ease-in-out infinite; }
+@keyframes skeleton { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton__row { animation: none; } }

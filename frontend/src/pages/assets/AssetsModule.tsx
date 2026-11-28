@@ -1,3 +1,4 @@
+import { SpaceSelect } from "../../components/SpaceSelect";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAssetMutations, useAssetRecords, useAssetSpaces, useAssetSummary, useAssets, type Asset, type AssetKind, type AssetRecord, type AssetSpace, type AssetSummary, type DueItem } from "../../api/assets";
@@ -222,11 +223,7 @@ export function AssetsModule({ kind }: { kind: AssetKind }) {
       {!(space && open) && (
         <div className="page__header">
           <div><div className="page__title">{cfg.title}</div></div>
-          {spaces.length > 0 && (
-            <label className="field">Espace
-              <select value={space?.spaceId} onChange={(e) => { setSpaceId(e.target.value); setOpenId(null); }}>{spaces.map((s) => <option key={s.spaceId} value={s.spaceId}>{s.kind === "private" ? "Personnel" : "Commun"} · {s.household}</option>)}</select>
-            </label>
-          )}
+          <SpaceSelect spaces={spaces} value={space?.spaceId} onChange={(id) => { setSpaceId(id); setOpenId(null); }} />
         </div>
       )}
       {!isLoading && !space && <div className="card"><EmptyState title={`Module ${cfg.title} non disponible`} description="Le responsable du foyer doit l’activer et vous donner accès." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>}
