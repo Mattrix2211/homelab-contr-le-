@@ -14,5 +14,5 @@ export const SHOTS = [
   { module: "organisation", name: "calendrier-semaine-colonnes", path: "/calendrier", full: true, steps: setPrefs("column") },
   { module: "organisation", name: "calendrier-agenda", path: "/calendrier", full: true, steps: setPrefs("list") },
   { module: "organisation", name: "calendrier-personnaliser", path: "/calendrier", full: true, steps: async (p) => { await setPrefs("month")(p); await p.getByRole("button", { name: "Personnaliser" }).click(); await p.waitForTimeout(400); } },
-  { module: "organisation", name: "calendriers-connectes", path: "/calendrier", full: true, steps: async (p) => { await p.getByRole("button", { name: "Gérer les calendriers connectés" }).click(); await p.getByText("Calendriers connectés").waitFor(); } },
+  { module: "organisation", name: "calendriers-connectes", path: "/calendrier", full: true, steps: async (p) => { await p.getByRole("button", { name: "Gérer les calendriers connectés" }).click(); await p.locator(".section-title", { hasText: "Calendriers connectés" }).waitFor(); } },
 ];
