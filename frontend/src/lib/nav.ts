@@ -19,6 +19,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "finance", label: "Finances", path: "/finances", group: "modules", module: "finance" },
   { id: "food", label: "Alimentation", path: "/alimentation", group: "modules", module: "food" },
   { id: "organization", label: "Organisation", path: "/organisation", group: "modules", module: "organization" },
+  { id: "calendar", label: "Calendrier", path: "/calendrier", group: "modules", module: "organization" },
   { id: "homelab", label: "Cockpit", path: "/homelab", group: "homelab" },
   { id: "infrastructure", label: "Infrastructure", path: "/infrastructure", group: "homelab" },
   { id: "services", label: "Services", path: "/services", group: "homelab" },
@@ -28,6 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "monitoring", label: "Supervision", path: "/monitoring", group: "homelab" },
   { id: "events", label: "Événements", path: "/events", group: "homelab" },
   { id: "household", label: "Foyer", path: "/foyer", group: "system", pinned: true },
+  { id: "automations", label: "Automatisations", path: "/automatisations", group: "system" },
   { id: "administration", label: "Administration", path: "/administration", group: "system", admin: true },
   { id: "settings", label: "Paramètres", path: "/parametres", group: "system", pinned: true },
 ];

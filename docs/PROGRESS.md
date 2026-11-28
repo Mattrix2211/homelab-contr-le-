@@ -25,8 +25,15 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
   codes-barres (caméra via ZXing, saisie manuelle, création de produit) ; historique des mouvements ; Idempotency-Key.
 - **Organisation** : tâches (priorité, échéance, récurrence quotidienne→annuelle, reprise sûre : une double validation ne
   décale pas deux fois), vues À faire / Aujourd'hui / En retard / Terminées, assignation aux membres du foyer, projets avec
-  jalons, budget et avancement, widget d'accueil ; espaces privé/commun ; testé (8 cas). **Calendrier Apple (CalDAV) : non
-  fait** — prochaine tranche (lecture d'abord).
+  jalons, budget et avancement, widget d'accueil ; espaces privé/commun ; testé (8 cas). **Calendrier** : vue mensuelle unifiée (événements CalDAV avec récurrences, tâches, jalons, échéances financières), comptes CalDAV
+  **par espace** (personnel privé / partagé), lecture seule, mot de passe chiffré ; **rappels réels** (bientôt / aujourd'hui /
+  en retard) idempotents → cloche + canaux personnels (Discord, notify Home Assistant) avec résultat réel. CalDAV testé contre un
+  simulateur uniquement : **Apple iCloud non qualifié**.
+- **Automatisations transversales** : éditeur « si… alors… » sans code (déclencheurs : stock bas, péremption, tâche en retard,
+  budget dépassé, échéance d'abonnement ; actions : notifier, créer une tâche, ajouter aux courses) ; registres extensibles pour
+  les nouveaux modules ; exécution avec les droits *actuels* de l'auteur (désactivation + audit sinon), idempotence par clé
+  (règle × occurrence × période), simulation sans effet, historique ; testé (6 cas). Les règles Homelab (service/hôte → action
+  technique) restent dans leur moteur existant, réservé au périmètre technique complet.
 - **Galerie** : `docs/demo/` (captures réelles desktop/iPhone × sombre/clair) régénérable : `scripts/demo/seed.mjs` puis
   `scripts/demo/shots.mjs` (données fictives).
 

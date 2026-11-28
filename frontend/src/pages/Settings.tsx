@@ -14,6 +14,7 @@ import { useToast } from "../store/toast";
 import { useAuth } from "../store/auth";
 import { ACCENT_PRESETS, DEFAULT_APPEARANCE, useAppearance, useSetAppearance, type Appearance } from "../lib/appearance";
 import { NAV_ITEMS } from "../lib/nav";
+import { PersonalChannels } from "../components/PersonalChannels";
 
 function AppearancePanel() {
   const a = useAppearance();
@@ -280,6 +281,7 @@ export function Settings() {
         <Link to="/administration">Administration</Link>.
       </p>
 
+      <PersonalChannels />
       <NavigationPanel />
     </div>
   );

@@ -36,6 +36,7 @@ import { systemBackupsRouter } from "./routes/systemBackups.js";
 import { foodRouter } from "./routes/food.js";
 import { organizationRouter } from "./routes/organization.js";
 import { calendarRouter, meRouter } from "./routes/calendar.js";
+import { flowsRouter } from "./routes/flows.js";
 import { integrationsRouter } from "./routes/integrations.js";
 
 export function createApp() {
@@ -87,6 +88,7 @@ app.use("/api/food", requireAuth, foodRouter);
 app.use("/api/org", requireAuth, organizationRouter);
 app.use("/api/org", requireAuth, calendarRouter);
 app.use("/api/me", requireAuth, meRouter);
+app.use("/api/flows", requireAuth, flowsRouter);
 app.use("/api/anomalies", requireAuth, requireFullTech, anomaliesRouter);
 
 app.use("/api", notFoundHandler);

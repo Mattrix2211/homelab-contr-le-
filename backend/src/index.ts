@@ -13,6 +13,7 @@ import { setAlertListener } from "./engines/monitoring.js";
 import { ensureDefaultHousehold } from "./engines/households.js";
 import { afterRestoreHousekeeping, startBackupLoop } from "./engines/backupSchedule.js";
 import { startReminderLoop } from "./engines/reminders.js";
+import { startFlowLoop } from "./engines/flows.js";
 import { createApp } from "./app.js";
 import { applyAllIntegrationSettings } from "./integrations/settings.js";
 
@@ -32,6 +33,7 @@ startAutomationLoop();
 startAnomalyLoop();
 startBackupLoop();
 startReminderLoop();
+startFlowLoop();
 
 server.listen(env.port, () => {
 
