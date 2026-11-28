@@ -90,7 +90,7 @@ function Dues({ spaceId, asset, items, canWrite }: { spaceId: string; asset: Ass
       <div className="row-list">
         {items.map((d) => (
           <div className="row" key={d.id} style={{ flexWrap: "wrap", gap: 8 }}>
-            <span className="row__primary">{recordLabel(asset.kind, d.kind)}{d.label ? <span className="text-tertiary"> · {d.label}</span> : null}</span>
+            <span className="row__primary">{recordLabel(asset.kind, d.kind)}{d.label && d.label.trim().toLowerCase() !== recordLabel(asset.kind, d.kind).trim().toLowerCase() ? <span className="text-tertiary"> · {d.label}</span> : null}</span>
             <span className="num" style={{ fontSize: 12, color: dueTone(d) }}>{formatDay(d.date)} · {dueText(d)}</span>
             {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Marquer fait : ${recordLabel(asset.kind, d.kind)}`} onClick={() => m.completeRecord.mutate({ assetId: asset.id, id: d.id }, { onSuccess: (r) => push("success", r.next ? `Fait · prochaine échéance le ${formatDay(r.next.dueDate)} ${r.next.dueDate.slice(0, 4)}` : "Fait"), onError: (e) => push("error", e instanceof Error ? e.message : "Action impossible") })}>Fait</button>}
           </div>

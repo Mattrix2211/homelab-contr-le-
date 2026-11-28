@@ -108,7 +108,7 @@ export function Dashboard({ h, canWrite, canConfigure, onConfigure }: { h: strin
           </section>
         ))}
       </div>
-      {data?.fetchedAt && <div className="text-tertiary" style={{ fontSize: 12 }}>Mis à jour {ago(data.fetchedAt)} · rafraîchi toutes les 10 s{canWrite ? "" : " · lecture seule"}</div>}
+      {data?.fetchedAt && <div className="text-tertiary" style={{ fontSize: 12 }}>Mis à jour {ago(data.fetchedAt)}{canWrite ? "" : " · lecture seule"}</div>}
       {pending && <ConfirmModal title={pending.title} body={pending.body} loading={m.command.isPending} onConfirm={pending.run} onCancel={() => setPending(null)} />}
     </>
   );

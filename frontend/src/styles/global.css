@@ -547,7 +547,9 @@ button {
 .row:last-child { border-bottom: none; }
 .row:hover { background: var(--color-hover); }
 .row__primary { font-weight: 500; flex: 1; min-width: 0; }
-.row__secondary { color: var(--color-text-tertiary); font-size: 12px; }
+.row__secondary { color: var(--color-text-tertiary); font-size: 12px; overflow-wrap: anywhere; }
+/* phone: a row with several actions wraps instead of crushing its title */
+@media (max-width: 640px) { .row { flex-wrap: wrap; } .row__primary { flex: 1 1 150px; } }
 
 /* ---------- Modal / drawer ---------- */
 .overlay {

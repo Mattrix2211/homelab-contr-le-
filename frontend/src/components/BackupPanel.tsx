@@ -28,11 +28,8 @@ export function BackupPanel() {
 
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: 4 }}>Sauvegarde et restauration</div>
-      <p className="text-tertiary" style={{ fontSize: 12, marginBottom: 12 }}>
-        Une sauvegarde contient la base, les données financières de tous les espaces et le trousseau de secrets, chiffrés par un mot de passe que vous choisissez
-        (non conservé pour les sauvegardes manuelles : sans lui, l’archive est irrécupérable).
-      </p>
+      <div className="section-title" style={{ marginBottom: 4 }}>Sauvegarde et restauration<InfoButton title="Contenu d’une sauvegarde">La base, les données financières de tous les espaces et le trousseau de secrets, chiffrés par le mot de passe que vous choisissez.</InfoButton></div>
+      <p style={{ fontSize: 12, marginBottom: 12, color: "var(--color-amber)" }}>Mot de passe non conservé : sans lui, l’archive est irrécupérable.</p>
 
       {data?.pendingRestore && (
         <div className="card" style={{ borderColor: "var(--color-amber)", marginBottom: 12 }}>

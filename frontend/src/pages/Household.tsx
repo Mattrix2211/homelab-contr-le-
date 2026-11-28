@@ -1,3 +1,4 @@
+import { InfoButton } from "../components/InfoButton";
 import { useState } from "react";
 import { useHouseholdMembers, useHouseholdMutations, useHouseholds } from "../api/hooks";
 import { api } from "../api/client";
@@ -17,7 +18,7 @@ function Members({ household }: { household: HouseholdInfo }) {
 
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: 12 }}>Membres</div>
+      <div className="section-title" style={{ marginBottom: 12 }}>Membres<InfoButton title="Espaces privé et commun">Chaque membre dispose d’un espace personnel privé : personne d’autre, pas même un administrateur technique, n’y accède. L’espace commun est partagé selon les accès de chaque membre.</InfoButton></div>
       <div className="row-list">
         {data?.members.map((member) => (
           <div className="row" key={member.id} style={{ flexWrap: "wrap", gap: 8 }}>
@@ -59,10 +60,6 @@ function Members({ household }: { household: HouseholdInfo }) {
           <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Ajouter</button>
         </form>
       )}
-      <p className="text-tertiary" style={{ fontSize: 12, marginTop: 12 }}>
-        Chaque membre dispose d’un espace personnel privé : personne d’autre (pas même un administrateur technique) n’y accède.
-        L’espace commun est partagé selon les accès ci-dessus.
-      </p>
     </div>
   );
 }

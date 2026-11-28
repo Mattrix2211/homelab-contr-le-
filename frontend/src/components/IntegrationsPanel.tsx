@@ -1,3 +1,4 @@
+import { InfoButton } from "./InfoButton";
 import { useState } from "react";
 import { useIntegrationSettings, useRotateSecrets, useSaveIntegration, useTestIntegration } from "../api/hooks";
 import type { IntegrationState } from "../api/types";
@@ -56,8 +57,7 @@ function IntegrationCard({ item }: { item: IntegrationState }) {
           {open ? "▾" : "▸"} {item.label}
         </button>
         <StatusBadge status={item.enabled ? status : "unknown"} label={label} />
-        <span style={{ flex: 1 }} />
-        <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}>
+        <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center", marginLeft: "auto" }}>
           <input type="checkbox" checked={item.enabled} onChange={(e) => submit(e.target.checked)} />
           Activée
         </label>
@@ -124,7 +124,7 @@ export function IntegrationsPanel() {
   return (
     <div className="card">
       <div className="page__header" style={{ marginBottom: 12 }}>
-        <div className="section-title">Intégrations</div>
+        <div className="section-title">Intégrations<InfoButton title="Secrets et priorité">Les secrets sont chiffrés sur le serveur et ne sont jamais renvoyés à l’interface. Les valeurs saisies ici l’emportent sur le fichier <code className="mono">.env</code>.</InfoButton></div>
         <button
           className="btn btn--sm btn--ghost"
           disabled={rotate.isPending}
@@ -141,9 +141,6 @@ export function IntegrationsPanel() {
         </button>
       </div>
       <div className="row-list">{data?.integrations.map((i) => <IntegrationCard key={i.id} item={i} />)}</div>
-      <p className="text-tertiary" style={{ fontSize: 12, marginTop: 12 }}>
-        Les secrets sont chiffrés sur le serveur et ne sont jamais renvoyés à l’interface. Les valeurs saisies ici l’emportent sur le fichier <code className="mono">.env</code>.
-      </p>
     </div>
   );
 }

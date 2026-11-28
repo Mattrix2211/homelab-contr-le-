@@ -1,3 +1,4 @@
+import { InfoButton } from "../components/InfoButton";
 import { Fragment, useState, type CSSProperties } from "react";
 import { useAuth } from "../store/auth";
 import { ApiError } from "../api/client";
@@ -87,15 +88,11 @@ function AutomationRulesPanel() {
   return (
     <div className="card">
       <div className="page__header" style={{ marginBottom: 12 }}>
-        <div className="section-title">Règles d’automatisation</div>
+        <div className="section-title">Règles d’automatisation<InfoButton title="Règles d’automatisation">« Si un service ou une machine reste arrêté pendant N minutes, exécuter une action. » Seules les actions de niveau 1 et 2 sont proposées ; les actions destructrices (niveau 3) ne sont jamais automatisables.</InfoButton></div>
         <button className="btn btn--sm btn--ghost" onClick={() => setShowForm((v) => !v)}>
           {showForm ? "Annuler" : "+ Ajouter une règle"}
         </button>
       </div>
-      <p className="text-tertiary" style={{ fontSize: 12, marginBottom: 12 }}>
-        « Si &lt;service/machine&gt; reste arrêté pendant N minutes, exécuter &lt;action&gt;. » Seules les actions de
-        niveau 1/2 sont proposées ici — les actions destructrices de niveau 3 ne sont jamais automatisables (section 21).
-      </p>
 
       {showForm && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
@@ -426,7 +423,7 @@ function UsersPanel() {
   return (
     <div className="card">
       <div className="page__header" style={{ marginBottom: 12 }}>
-        <div className="section-title">Utilisateurs</div>
+        <div className="section-title">Utilisateurs<InfoButton title="Accès des nouveaux comptes">Les comptes non administrateurs démarrent sans accès : ouvrez « Accès » pour leur donner des machines ou des services.</InfoButton></div>
         <button className="btn btn--sm btn--ghost" onClick={() => setShowForm((v) => !v)}>
           {showForm ? "Annuler" : "+ Ajouter un utilisateur"}
         </button>
@@ -462,10 +459,6 @@ function UsersPanel() {
           <button className="btn btn--sm btn--primary" onClick={handleCreate}>Enregistrer</button>
         </div>
       )}
-
-      <p className="text-tertiary" style={{ fontSize: 12, margin: "0 0 12px" }}>
-        Les nouveaux comptes non administrateurs démarrent sans accès : ouvrez « Accès » pour leur donner des machines ou services.
-      </p>
 
       {financeChoice && (
         <ConfirmModal
