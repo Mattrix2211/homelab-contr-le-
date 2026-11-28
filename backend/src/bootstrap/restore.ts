@@ -27,11 +27,13 @@ export function applyPendingRestore(dbPath: string): { applied: boolean; previou
 
   for (const suffix of ["", "-wal", "-shm"]) move(dbPath + suffix, join(previous, `app.db${suffix}`));
   move(join(dir, "finance"), join(previous, "finance"));
+  move(join(dir, "finance-archive"), join(previous, "finance-archive"));
   move(keyring, join(previous, "secrets.keyring.json"));
 
   renameSync(join(staged, "app.db"), dbPath);
   if (existsSync(join(staged, "finance"))) renameSync(join(staged, "finance"), join(dir, "finance"));
   else mkdirSync(join(dir, "finance"), { recursive: true });
+  if (existsSync(join(staged, "finance-archive"))) renameSync(join(staged, "finance-archive"), join(dir, "finance-archive"));
   if (existsSync(join(staged, "secrets.keyring.json"))) renameSync(join(staged, "secrets.keyring.json"), keyring);
   rmSync(staged, { recursive: true, force: true });
   process.env.MD_RESTORED = "1";

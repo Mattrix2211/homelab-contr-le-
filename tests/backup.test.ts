@@ -151,3 +151,30 @@ describe.skipIf(skip)('finance data lifecycle when a user or member goes away', 
     expect(readdirSync(join(dataDir(), 'finance-archive'))).toHaveLength(1);
   });
 });
+
+describe.skipIf(skip)('every persistent store is covered by backup and restore', () => {
+  it('captures ALL SQLite tables (new tables are covered automatically) and archived finance data', async () => {
+    // an archived space so that finance-archive/ exists and must travel with the backup
+    const arch = join(dataDir(), 'finance-archive', 'sample-archive');
+    const { mkdirSync: mk, writeFileSync: wf } = await import('node:fs');
+    mk(arch, { recursive: true }); wf(join(arch, 'marker.txt'), 'archived finance data');
+    const r = await as(admin).post('/api/system-backups', { passphrase: PASS });
+    expect(r.status).toBe(201);
+    const staged = await as(admin).post(`/api/system-backups/${r.body.name}/stage-restore`, { passphrase: PASS });
+    expect(staged.status).toBe(200);
+    const snap = new Database(join(dataDir(), 'restore-pending', 'app.db'), { readonly: true });
+    try {
+      const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((t) => t.name);
+      expect(tables.length).toBeGreaterThan(30);
+      for (const t of tables) {
+        const live = (db.prepare(`SELECT COUNT(*) n FROM "${t}"`).get() as { n: number }).n;
+        const copy = (snap.prepare(`SELECT COUNT(*) n FROM "${t}"`).get() as { n: number }).n;
+        // sessions may differ by the login done while staging; everything else must match row for row
+        if (t !== 'sessions' && t !== 'audit_log') expect({ t, n: copy }).toEqual({ t, n: live });
+      }
+    } finally { snap.close(); }
+    expect(readFileSync(join(dataDir(), 'restore-pending', 'finance-archive', 'sample-archive', 'marker.txt'), 'utf8')).toBe('archived finance data');
+    expect(existsSync(join(dataDir(), 'restore-pending', 'secrets.keyring.json'))).toBe(true);
+    await as(admin).del('/api/system-backups/restore/pending');
+  });
+});

@@ -92,6 +92,9 @@ export async function createBackup(passphrase: string): Promise<{ name: string; 
     await db.backup(join(work, "app.db")); // consistent online snapshot, WAL included
     const finance = join(dataDir(), "finance");
     if (existsSync(finance)) cpSync(finance, join(work, "finance"), { recursive: true });
+    // finance data of removed users/members, archived instead of deleted: it is persistent data too
+    const archive = join(dataDir(), "finance-archive");
+    if (existsSync(archive)) cpSync(archive, join(work, "finance-archive"), { recursive: true });
     const keyring = keyringPathFor(env.dbPath);
     const hasKeyring = existsSync(keyring);
     if (hasKeyring) copyFileSync(keyring, join(work, "secrets.keyring.json"));
