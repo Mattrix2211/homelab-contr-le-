@@ -25,9 +25,10 @@ export function purgeCardCache() {
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("cache_data_")) localStorage.removeItem(k); } catch { /* storage unavailable */ }
 }
 
+// Multi-day banner titles are drawn in the source colour on a tint of that colour (e.g. green on dark green: 4.2:1): use the text colour instead.
 // Adaptation applied INSIDE the component's shadow root (no fork): the upstream dims days of other months to 45 % opacity, which
 // drops them to ~2.9:1 while they stay clickable (WCAG 1.4.3 exempts only inactive elements). 0.62 keeps the cue and reaches >= 4.5:1.
-const SHADOW_FIXES = ".month-narrow .month-day.other-month > *, .month-day.other-month + .month-date, .month-day.other-month > .month-date { opacity: 0.62 !important; } .month-day.other-month + .month-date .day, .month-day.other-month + .month-date .month-date-month, .month-day.other-month > .month-date .day, .month-day.other-month > .month-date .month-date-month { color: var(--primary-text-color) !important; }";
+const SHADOW_FIXES = ".grid-banner-title, .grid-banner-time { color: var(--primary-text-color) !important; } .month-narrow .month-day.other-month > *, .month-day.other-month + .month-date, .month-day.other-month > .month-date { opacity: 0.62 !important; } .month-day.other-month + .month-date .day, .month-day.other-month + .month-date .month-date-month, .month-day.other-month > .month-date .day, .month-day.other-month > .month-date .month-date-month { color: var(--primary-text-color) !important; }";
 function patchShadow(host: HTMLElement) {
   const root = host.shadowRoot;
   if (root && !root.querySelector("style[data-md-fixes]")) {

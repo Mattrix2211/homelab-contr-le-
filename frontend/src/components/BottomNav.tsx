@@ -15,6 +15,8 @@ export function BottomNav({ onMore }: { onMore: () => void }) {
   const chosen = (appearance.mobileNav ?? []).map((id) => items.find((i) => i.id === id && i.group !== "home")).filter((i): i is NonNullable<typeof i> => !!i);
   // user's 3 favourites when set (and still allowed), otherwise the first available business modules
   const favourites = chosen.length > 0 ? chosen : items.filter((i) => i.group === "modules").slice(0, 3);
+  // until the household modules are known the bar would grow from 2 to 5 items (layout shift): reserve it with empty slots instead
+  if (!data) return <nav className="bottom-nav" aria-label="Navigation rapide" aria-busy="true" />;
   const main = [...home, ...favourites.slice(0, 3)];
   return (
     <nav className="bottom-nav" aria-label="Navigation rapide">

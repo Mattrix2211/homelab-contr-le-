@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { Skeleton } from "./EmptyState";
 import { BottomNav } from "./BottomNav";
 import { CommandPalette } from "./CommandPalette";
 import { useLiveSnapshot } from "../api/hooks";
@@ -30,7 +31,7 @@ export function AppShell() {
       <Sidebar open={sidebarOpen} onNavigate={() => setSidebarOpen(false)} />
       <div className="main-column">
         <TopBar onOpenPalette={() => setPaletteOpen(true)} onToggleSidebar={() => setSidebarOpen((o) => !o)} />
-        <main id="main" tabIndex={-1} style={{ display: "contents" }}><Outlet /></main>
+        <main id="main" tabIndex={-1} style={{ display: "contents" }}><Suspense fallback={<div className="page"><Skeleton rows={8} /></div>}><Outlet /></Suspense></main>
       </div>
       <BottomNav onMore={() => setSidebarOpen(true)} />
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}

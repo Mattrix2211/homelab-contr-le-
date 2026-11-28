@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useFinanceForecast, useFinanceSchedules, useFinanceStats } from "../../api/hooks";
 import { formatDay, formatEuro, monthKey, monthLabel, shiftMonth } from "../../lib/money";
-import { EmptyState } from "../../components/EmptyState";
+import { EmptyState, Skeleton } from "../../components/EmptyState";
 import { CategoryChart, ForecastChart, IncomeExpenseChart } from "./charts";
 
 function Kpi({ label, value, tone, hint }: { label: string; value: string; tone?: string; hint?: string }) {
@@ -16,7 +16,7 @@ function Kpi({ label, value, tone, hint }: { label: string; value: string; tone?
 
 export function Overview({ spaceId }: { spaceId: string }) {
   const [month, setMonth] = useState(monthKey(new Date()));
-  const { data: stats } = useFinanceStats(spaceId, 6, month);
+  const { data: stats, isLoading } = useFinanceStats(spaceId, 6, month);
   const { data: forecast } = useFinanceForecast(spaceId, 6);
   const { data: sched } = useFinanceSchedules(spaceId);
   const cur = stats?.months[stats.months.length - 1];
@@ -34,6 +34,7 @@ export function Overview({ spaceId }: { spaceId: string }) {
             <button className="btn btn--sm btn--ghost" aria-label="Mois suivant" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
           </div>
         </div>
+        {isLoading && !cur && <div style={{ minHeight: 96 }}><Skeleton rows={3} /></div>}
         {cur && (
           <div className="stat-row">
             <Kpi label="Revenus" value={formatEuro(cur.income)} tone="var(--color-green-tech)" />
@@ -51,7 +52,9 @@ export function Overview({ spaceId }: { spaceId: string }) {
         )}
       </div>
 
-      {empty ? (
+      {!stats ? (
+        <div className="card" style={{ minHeight: 360 }}><Skeleton rows={8} /></div>
+      ) : empty ? (
         <div className="card"><EmptyState title="Pas encore de mouvements" description="Ajoutez des transactions ou importez un relevé pour voir les statistiques." /></div>
       ) : (
         <div className="grid grid--two">
