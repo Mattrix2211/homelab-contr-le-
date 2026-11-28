@@ -1,4 +1,5 @@
 import http from "node:http";
+import "./bootstrap/applyRestore.js";
 import { env } from "./config/env.js";
 import { runMigrations } from "./db/client.js";
 import { seedAdmin } from "./db/seed.js";
@@ -10,6 +11,7 @@ import { startAnomalyLoop } from "./engines/anomaly.js";
 import { dispatchAlert } from "./integrations/notifications.js";
 import { setAlertListener } from "./engines/monitoring.js";
 import { ensureDefaultHousehold } from "./engines/households.js";
+import { afterRestoreHousekeeping, startBackupLoop } from "./engines/backupSchedule.js";
 import { createApp } from "./app.js";
 import { applyAllIntegrationSettings } from "./integrations/settings.js";
 
@@ -17,6 +19,7 @@ runMigrations();
 applyAllIntegrationSettings();
 seedAdmin();
 ensureDefaultHousehold();
+afterRestoreHousekeeping();
 const app = createApp();
 const server = http.createServer(app);
 const broadcaster = createSnapshotBroadcaster(server);
@@ -26,6 +29,7 @@ startMonitoringLoop(10_000, (snapshot) => broadcaster.broadcast(snapshot));
 startUpdatesLoop();
 startAutomationLoop();
 startAnomalyLoop();
+startBackupLoop();
 
 server.listen(env.port, () => {
 

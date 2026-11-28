@@ -45,3 +45,7 @@ export function runMigrations() {
     console.log(`[db] applied migration ${file}`);
   }
 }
+
+export function knownMigrations(): string[] {
+  return fs.readdirSync(path.join(__dirname, "migrations")).filter((f) => f.endsWith(".sql")).sort();
+}

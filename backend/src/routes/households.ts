@@ -3,6 +3,8 @@ import { z } from "zod";
 import { MODULES } from "../config/modules.js";
 import { db } from "../db/client.js";
 import { auditRepo, usersRepo } from "../db/repo.js";
+import { archiveSpaceData } from "../engines/financeLifecycle.js";
+import { usersRepo as _u } from "../db/repo.js";
 import {
   addMember, createHousehold, householdsOf, memberLevel, memberRole, moduleEnabled, ownerCount, removeMember,
   setMemberLevel, setModuleEnabled, spacesVisibleTo, type Level,
@@ -73,14 +75,17 @@ householdsRouter.post("/:id/members", (req, res) => {
   res.status(201).json({ ok: true });
 });
 
-householdsRouter.delete("/:id/members/:userId", (req, res) => {
+householdsRouter.delete("/:id/members/:userId", async (req, res) => {
   const hid = ownerOnly(req, res); if (!hid) return;
   const target = memberRole(hid, req.params.userId);
   if (!target) return res.status(404).json({ error: "not_found" });
   if (target === "owner" && ownerCount(hid) <= 1) return res.status(400).json({ error: "cannot_remove_last_owner" });
+  // The member's private space disappears from this household: archive its finance data instead of leaving it orphaned or deleting it.
+  const priv = (db.prepare("SELECT id FROM spaces WHERE household_id = ? AND kind = 'private' AND owner_user_id = ?").get(hid, req.params.userId) as { id: string } | undefined)?.id;
+  const archived = priv ? await archiveSpaceData(priv, _u.findById(req.params.userId)?.email ?? req.params.userId, "member_removed") : null;
   removeMember(hid, req.params.userId);
-  audit(req, "household.member.remove", hid, { userId: req.params.userId });
-  res.json({ ok: true });
+  audit(req, "household.member.remove", hid, { userId: req.params.userId, financeArchived: !!archived });
+  res.json({ ok: true, financeArchived: !!archived });
 });
 
 householdsRouter.put("/:id/members/:userId/permissions", (req, res) => {

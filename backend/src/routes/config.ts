@@ -5,6 +5,7 @@ import { env } from "../config/env.js";
 import { requireRole } from "../middleware/auth.js";
 import { auditRepo, grantsRepo, sessionsRepo, usersRepo } from "../db/repo.js";
 import { emitRevocation } from "../engines/revocation.js";
+import { archiveSpaceData, listArchives, privateSpacesWithData, purgeArchive } from "../engines/financeLifecycle.js";
 
 export const configRouter = Router();
 
@@ -84,7 +85,7 @@ configRouter.patch("/users/:id/role", requireRole("admin"), (req, res) => {
   res.json({ ok: true });
 });
 
-configRouter.delete("/users/:id", requireRole("admin"), (req, res) => {
+configRouter.delete("/users/:id", requireRole("admin"), async (req, res) => {
   if (!req.auth) return res.status(401).json({ error: "unauthenticated" });
   if (req.params.id === req.auth.user.id) {
     return res.status(400).json({ error: "cannot_delete_self" });
@@ -97,10 +98,25 @@ configRouter.delete("/users/:id", requireRole("admin"), (req, res) => {
     return res.status(400).json({ error: "cannot_delete_last_admin" });
   }
 
+  // Finance data in the user's private spaces is never dropped silently: the
+  // admin must choose to archive it (recoverable) or purge it (irreversible).
+  const owned = privateSpacesWithData(target.id);
+  const choice = req.query.finance;
+  if (owned.length > 0 && choice !== "archive" && choice !== "purge") {
+    return res.status(409).json({ error: "owns_private_data", spaces: owned.length });
+  }
+  let purged = 0;
+  for (const s of owned) {
+    const id = await archiveSpaceData(s.spaceId, target.email, "user_deleted");
+    if (id && choice === "purge") {
+      purgeArchive(id);
+      purged++;
+    }
+  }
   usersRepo.remove(target.id);
   emitRevocation({ userId: target.id });
-  audit(req, "user.delete", target.email);
-  res.json({ ok: true });
+  audit(req, "user.delete", target.email, { financeSpaces: owned.length, finance: owned.length ? choice : undefined, purged });
+  res.json({ ok: true, archived: owned.length - purged, purged });
 });
 
 const scopeSchema = z.object({
@@ -157,3 +173,15 @@ function audit(req: Request, action: string, target: string, params?: Record<str
     result: "success",
   });
 }
+
+configRouter.get("/finance-archives", requireRole("admin"), (_req, res) => {
+  res.json({ archives: listArchives() });
+});
+
+// Irreversible: requires the explicit confirmation word.
+configRouter.delete("/finance-archives/:id", requireRole("admin"), (req, res) => {
+  if (req.query.confirm !== "PURGE") return res.status(400).json({ error: "confirmation_required" });
+  if (!purgeArchive(req.params.id)) return res.status(404).json({ error: "not_found" });
+  audit(req, "finance.archive.purge", req.params.id);
+  res.json({ ok: true });
+});

@@ -24,6 +24,7 @@ const DEFAULT_GROUPS: Record<string, string[]> = {
   Épargne: ["Épargne", "Projets"],
 };
 
+const STARTING = "Starting Balance";
 let ready: Promise<void> | null = null;
 function open(): Promise<void> {
   ready ??= (async () => {
@@ -41,6 +42,11 @@ function open(): Promise<void> {
     }
   })();
   return ready;
+}
+
+async function payeeId(name: string): Promise<string> {
+  const found = ((await actual.getPayees()) as any[]).find((x) => x.name === name && !x.transfer_acct);
+  return found ? found.id : ((await actual.createPayee({ name })) as string);
 }
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -73,7 +79,10 @@ const ops: Record<string, (p: any) => Promise<unknown>> = {
     if (!DATE.test(p.from) || !DATE.test(p.to)) throw new Error("invalid_date");
     const tx = await actual.getTransactions(p.accountId, p.from, p.to);
     const payees = new Map((await actual.getPayees()).map((x: any) => [x.id, x.name]));
-    return tx.map((t: any) => ({ id: t.id, date: t.date, amount: t.amount, payee: payees.get(t.payee) ?? t.imported_payee ?? "", category: t.category ?? null, notes: t.notes ?? "" }));
+    return tx.map((t: any) => ({
+      id: t.id, date: t.date, amount: t.amount, payee: payees.get(t.payee) ?? t.imported_payee ?? "", category: t.category ?? null,
+      notes: t.notes ?? "", transfer: !!t.transfer_id, starting: payees.get(t.payee) === STARTING,
+    }));
   },
   async addTransaction(p) {
     if (!DATE.test(p.date)) throw new Error("invalid_date");
@@ -106,6 +115,166 @@ const ops: Record<string, (p: any) => Promise<unknown>> = {
     if (!MONTH.test(p.month)) throw new Error("invalid_month");
     await actual.setBudgetAmount(p.month, p.categoryId, int(p.amount));
     return { ok: true };
+  },
+
+  async updateTransaction(p) {
+    const patch: Record<string, unknown> = {};
+    if (p.patch.categoryId !== undefined) patch.category = p.patch.categoryId;
+    if (p.patch.notes !== undefined) patch.notes = String(p.patch.notes).slice(0, 300);
+    if (p.patch.date !== undefined) { if (!DATE.test(p.patch.date)) throw new Error("invalid_date"); patch.date = p.patch.date; }
+    if (p.patch.amount !== undefined) patch.amount = int(p.patch.amount);
+    if (p.patch.payee !== undefined) patch.payee = await payeeId(String(p.patch.payee).slice(0, 120));
+    await actual.updateTransaction(p.id, patch);
+    return { ok: true };
+  },
+  async deleteTransaction(p) {
+    await actual.deleteTransaction(p.id);
+    return { ok: true };
+  },
+  async addTransfer(p) {
+    if (!DATE.test(p.date)) throw new Error("invalid_date");
+    if (p.fromAccountId === p.toAccountId) throw new Error("invalid_transfer");
+    const amount = Math.abs(int(p.amount));
+    const payees: any[] = await actual.getPayees();
+    const tp = payees.find((x) => x.transfer_acct === p.toAccountId);
+    if (!tp) throw new Error("invalid_transfer");
+    await actual.addTransactions(p.fromAccountId, [{ date: p.date, amount: -amount, payee: tp.id, notes: String(p.notes ?? "").slice(0, 300) }], { runTransfers: true });
+    return { ok: true };
+  },
+  // ---- categorisation rules (Actual's rule engine runs them on every import/add) ----
+  async rules() {
+    const rules: any[] = await actual.getRules();
+    return rules
+      .map((r) => {
+        const cond = r.conditions?.[0];
+        const act = r.actions?.find((a: any) => a.field === "category");
+        if (!cond || !act || r.conditions.length !== 1) return null; // only the simple shape this UI creates
+        return { id: r.id, field: cond.field, op: cond.op, value: String(cond.value), categoryId: act.value };
+      })
+      .filter(Boolean);
+  },
+  async createRule(p) {
+    const value = String(p.contains ?? "").trim();
+    if (value.length < 2) throw new Error("invalid_rule");
+    const r: any = await actual.createRule({
+      stage: null, conditionsOp: "and",
+      conditions: [{ field: "imported_payee", op: "contains", value }],
+      actions: [{ op: "set", field: "category", value: p.categoryId }],
+    });
+    return { id: r.id };
+  },
+  async deleteRule(p) {
+    await actual.deleteRule(p.id);
+    return { ok: true };
+  },
+  // Applies the current rules to transactions that are still uncategorised.
+  async applyRules() {
+    const rules = (await ops.rules({})) as { value: string; categoryId: string }[];
+    if (rules.length === 0) return { updated: 0 };
+    const payees = new Map((await actual.getPayees()).map((x: any) => [x.id, x.name as string]));
+    let updated = 0;
+    for (const a of await actual.getAccounts()) {
+      for (const t of (await actual.getTransactions(a.id, "1970-01-01", "2100-01-01")) as any[]) {
+        if (t.category || t.transfer_id || payees.get(t.payee) === STARTING) continue;
+        const label = `${t.imported_payee ?? ""} ${payees.get(t.payee) ?? ""}`.toLowerCase();
+        const hit = rules.find((r) => label.includes(r.value.toLowerCase()));
+        if (hit) { await actual.updateTransaction(t.id, { category: hit.categoryId }); updated++; }
+      }
+    }
+    return { updated };
+  },
+  // ---- recurring schedules (subscriptions, contracts, salary, loan payments) ----
+  async schedules() {
+    const accounts = new Map((await actual.getAccounts()).map((a: any) => [a.id, a.name as string]));
+    const list: any[] = await actual.getSchedules();
+    return list.filter((s) => !s.completed).map((s) => ({
+      id: s.id, name: s.name, accountId: s.account, account: accounts.get(s.account) ?? "", amount: typeof s.amount === "number" ? s.amount : 0,
+      nextDate: s.next_date, frequency: s.date?.frequency ?? "monthly", interval: s.date?.interval ?? 1,
+    }));
+  },
+  async createSchedule(p) {
+    if (!DATE.test(p.start)) throw new Error("invalid_date");
+    if (!["weekly", "monthly", "yearly"].includes(p.frequency)) throw new Error("invalid_input");
+    const id = await actual.createSchedule({
+      name: String(p.name).slice(0, 80), account: p.accountId, amount: int(p.amount), amountOp: "is",
+      date: { frequency: p.frequency, start: p.start, interval: Math.max(1, Math.min(24, int(p.interval ?? 1))), patterns: [], skipWeekend: false, weekendSolveMode: "after", endMode: "never" },
+      posts_transaction: false,
+    } as any);
+    return { id };
+  },
+  async deleteSchedule(p) {
+    await actual.deleteSchedule(p.id);
+    return { ok: true };
+  },
+  // Income / expenses analysis. Starting balances and transfers are NOT income or
+  // spending; transfers into off-budget accounts are reported as savings.
+  async stats(p) {
+    const months = Math.max(1, Math.min(24, int(p.months ?? 6)));
+    if (!MONTH.test(p.endMonth)) throw new Error("invalid_month");
+    const keys: string[] = [];
+    const [ey, em] = p.endMonth.split("-").map(Number);
+    for (let i = months - 1; i >= 0; i--) { const d = new Date(Date.UTC(ey, em - 1 - i, 1)); keys.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`); }
+    const from = `${keys[0]}-01`, to = `${p.endMonth}-31`;
+    const accounts: any[] = (await actual.getAccounts()).filter((a: any) => !a.closed);
+    const offbudget = new Set(accounts.filter((a: any) => a.offbudget).map((a: any) => a.id));
+    const catName = new Map((await actual.getCategories()).map((c: any) => [c.id, c.name as string]));
+    const payees = new Map((await actual.getPayees()).map((x: any) => [x.id, x.name as string]));
+    const rows: any[] = [];
+    for (const a of accounts) for (const t of (await actual.getTransactions(a.id, from, to)) as any[]) rows.push({ ...t, _acct: a.id });
+    const byId = new Map(rows.map((t) => [t.id, t]));
+    const bucket = () => ({ startingBalances: 0, income: 0, expenses: 0, expensesUncategorized: 0, savings: 0, transfers: 0 });
+    const byMonth = new Map(keys.map((k) => [k, bucket()]));
+    const byCategory = new Map<string, number>();
+    for (const t of rows) {
+      const b = byMonth.get(String(t.date).slice(0, 7));
+      if (!b) continue;
+      if (payees.get(t.payee) === STARTING) { b.startingBalances += t.amount; continue; }
+      if (t.transfer_id) {
+        const other = byId.get(t.transfer_id);
+        if (offbudget.has(t._acct)) continue; // counted once, from the budget-account side
+        if (other && offbudget.has(other._acct)) b.savings += -t.amount; // net money moved into savings
+        else b.transfers += Math.abs(t.amount) / 2; // budget<->budget: seen on both sides
+        continue;
+      }
+      if (offbudget.has(t._acct)) continue; // off-budget account activity is not household budget flow
+      if (t.amount > 0) { b.income += t.amount; continue; }
+      b.expenses += -t.amount;
+      if (!t.category) b.expensesUncategorized += -t.amount;
+      if (String(t.date).slice(0, 7) === p.endMonth) {
+        const n = t.category ? (catName.get(t.category) ?? "Autre") : "Non catégorisé";
+        byCategory.set(n, (byCategory.get(n) ?? 0) + -t.amount);
+      }
+    }
+    return {
+      months: keys.map((k) => ({ month: k, ...byMonth.get(k)! })),
+      categories: [...byCategory.entries()].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount),
+    };
+  },
+  // Projected balance of budget accounts from today using the active schedules.
+  async forecast(p) {
+    const months = Math.max(1, Math.min(24, int(p.months ?? 6)));
+    const today = new Date().toISOString().slice(0, 10);
+    const end = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + months + 1, 0)).toISOString().slice(0, 10);
+    const accounts: any[] = (await actual.getAccounts()).filter((a: any) => !a.closed && !a.offbudget);
+    const budgetIds = new Set(accounts.map((a: any) => a.id));
+    let balance = 0;
+    for (const a of accounts) balance += await actual.getAccountBalance(a.id);
+    const events: { date: string; name: string; amount: number }[] = [];
+    for (const s of (await actual.getSchedules()) as any[]) {
+      if (s.completed || !budgetIds.has(s.account) || typeof s.amount !== "number") continue;
+      const dates: string[] = (await actual.getScheduleDates(s.date, { start: today, end })) as any;
+      for (const d of dates) events.push({ date: d, name: s.name, amount: s.amount });
+    }
+    events.sort((a, b) => a.date.localeCompare(b.date));
+    const series: { month: string; balance: number }[] = [];
+    let running = balance;
+    for (let i = 0; i <= months; i++) {
+      const d = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + i + 1, 0));
+      const key = d.toISOString().slice(0, 10);
+      running = balance + events.filter((e) => e.date <= key).reduce((s, e) => s + e.amount, 0);
+      series.push({ month: key.slice(0, 7), balance: running });
+    }
+    return { balance, series, upcoming: events.slice(0, 30) };
   },
   async ping() {
     return { ok: true };

@@ -9,6 +9,10 @@ import { env } from "../../config/env.js";
 
 export interface FinanceEngine {
   call<T = any>(spaceId: string, op: string, params?: unknown): Promise<T>;
+  /** stops one space's worker (used before moving/archiving its data directory) */
+  stop(spaceId: string): Promise<void>;
+  /** stops every worker and holds new calls until the returned release() is invoked (consistent backups) */
+  pause(): Promise<() => void>;
   shutdown(): Promise<void>;
 }
 
@@ -30,6 +34,13 @@ function workerEntry(): string {
 
 export function createFinancePool(opts: { dataRoot?: string; entry?: string } = {}): FinanceEngine {
   const handles = new Map<string, Handle>();
+  let gate: Promise<void> | null = null;
+  const stopHandle = (id: string) => {
+    const h = handles.get(id);
+    if (!h) return Promise.resolve();
+    handles.delete(id);
+    return new Promise<void>((r) => { h.child.once("exit", () => r()); h.child.disconnect(); });
+  };
   const root = opts.dataRoot ?? join(dirname(env.dbPath), "finance");
 
   function spawn(spaceId: string): Handle {
@@ -61,32 +72,51 @@ export function createFinancePool(opts: { dataRoot?: string; entry?: string } = 
   }, 60_000);
   reaper.unref();
 
+  function callNow(spaceId: string, op: string, params?: unknown): Promise<any> {
+    const h = handles.get(spaceId) ?? spawn(spaceId);
+    handles.set(spaceId, h);
+    h.lastUsed = Date.now();
+    // Calls to one engine are serialized: the SDK is not re-entrant.
+    const run = () =>
+      new Promise<any>((resolveCall, rejectCall) => {
+        const id = h.next++;
+        const timer = setTimeout(() => {
+          h.pending.delete(id);
+          rejectCall(new Error("worker_timeout"));
+          h.child.kill("SIGKILL"); // a stuck engine is restarted on next use
+        }, CALL_TIMEOUT_MS);
+        h.pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
+        h.child.send({ id, op, params });
+      });
+    const result = h.chain.then(run, run);
+    h.chain = result.catch(() => undefined);
+    return result;
+  }
+
   return {
-    call(spaceId, op, params) {
-      if (!SPACE_ID.test(spaceId)) return Promise.reject(new Error("invalid_space"));
-      const h = handles.get(spaceId) ?? spawn(spaceId);
-      handles.set(spaceId, h);
-      h.lastUsed = Date.now();
-      // Calls to one engine are serialized: the SDK is not re-entrant.
-      const run = () =>
-        new Promise<any>((resolveCall, rejectCall) => {
-          const id = h.next++;
-          const timer = setTimeout(() => {
-            h.pending.delete(id);
-            rejectCall(new Error("worker_timeout"));
-            h.child.kill("SIGKILL"); // a stuck engine is restarted on next use
-          }, CALL_TIMEOUT_MS);
-          h.pending.set(id, { resolve: resolveCall, reject: rejectCall, timer });
-          h.child.send({ id, op, params });
-        });
-      const result = h.chain.then(run, run);
-      h.chain = result.catch(() => undefined);
-      return result;
+    async call(spaceId, op, params) {
+      if (!SPACE_ID.test(spaceId)) throw new Error("invalid_space");
+      while (gate) await gate; // a backup/restore is in progress
+      return callNow(spaceId, op, params);
+    },
+    async stop(spaceId) {
+      await stopHandle(spaceId);
+    },
+    async pause() {
+      let release!: () => void;
+      const mine = new Promise<void>((r) => {
+        release = () => {
+          if (gate === mine) gate = null;
+          r();
+        };
+      });
+      gate = mine;
+      await Promise.all([...handles.keys()].map(stopHandle));
+      return release;
     },
     async shutdown() {
       clearInterval(reaper);
-      await Promise.all([...handles.values()].map((h) => new Promise<void>((r) => { h.child.once("exit", () => r()); h.child.disconnect(); })));
-      handles.clear();
+      await Promise.all([...handles.keys()].map(stopHandle));
     },
   };
 }

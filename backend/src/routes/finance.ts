@@ -4,6 +4,9 @@ import { auditRepo } from "../db/repo.js";
 import { canAccessSpace, householdsOf, spacesVisibleTo, memberLevel } from "../engines/households.js";
 import { financeEngine } from "../engines/finance/pool.js";
 import { mapRows, parseCsv, type CsvMapping } from "../engines/finance/csv.js";
+import { savingsProgress, summarizeLoan } from "../engines/finance/loan.js";
+import { db } from "../db/client.js";
+import { randomUUID } from "node:crypto";
 
 export const financeRouter = Router();
 
@@ -127,4 +130,123 @@ financeRouter.put("/:spaceId/budget", guard("write"), async (req, res) => {
   const p = z.object({ month, categoryId: z.string().min(1).max(64), amount: z.number().int().min(0).max(1e12) }).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "invalid_input" });
   try { const r = await engine(req, "setBudget", p.data); audit(req, "finance.budget.set", { month: p.data.month }); res.json(r); } catch (e) { fail(res, e); }
+});
+
+// ---------- editing, transfers ----------
+financeRouter.patch("/:spaceId/transactions/:id", guard("write"), async (req, res) => {
+  const p = z.object({
+    categoryId: z.string().max(64).nullable().optional(), payee: z.string().max(120).optional(), notes: z.string().max(300).optional(),
+    date: isoDate.optional(), amount: z.number().int().min(-1e12).max(1e12).optional(),
+  }).refine((v) => Object.keys(v).length > 0).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  try { await engine(req, "updateTransaction", { id: req.params.id, patch: p.data }); audit(req, "finance.transaction.update"); res.json({ ok: true }); } catch (e) { fail(res, e); }
+});
+
+financeRouter.delete("/:spaceId/transactions/:id", guard("write"), async (req, res) => {
+  try { await engine(req, "deleteTransaction", { id: req.params.id }); audit(req, "finance.transaction.delete", { id: req.params.id }); res.json({ ok: true }); } catch (e) { fail(res, e); }
+});
+
+financeRouter.post("/:spaceId/transfers", guard("write"), async (req, res) => {
+  const p = z.object({ fromAccountId: z.string().max(64), toAccountId: z.string().max(64), date: isoDate, amount: z.number().int().min(1).max(1e12), notes: z.string().max(300).optional() }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  try { await engine(req, "addTransfer", p.data); audit(req, "finance.transfer"); res.status(201).json({ ok: true }); } catch (e) { fail(res, e); }
+});
+
+// ---------- categorisation rules ----------
+financeRouter.get("/:spaceId/rules", guard("read"), async (req, res) => {
+  try { res.json({ rules: await engine(req, "rules") }); } catch (e) { fail(res, e); }
+});
+financeRouter.post("/:spaceId/rules", guard("write"), async (req, res) => {
+  const p = z.object({ contains: z.string().min(2).max(80), categoryId: z.string().min(1).max(64) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  try { const r = await engine(req, "createRule", p.data); audit(req, "finance.rule.create"); res.status(201).json(r); } catch (e) { fail(res, e); }
+});
+financeRouter.delete("/:spaceId/rules/:id", guard("write"), async (req, res) => {
+  try { await engine(req, "deleteRule", { id: req.params.id }); audit(req, "finance.rule.delete"); res.json({ ok: true }); } catch (e) { fail(res, e); }
+});
+financeRouter.post("/:spaceId/rules/apply", guard("write"), async (req, res) => {
+  try { const r = await engine(req, "applyRules"); audit(req, "finance.rule.apply", r); res.json(r); } catch (e) { fail(res, e); }
+});
+
+// ---------- recurring schedules (subscriptions, contracts, income, loan payments) ----------
+const KINDS = ["subscription", "contract", "income", "loan", "other"] as const;
+financeRouter.get("/:spaceId/schedules", guard("read"), async (req, res) => {
+  try {
+    const list: any[] = await engine(req, "schedules");
+    const kinds = new Map((db.prepare("SELECT schedule_id, kind FROM finance_schedule_meta WHERE space_id = ?").all(req.params.spaceId) as { schedule_id: string; kind: string }[]).map((r) => [r.schedule_id, r.kind]));
+    const perYear = (s: any) => Math.abs(s.amount) * (s.frequency === "weekly" ? 52 / s.interval : s.frequency === "yearly" ? 1 / s.interval : 12 / s.interval);
+    const schedules = list.map((s) => ({ ...s, kind: kinds.get(s.id) ?? "other", yearlyCostCents: Math.round(perYear(s)) }));
+    const monthlyCommitments = schedules.filter((s) => s.amount < 0 && s.kind !== "income").reduce((t, s) => t + s.yearlyCostCents / 12, 0);
+    res.json({ schedules, monthlyCommitmentsCents: Math.round(monthlyCommitments) });
+  } catch (e) { fail(res, e); }
+});
+financeRouter.post("/:spaceId/schedules", guard("write"), async (req, res) => {
+  const p = z.object({
+    name: z.string().min(1).max(80), accountId: z.string().max(64), amount: z.number().int().min(-1e12).max(1e12).refine((n) => n !== 0),
+    start: isoDate, frequency: z.enum(["weekly", "monthly", "yearly"]), interval: z.number().int().min(1).max(24).default(1), kind: z.enum(KINDS),
+  }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  try {
+    const r = await engine(req, "createSchedule", p.data);
+    db.prepare("INSERT OR REPLACE INTO finance_schedule_meta (space_id, schedule_id, kind) VALUES (?, ?, ?)").run(req.params.spaceId, r.id, p.data.kind);
+    audit(req, "finance.schedule.create", { kind: p.data.kind });
+    res.status(201).json(r);
+  } catch (e) { fail(res, e); }
+});
+financeRouter.delete("/:spaceId/schedules/:id", guard("write"), async (req, res) => {
+  try {
+    await engine(req, "deleteSchedule", { id: req.params.id });
+    db.prepare("DELETE FROM finance_schedule_meta WHERE space_id = ? AND schedule_id = ?").run(req.params.spaceId, req.params.id);
+    audit(req, "finance.schedule.delete");
+    res.json({ ok: true });
+  } catch (e) { fail(res, e); }
+});
+
+// ---------- indicators and forecast ----------
+financeRouter.get("/:spaceId/stats", guard("read"), async (req, res) => {
+  const p = z.object({ months: z.coerce.number().int().min(1).max(24).default(6), endMonth: month }).safeParse(req.query);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  try { res.json(await engine(req, "stats", p.data)); } catch (e) { fail(res, e); }
+});
+financeRouter.get("/:spaceId/forecast", guard("read"), async (req, res) => {
+  const p = z.object({ months: z.coerce.number().int().min(1).max(24).default(6) }).safeParse(req.query);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  try { res.json(await engine(req, "forecast", p.data)); } catch (e) { fail(res, e); }
+});
+
+// ---------- savings goals and loans ----------
+const goalData = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("savings"), name: z.string().min(1).max(80), targetCents: z.number().int().min(1).max(1e12), accountId: z.string().max(64), deadline: isoDate.nullable().default(null) }),
+  z.object({ kind: z.literal("loan"), name: z.string().min(1).max(80), principalCents: z.number().int().min(1).max(1e12), annualRatePct: z.number().min(0).max(30), months: z.number().int().min(1).max(600), startDate: isoDate }),
+]);
+
+financeRouter.get("/:spaceId/goals", guard("read"), async (req, res) => {
+  const rows = db.prepare("SELECT id, kind, name, data FROM finance_goals WHERE space_id = ? ORDER BY created_at").all(req.params.spaceId) as { id: string; kind: string; name: string; data: string }[];
+  try {
+    const accounts: any[] = rows.some((r) => r.kind === "savings") ? await engine(req, "accounts") : [];
+    const goals = rows.map((r) => {
+      const d = JSON.parse(r.data);
+      if (r.kind === "savings") {
+        const current = accounts.find((a) => a.id === d.accountId)?.balance ?? 0;
+        return { id: r.id, kind: r.kind, name: r.name, ...d, currentCents: current, ...savingsProgress({ targetCents: d.targetCents, currentCents: current, deadline: d.deadline }) };
+      }
+      return { id: r.id, kind: r.kind, name: r.name, ...d, ...summarizeLoan(d) };
+    });
+    res.json({ goals });
+  } catch (e) { fail(res, e); }
+});
+financeRouter.post("/:spaceId/goals", guard("write"), (req, res) => {
+  const p = goalData.safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  const { kind, name, ...data } = p.data;
+  const id = randomUUID();
+  db.prepare("INSERT INTO finance_goals (id, space_id, kind, name, data) VALUES (?, ?, ?, ?, ?)").run(id, req.params.spaceId, kind, name, JSON.stringify(data));
+  audit(req, "finance.goal.create", { kind });
+  res.status(201).json({ id });
+});
+financeRouter.delete("/:spaceId/goals/:id", guard("write"), (req, res) => {
+  const r = db.prepare("DELETE FROM finance_goals WHERE id = ? AND space_id = ?").run(req.params.id, req.params.spaceId);
+  if (r.changes === 0) return res.status(404).json({ error: "not_found" });
+  audit(req, "finance.goal.delete");
+  res.json({ ok: true });
 });
