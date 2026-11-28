@@ -46,6 +46,16 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
   énergie (compteur kWh avec remises à zéro ou puissance W intégrée, tarif simple/heures creuses, aujourd'hui/mois/30 j + coût,
   graphique) ; règles d'alerte de seuil (`evaluateHomeAlerts`, `homeSignals` pour l'automatisation, sans notification) ;
   un seul foyer peut lier Home Assistant (409 `home_engine_in_use`). Testé contre le simulateur `scripts/demo/fake-ha.mjs`.
+- **Bêta fonctionnelle — modules métier tous livrés** : Finances, Alimentation (+ batch cooking FIFO avec péremption/rappels,
+  disponibilité des recettes **comparée aux quantités** avec conversion g/kg, ml/cl/l), Organisation + Calendrier, Maison & énergie,
+  Véhicules, Animaux, Immobilier (moteur « actifs » commun, lien optionnel vers une dépense Finances sans double saisie),
+  Automatisations. Les échéances des modules alimentent le calendrier unifié, les rappels (par droit de lecture du module) et
+  des déclencheurs d'automatisation ; seuils de capteurs Maison → automatisations.
+- **Sauvegardes hors serveur** : copie WebDAV (NAS/Nextcloud) de chaque archive déjà chiffrée, test réel, échec jamais masqué.
+- **PWA / iPhone / accessibilité** : manifest + icônes + service worker (shell statique uniquement, jamais `/api`), zones sûres,
+  lien d'évitement, focus visibles, `prefers-reduced-motion`. **Export CSV financier** (BOM, `;`, anti-injection de formules).
+- **Audit BonApp (MIT)** : repris la *conception* (modèle batch, échelles d'unités) — implémentée from scratch ; reste à porter
+  (voir ci-dessous) : ratio de portions, suggestions LLM optionnelles, planificateur équilibré (dépend de la nutrition).
 - **Galerie** : `docs/demo/` (captures réelles desktop/iPhone × sombre/clair) régénérable : `scripts/demo/seed.mjs` puis
   `scripts/demo/shots.mjs` (données fictives).
 
@@ -53,24 +63,32 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
 - `npm run qualify` : lint, typecheck (backend, frontend, agent, finance-worker), build, vitest (voir dernier run CI) dont :
   backup/restore (chiffrement, altération, mauvais mot de passe, restauration simulée au boot), cycle de vie, finance
   (moteur Actual **réel**), alimentation (contre simulateurs Grocy/Mealie), foyers/authz.
-- **Actual Budget** : qualifié en réel (local, sans serveur de sync). **Grocy / Mealie : NON qualifiés en réel** — contrats
-  implémentés d'après les API documentées et testés contre `scripts/demo/fake-food.mjs` (simulateur). À valider sur de vraies
-  instances (versions visées : Grocy 4.x, Mealie 2.x ; route de planning v2 avec repli v1).
+- **Grocy 4.2.0 et Mealie (source v2.x, API)** : qualifiés sur de VRAIES instances locales (script `scripts/qualify/food-real.mjs`,
+  29/30 appels OK) ; 2 écarts réels corrigés (ids Grocy en chaîne, DELETE d'une ligne absente = 400). Non qualifié : image Docker
+  officielle, Mealie 1.x / Grocy 3.x, flux complets `receive`/`planToShopping` sur serveurs réels.
+- **Actual Budget** : qualifié en réel (local, sans serveur de sync).
 - Captures : parcours réels dans Chromium (desktop 1280×800, iPhone 390×844 @2x) contre le vrai backend ; défauts trouvés
   et corrigés grâce à elles (axes des graphiques, indicateur « à budgéter » trompeur, onglets tronqués, lignes de stock mobiles).
 
 ## En cours / Prochaines tâches (ordre)
-1. Organisation : calendrier Apple (CalDAV — lecture d'abord), rappels poussés (notifications), vue calendrier.
-2. Maison et énergie (Home Assistant : sélection graphique d'entités, consommation, coûts), puis Immobilier, Véhicules, Animaux.
-3. Automatisations transversales (stock bas → courses, péremption, échéances, dépassement de budget) sur le moteur existant.
-4. Qualification globale ; recette sur instances Grocy/Mealie réelles ; audit BonApp (fonctionnalités à reprendre, batch cooking).
-5. Finances : règles par montant, catégorisation en lot, export, transactions fractionnées, rapprochement.
-6. Alimentation : unités/conversions de quantités, lots multiples, import de recettes, nutrition, Open Food Facts (nom produit).
+1. **Qualification réelle restante** : Home Assistant (simulateur seulement), CalDAV / Apple iCloud (simulateur seulement), Docker agent sur un
+   vrai démon, Proxmox/TrueNAS/AdGuard/NPM… (inchangé), Grocy/Mealie via images officielles.
+2. Recette PO (PC + iPhone, HTTPS) : parcours critiques, sauvegarde/restauration sur copie, scanner caméra iPhone.
+3. Finances : transactions fractionnées, rapprochement, règles par montant ; sélecteur de foyer actif (UI) ; gestion graphique des
+   permissions par ressource Homelab (Proxmox/TrueNAS/HA).
+4. Alimentation : ratio de portions, import de recettes, nutrition/Open Food Facts, suggestions LLM optionnelles, planificateur équilibré.
+5. CalDAV écriture (après qualification de la lecture sur iCloud réel) ; rappels poussés des événements.
+6. Consolidation : accessibilité complète (audit lecteur d'écran), performances, packaging d'installation (compose unique + assistant).
 
 ## Blocages
 Aucun.
 
 ## Risques résiduels
+- **CalDAV/iCloud** et **Home Assistant** : testés contre simulateurs uniquement (Apple exige un mot de passe spécifique à l'app ; la
+  structure `/api/history/period` de HA reste à vérifier sur une vraie instance). Pièces Maison déduites du nom d'entité (éditables).
+- Véhicules/Animaux/Immobilier : une échéance « faite » efface sa date (pas d'historique d'échéance) ; la transaction Finances n'est
+  pas modifiée si le relevé l'est ; un plantage entre l'appel Finances et son marqueur laisse `finance:pending` à vérifier à la main.
+- Les automatisations Homelab (service/hôte → action) restent dans leur moteur historique (périmètre technique complet uniquement).
 - **Grocy/Mealie non qualifiés en réel** (voir ci-dessus) ; un seul foyer peut lier l'instance Grocy/Mealie (409 sinon) ;
   disponibilité des ingrédients = présence en stock (pas de comparaison de quantités/unités).
 - **Maison & énergie non qualifiée sur un Home Assistant réel** (tests = simulateur) : forme exacte de `/api/history/period`

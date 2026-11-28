@@ -2,6 +2,7 @@ import { db } from "../db/client.js";
 import { auditRepo } from "../db/repo.js";
 import { decryptSecret, encryptSecret } from "../secrets/vault.js";
 import { createBackup, enforceRetention, listBackups } from "./systemBackup.js";
+import { readRemote, sendToRemote } from "./backupRemote.js";
 
 export interface BackupSchedule {
   enabled: boolean;
@@ -41,6 +42,7 @@ export async function runScheduledBackup(): Promise<string | null> {
   try {
     const r = await createBackup(decryptSecret(enc));
     enforceRetention(s.keep);
+    if (readRemote().enabled) await sendToRemote(r.name);
     auditRepo.record({ userId: null, userDisplayName: "Sauvegarde planifiée", action: "system.backup", target: r.name, result: "success" });
     return r.name;
   } catch (err) {

@@ -7,6 +7,7 @@ import {
   backupDir, backupPath, cancelStagedRestore, createBackup, isSafeName, listBackups, pendingRestore, stageRestore,
 } from "../engines/systemBackup.js";
 import { readSchedule, saveSchedule } from "../engines/backupSchedule.js";
+import { readRemote, saveRemote, sendToRemote, testRemote, validateRemoteUrl } from "../engines/backupRemote.js";
 
 export const systemBackupsRouter = Router();
 systemBackupsRouter.use(requireRole("admin"));
@@ -19,7 +20,7 @@ function audit(req: any, action: string, target: string, params?: Record<string,
 }
 
 systemBackupsRouter.get("/", (_req, res) => {
-  res.json({ backups: listBackups(), schedule: readSchedule(), pendingRestore: pendingRestore() });
+  res.json({ backups: listBackups(), schedule: readSchedule(), pendingRestore: pendingRestore(), remote: readRemote() });
 });
 
 const passSchema = z.object({ passphrase: z.string().min(12).max(200) });
@@ -30,7 +31,8 @@ systemBackupsRouter.post("/", async (req, res) => {
   try {
     const r = await createBackup(p.data.passphrase);
     audit(req, "system.backup", r.name, { size: r.size });
-    res.status(201).json(r);
+    const remote = readRemote().enabled ? await sendToRemote(r.name) : null; // off-server copy, result reported honestly
+    res.status(201).json({ ...r, remote });
   } catch (err) {
     audit(req, "system.backup", "manual", undefined, "error", err instanceof Error ? err.message : "failed");
     res.status(500).json({ error: "backup_failed" });
@@ -107,3 +109,26 @@ systemBackupsRouter.put("/schedule", (req, res) => {
   res.json({ ok: true });
 });
 
+
+const remoteSchema = z.object({ enabled: z.boolean(), url: z.string().max(300), username: z.string().max(200), password: z.string().max(300).optional() });
+systemBackupsRouter.put("/remote", (req, res) => {
+  const p = remoteSchema.safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  const bad = p.data.url ? validateRemoteUrl(p.data.url) : null;
+  if (bad) return res.status(400).json({ error: bad });
+  if (p.data.enabled && !p.data.url) return res.status(400).json({ error: "invalid_url" });
+  saveRemote(p.data);
+  audit(req, "system.backup.remote", "settings", { enabled: p.data.enabled }); // never the password
+  res.json({ ok: true });
+});
+systemBackupsRouter.post("/remote/test", async (req, res) => {
+  const r = await testRemote();
+  audit(req, "system.backup.remote.test", "remote", { ok: r.ok }, r.ok ? "success" : "error", r.ok ? undefined : r.message);
+  res.status(r.ok ? 200 : 502).json(r);
+});
+systemBackupsRouter.post("/:name/send-remote", async (req, res) => {
+  if (!isSafeName(req.params.name) || !existsSync(backupPath(req.params.name))) return res.status(404).json({ error: "not_found" });
+  const r = await sendToRemote(req.params.name);
+  audit(req, "system.backup.send-remote", req.params.name, { ok: r.ok }, r.ok ? "success" : "error", r.ok ? undefined : r.message);
+  res.status(r.ok ? 200 : 502).json(r);
+});

@@ -22,6 +22,8 @@ export function BackupPanel() {
   const [every, setEvery] = useState<number | null>(null);
   const [keep, setKeep] = useState<number | null>(null);
   const [schedPass, setSchedPass] = useState("");
+  const remote = data?.remote;
+  const [rf, setRf] = useState<{ url?: string; username?: string; password?: string }>({});
 
   return (
     <div className="card">
@@ -56,6 +58,7 @@ export function BackupPanel() {
             <div className="row" key={b.name} style={{ flexWrap: "wrap", gap: 8 }}>
               <span className="row__primary">{new Date(b.createdAt).toLocaleString("fr-FR")}<div className="row__secondary mono">{b.name} · {size(b.size)}</div></span>
               <a className="btn btn--sm btn--ghost" href={`/api/system-backups/${b.name}/download`}>Télécharger</a>
+              {remote?.enabled && <button className="btn btn--sm btn--ghost" disabled={m.sendRemote.isPending} onClick={() => m.sendRemote.mutate(b.name, { onSuccess: (r) => push(r.ok ? "success" : "error", r.ok ? "Copie hors serveur envoyée" : `Échec : ${r.message}`), onError: fail })}>Envoyer hors serveur</button>}
               <button className="btn btn--sm btn--ghost" onClick={() => { setRestoreFor(restoreFor === b.name ? null : b.name); setRestorePass(""); }}>Restaurer…</button>
               <button className="btn btn--sm btn--ghost" onClick={() => m.remove.mutate(b.name, { onError: fail })}>Supprimer</button>
               {restoreFor === b.name && (
@@ -86,6 +89,23 @@ export function BackupPanel() {
           {sch?.enabled && <button className="btn btn--sm btn--ghost" type="button" onClick={() => m.schedule.mutate({ enabled: false, everyHours: sch.everyHours, keep: sch.keep }, { onError: fail })}>Désactiver</button>}
         </form>
         <p className="text-tertiary" style={{ fontSize: 12, marginTop: 6 }}>Ce mot de passe est conservé chiffré sur le serveur pour permettre les sauvegardes sans surveillance.</p>
+      </div>
+
+      <div style={{ marginTop: 16 }}>
+        <div className="section-title" style={{ marginBottom: 8 }}>Copie hors serveur (WebDAV)</div>
+        <form style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }} onSubmit={(e) => {
+          e.preventDefault();
+          m.saveRemote.mutate({ enabled: true, url: rf.url ?? remote?.url ?? "", username: rf.username ?? remote?.username ?? "", password: rf.password || undefined }, { onSuccess: () => { setRf({}); push("success", "Destination enregistrée"); }, onError: fail });
+        }}>
+          <label className="field" style={{ flex: 2, minWidth: 220 }}>Adresse WebDAV<input required type="url" placeholder="https://nas.local/remote.php/dav/files/moi/sauvegardes" value={rf.url ?? remote?.url ?? ""} onChange={(e) => setRf({ ...rf, url: e.target.value })} /></label>
+          <label className="field" style={{ flex: 1, minWidth: 140 }}>Utilisateur<input required autoComplete="off" value={rf.username ?? remote?.username ?? ""} onChange={(e) => setRf({ ...rf, username: e.target.value })} /></label>
+          <label className="field" style={{ flex: 1, minWidth: 140 }}>Mot de passe {remote?.passwordSet ? "(inchangé si vide)" : ""}<input type="password" autoComplete="new-password" required={!remote?.passwordSet} value={rf.password ?? ""} onChange={(e) => setRf({ ...rf, password: e.target.value })} /></label>
+          <button className="btn btn--sm btn--primary" type="submit">Enregistrer</button>
+          {remote?.url && <button className="btn btn--sm btn--ghost" type="button" disabled={m.testRemote.isPending} onClick={() => m.testRemote.mutate(undefined, { onSuccess: (r) => push("success", r.message), onError: fail })}>Tester</button>}
+          {remote?.enabled && <button className="btn btn--sm btn--ghost" type="button" onClick={() => m.saveRemote.mutate({ enabled: false, url: remote.url, username: remote.username }, { onError: fail })}>Désactiver</button>}
+        </form>
+        <p className="text-tertiary" style={{ fontSize: 12, marginTop: 6 }}>Chaque sauvegarde (manuelle ou automatique) y est copiée, déjà chiffrée : le serveur distant ne voit jamais vos données.</p>
+        {remote?.last && <p role="status" style={{ fontSize: 12, color: remote.last.ok ? "var(--color-green-tech)" : "var(--color-red)" }}>Dernière copie : {remote.last.ok ? "réussie" : "échec"} · {remote.last.message} · {new Date(remote.last.at).toLocaleString("fr-FR")}</p>}
       </div>
 
       {(arch?.archives ?? []).filter((a) => !a.purgedAt).length > 0 && (

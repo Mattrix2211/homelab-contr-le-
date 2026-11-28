@@ -45,6 +45,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   home_assistant_unreachable: "Home Assistant est injoignable",
   home_error: "Home Assistant a refusé la demande",
   insufficient_batch_stock: "Pas assez de plats en stock",
+  remote_unauthorized: "Identifiants refusés par la destination de sauvegarde",
+  remote_disabled: "La copie hors serveur est désactivée",
   read_only: "Vous avez un accès en lecture seule à cet espace",
   invalid_rows: "Certaines lignes du fichier sont illisibles : rien n’a été importé",
   too_many_rows: "Fichier trop volumineux (20 000 lignes maximum)",

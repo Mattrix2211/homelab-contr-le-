@@ -818,8 +818,9 @@ export function useFinanceMutations2(spaceId: string) {
 // ---------- system backups & finance archives (admin) ----------
 export interface SystemBackupInfo { name: string; size: number; createdAt: string }
 export interface BackupSchedule { enabled: boolean; everyHours: number; keep: number; passphraseSet: boolean }
+export interface RemoteBackup { enabled: boolean; url: string; username: string; passwordSet: boolean; last: { at: string; ok: boolean; message: string } | null }
 export function useSystemBackups() {
-  return useQuery({ queryKey: ["system-backups"], queryFn: () => api.get<{ backups: SystemBackupInfo[]; schedule: BackupSchedule; pendingRestore: boolean }>("/system-backups") });
+  return useQuery({ queryKey: ["system-backups"], queryFn: () => api.get<{ backups: SystemBackupInfo[]; schedule: BackupSchedule; pendingRestore: boolean; remote?: RemoteBackup }>("/system-backups") });
 }
 export function useSystemBackupMutations() {
   const qc = useQueryClient();
@@ -831,6 +832,9 @@ export function useSystemBackupMutations() {
     cancel: useMutation({ mutationFn: () => api.delete("/system-backups/restore/pending"), onSuccess: refresh }),
     restart: useMutation({ mutationFn: () => api.post("/system-backups/restart") }),
     schedule: useMutation({ mutationFn: (v: { enabled: boolean; everyHours: number; keep: number; passphrase?: string }) => api.put("/system-backups/schedule", v), onSuccess: refresh }),
+    saveRemote: useMutation({ mutationFn: (v: { enabled: boolean; url: string; username: string; password?: string }) => api.put("/system-backups/remote", v), onSuccess: refresh }),
+    testRemote: useMutation({ mutationFn: () => api.post<{ ok: boolean; message: string }>("/system-backups/remote/test"), onSettled: refresh }),
+    sendRemote: useMutation({ mutationFn: (name: string) => api.post<{ ok: boolean; message: string }>(`/system-backups/${name}/send-remote`), onSettled: refresh }),
   };
 }
 export function useFinanceArchives() {
