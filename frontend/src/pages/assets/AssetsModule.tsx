@@ -124,6 +124,7 @@ function History({ spaceId, asset, canWrite, canPost }: { spaceId: string; asset
   const { push } = useToast();
   const [filter, setFilter] = useState("");
   const [del, setDel] = useState<AssetRecord | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const cfg = KINDS[asset.kind];
   const all = data?.records ?? [];
   const rows = all.filter((r) => !filter || r.kind === filter).slice(0, 200);
@@ -141,7 +142,7 @@ function History({ spaceId, asset, canWrite, canPost }: { spaceId: string; asset
       </div>
       {rows.length === 0 ? <EmptyState title="Aucun relevé" description={canWrite ? "Ajoutez un premier relevé ci-dessus." : undefined} /> : (
         <div className="row-list">
-          {rows.map((r) => (
+          {(showAll ? rows : rows.slice(0, 12)).map((r) => (
             <div className="row asset-rec" key={r.id}>
               <span className="num asset-rec__date">{formatDay(r.date)} {r.date.slice(0, 4)}</span>
               <span className="row__primary">{recordLabel(asset.kind, r.kind)}<div className="row__secondary">{detail(r)}</div></span>
@@ -154,6 +155,7 @@ function History({ spaceId, asset, canWrite, canPost }: { spaceId: string; asset
               </span>
             </div>
           ))}
+          {!showAll && rows.length > 12 && <button className="btn btn--sm btn--ghost" style={{ margin: "8px auto 0" }} onClick={() => setShowAll(true)}>Afficher les {rows.length - 12} autres relevés</button>}
         </div>
       )}
       {del && <ConfirmModal title="Supprimer ce relevé ?" body={`${recordLabel(asset.kind, del.kind)} du ${formatDay(del.date)}${del.ref ? " (la transaction déjà écrite dans Finances n’est pas supprimée)" : ""}`} confirmLabel="Supprimer" critical

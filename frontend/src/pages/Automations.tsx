@@ -69,7 +69,7 @@ function Builder({ onClose }: { onClose: () => void }) {
             <strong>ALORS…</strong>
             {actions.length === 0 ? <span className="text-tertiary" style={{ fontSize: 12 }}>Aucune action disponible pour ce déclencheur.</span> : (
               <>
-                <label className="field">Action<InfoButton title="Variables">Variables utilisables dans les textes : {"{name}"}, {"{date}"}, {"{amount}"}, {"{unit}"}…</InfoButton><select value={action?.id} onChange={(e) => { setAk(e.target.value); setAp({}); }}>{actions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
+                <label className="field"><span className="field__label">Action<InfoButton title="Variables">Variables utilisables dans les textes : {"{name}"}, {"{date}"}, {"{amount}"}, {"{unit}"}…</InfoButton></span><select value={action?.id} onChange={(e) => { setAk(e.target.value); setAp({}); }}>{actions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
                 <span className="text-tertiary" style={{ fontSize: 12 }}>{action?.description}</span>
                 {action && <ParamFields defs={action.params} values={ap} onChange={setAp} />}
               </>
