@@ -7,6 +7,9 @@ import { Home } from "./pages/Home";
 import { Finance } from "./pages/Finance";
 import { Food } from "./pages/Food";
 import { Organization } from "./pages/Organization";
+import { Vehicles } from "./pages/Vehicles";
+import { Pets } from "./pages/Pets";
+import { Property } from "./pages/Property";
 import { Household } from "./pages/Household";
 import { Infrastructure } from "./pages/Infrastructure";
 import { Services } from "./pages/Services";
@@ -41,6 +44,9 @@ export default function App() {
         <Route path="/finances" element={<Finance />} />
         <Route path="/alimentation" element={<Food />} />
         <Route path="/organisation" element={<Organization />} />
+        <Route path="/vehicules" element={<Vehicles />} />
+        <Route path="/animaux" element={<Pets />} />
+        <Route path="/immobilier" element={<Property />} />
         <Route path="/foyer" element={<Household />} />
         <Route path="/infrastructure" element={<Infrastructure />} />
         <Route path="/services" element={<Services />} />

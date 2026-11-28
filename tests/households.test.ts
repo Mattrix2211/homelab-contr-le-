@@ -78,7 +78,7 @@ describe('households API', () => {
     expect(me.spaces).toHaveLength(2);
     expect(me.modules.find((m: any) => m.id === 'finance')).toMatchObject({ enabled: true, level: 'write' });
     const alice = api(await login('alice@example.invalid'));
-    expect((await alice.put(`/households/${hid}/modules/property`, { enabled: true })).status).toBe(400);
+    expect((await alice.put(`/households/${hid}/modules/subscriptions`, { enabled: true })).status).toBe(400);
     expect((await alice.put(`/households/${hid}/modules/nope`, { enabled: true })).status).toBe(400);
   });
   it('only owners manage members/modules/permissions; members cannot see each other\'s email', async () => {
