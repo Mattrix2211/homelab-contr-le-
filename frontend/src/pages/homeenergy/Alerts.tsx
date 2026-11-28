@@ -30,7 +30,7 @@ export function Alerts({ h, canWrite }: { h: string; canWrite: boolean }) {
         <div className="section-title">Seuils dépassés en ce moment</div>
         {error ? <p className="text-tertiary">Évaluation impossible : Home Assistant ne répond pas.</p>
           : active.length === 0 ? <p className="text-tertiary" role="status">Aucun seuil dépassé.</p>
-          : active.map((a) => <div className="row" key={a.ruleId}><span className="row__primary">{label(a.entityId)}</span><span className="mono">{fmtNum(a.value)} {a.unit} {a.op === "lt" ? "<" : ">"} {fmtNum(a.threshold)}</span></div>)}
+          : active.map((a) => <div className="row" key={a.ruleId}><span className="row__primary">{label(a.entityId)}</span><span className="num">{fmtNum(a.value)} {a.unit} {a.op === "lt" ? "<" : ">"} {fmtNum(a.threshold)}</span></div>)}
         <InfoButton title="Alertes">Les alertes sont visibles ici et sur le tableau de bord ; elles n’envoient pas de notification.</InfoButton>
       </div>
       <div className="card">

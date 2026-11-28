@@ -80,8 +80,8 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
                     }}
                   />
                 </label>
-                <span className="budget-row__cell"><span className="budget-row__label">Dépensé</span><span className="mono">{formatEuro(Math.abs(c.spent))}</span></span>
-                <span className="budget-row__cell"><span className="budget-row__label">Reste</span><span className="mono" style={{ color: tone(c.balance) }}>{formatEuro(c.balance)}</span></span>
+                <span className="budget-row__cell"><span className="budget-row__label">Dépensé</span><span className="num">{formatEuro(Math.abs(c.spent))}</span></span>
+                <span className="budget-row__cell"><span className="budget-row__label">Reste</span><span className="num" style={{ color: tone(c.balance) }}>{formatEuro(c.balance)}</span></span>
               </div>
             ))}
           </div>
@@ -198,7 +198,7 @@ function ImportView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
                   </div>
                   <div className="row-list">
                     {preview.parsed.rows.map((r, i) => (
-                      <div className="row" key={i}><span className="mono" style={{ width: 92, fontSize: 12 }}>{r.date}</span><span className="row__primary">{r.payee}</span><span className="mono" style={{ color: tone(r.amount) }}>{formatEuro(r.amount)}</span></div>
+                      <div className="row" key={i}><span className="num" style={{ width: 92, fontSize: 12 }}>{r.date}</span><span className="row__primary">{r.payee}</span><span className="num" style={{ color: tone(r.amount) }}>{formatEuro(r.amount)}</span></div>
                     ))}
                   </div>
                 </div>

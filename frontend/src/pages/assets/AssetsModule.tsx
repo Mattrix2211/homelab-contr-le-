@@ -89,7 +89,7 @@ function Dues({ spaceId, asset, items, canWrite }: { spaceId: string; asset: Ass
         {items.map((d) => (
           <div className="row" key={d.id} style={{ flexWrap: "wrap", gap: 8 }}>
             <span className="row__primary">{recordLabel(asset.kind, d.kind)}{d.label ? <span className="text-tertiary"> · {d.label}</span> : null}</span>
-            <span className="mono" style={{ fontSize: 12, color: dueTone(d) }}>{formatDay(d.date)} · {dueText(d)}</span>
+            <span className="num" style={{ fontSize: 12, color: dueTone(d) }}>{formatDay(d.date)} · {dueText(d)}</span>
             {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Marquer fait : ${recordLabel(asset.kind, d.kind)}`} onClick={() => m.patchRecord.mutate({ assetId: asset.id, id: d.id, patch: { dueDate: null } }, { onError: (e) => push("error", e instanceof Error ? e.message : "Action impossible") })}>Fait</button>}
           </div>
         ))}
@@ -141,9 +141,9 @@ function History({ spaceId, asset, canWrite, canPost }: { spaceId: string; asset
         <div className="row-list">
           {rows.map((r) => (
             <div className="row asset-rec" key={r.id}>
-              <span className="mono asset-rec__date">{formatDay(r.date)} {r.date.slice(0, 4)}</span>
+              <span className="num asset-rec__date">{formatDay(r.date)} {r.date.slice(0, 4)}</span>
               <span className="row__primary">{recordLabel(asset.kind, r.kind)}<div className="row__secondary">{detail(r)}</div></span>
-              <span className="mono asset-rec__amount">{r.amountCents != null ? formatEuro(r.amountCents) : ""}</span>
+              <span className="num asset-rec__amount">{r.amountCents != null ? formatEuro(r.amountCents) : ""}</span>
               <span className="asset-rec__actions">
                 {r.ref && <span className="text-tertiary" style={{ fontSize: 11.5 }} title="Écrit dans Finances">Finances ✓</span>}
                 {canWrite && canPost && !r.ref && !!r.amountCents && <RetryPost spaceId={spaceId} assetId={asset.id} rec={r} />}

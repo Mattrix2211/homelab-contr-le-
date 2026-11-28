@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import { useAuth } from "../store/auth";
 import { useHouseholds } from "../api/hooks";
 import { useAppearance } from "../lib/appearance";
+import { Icon, NAV_ICONS } from "../lib/navIcons";
 import { GROUP_LABELS, visibleNav, type NavGroup } from "../lib/nav";
 
 const GROUP_ORDER: NavGroup[] = ["home", "modules", "homelab", "system"];
@@ -38,7 +39,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () =
                   onClick={onNavigate}
                   className={({ isActive }) => `sidebar__link${isActive ? " active" : ""}`}
                 >
-                  {item.label}
+                  {NAV_ICONS[item.id] && <Icon d={NAV_ICONS[item.id]} size={18} />}{item.label}
                 </NavLink>
               ))}
             </div>

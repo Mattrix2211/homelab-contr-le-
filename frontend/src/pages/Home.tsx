@@ -76,7 +76,7 @@ function Household() {
         </div>
       ) : (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {enabled.map((m) => <span key={m.id} className="mono" style={{ fontSize: 12 }}>{m.label}</span>)}
+          {enabled.map((m) => <span key={m.id} className="num" style={{ fontSize: 12 }}>{m.label}</span>)}
         </div>
       )}
     </>
@@ -123,9 +123,9 @@ function FinanceUpcoming() {
     <div className="row-list">
       {up.map((u, i) => (
         <div className="row" key={i}>
-          <span className="mono" style={{ width: 64, fontSize: 12 }}>{formatDay(u.date)}</span>
+          <span className="num" style={{ width: 64, fontSize: 12 }}>{formatDay(u.date)}</span>
           <span className="row__primary">{u.name}</span>
-          <span className="mono" style={{ color: u.amount < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(u.amount)}</span>
+          <span className="num" style={{ color: u.amount < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(u.amount)}</span>
         </div>
       ))}
     </div>
@@ -146,7 +146,7 @@ function TasksWidget() {
         <div><div className="stat">{ov?.today ?? 0}</div><div className="stat__label">aujourd’hui</div></div>
         <div><div className="stat">{ov?.next7 ?? 0}</div><div className="stat__label">7 prochains jours</div></div>
       </div>
-      {next.length > 0 && <div className="row-list" style={{ marginTop: 10 }}>{next.map((t) => <div className="row" key={t.id}><span className="row__primary">{t.title}</span>{t.dueDate && <span className="mono" style={{ fontSize: 12 }}>{formatDay(t.dueDate)}</span>}</div>)}</div>}
+      {next.length > 0 && <div className="row-list" style={{ marginTop: 10 }}>{next.map((t) => <div className="row" key={t.id}><span className="row__primary">{t.title}</span>{t.dueDate && <span className="num" style={{ fontSize: 12 }}>{formatDay(t.dueDate)}</span>}</div>)}</div>}
       <p style={{ marginTop: 10 }}><Link to="/organisation">Ouvrir les tâches →</Link></p>
     </>
   );

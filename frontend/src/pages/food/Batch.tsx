@@ -31,7 +31,7 @@ export function Batch({ h, canWrite }: { h: string; canWrite: boolean }) {
                 <div className="row stock-row" key={b.id}>
                   <span className="row__primary stock-row__name">{b.name}<div className="row__secondary">{b.location === "fridge" ? "Frigo" : "Congélateur"} · préparé le {formatDay(b.preparedOn)} · à consommer avant le {formatDay(b.expiresOn)}{b.location === "freezer" && b.status === "soon" ? " · pensez à le sortir la veille" : ""}</div></span>
                   <span className={`status-badge status-badge--${st.css}`}><span className="status-badge__dot" />{st.label}</span>
-                  <span className="mono stock-row__qty">{b.count} plat(s)</span>
+                  <span className="num stock-row__qty">{b.count} plat(s)</span>
                   {canWrite && (
                     <span style={{ display: "flex", gap: 6 }}>
                       <button className="btn btn--sm btn--primary" disabled={m.take.isPending} aria-label={`Prendre un plat ${b.name}`} onClick={() => m.take.mutate({ batchId: b.id }, { onSuccess: () => push("success", `${b.name} : 1 plat pris`), onError: fail })}>−1</button>

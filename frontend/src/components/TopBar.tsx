@@ -13,12 +13,12 @@ export function TopBar({
 
   return (
     <header className="topbar">
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div className="topbar__left">
         <button className="btn btn--ghost btn--sm" onClick={onToggleSidebar} aria-label="Afficher/masquer la navigation">
           ☰
         </button>
         <button className="topbar__search" onClick={onOpenPalette}>
-          <span>Rechercher machines, services, conteneurs…</span>
+          <span>Rechercher…</span>
           <kbd>Ctrl K</kbd>
         </button>
       </div>

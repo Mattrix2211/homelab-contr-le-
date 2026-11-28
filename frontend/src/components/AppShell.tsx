@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { BottomNav } from "./BottomNav";
 import { CommandPalette } from "./CommandPalette";
 import { useLiveSnapshot } from "../api/hooks";
 import { useApplyAppearance } from "../lib/appearance";
@@ -31,6 +32,7 @@ export function AppShell() {
         <TopBar onOpenPalette={() => setPaletteOpen(true)} onToggleSidebar={() => setSidebarOpen((o) => !o)} />
         <main id="main" tabIndex={-1} style={{ display: "contents" }}><Outlet /></main>
       </div>
+      <BottomNav onMore={() => setSidebarOpen(true)} />
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
   );

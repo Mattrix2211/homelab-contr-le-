@@ -28,7 +28,7 @@ export function Shopping({ h, canWrite }: { h: string; canWrite: boolean }) {
         <input type="checkbox" checked={i.done} disabled={!canWrite} onChange={(e) => m.setDone.mutate({ id: i.id, done: e.target.checked }, { onError: fail })} aria-label={`${i.name} acheté`} />
         <span>{i.name}{!i.productId && <div className="row__secondary">Hors catalogue</div>}</span>
       </label>
-      <span className="mono">{fmtAmount(i.amount)} {i.unit}</span>
+      <span className="num">{fmtAmount(i.amount)} {i.unit}</span>
       {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Retirer ${i.name}`} onClick={() => m.removeShopping.mutate(i.id, { onError: fail })}>Retirer</button>}
     </div>
   );

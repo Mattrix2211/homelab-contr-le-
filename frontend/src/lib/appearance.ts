@@ -28,11 +28,21 @@ export function resolveTheme(choice: ThemeChoice): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+// WCAG relative luminance: dark text on light accents, white text on dark accents
+function onAccent(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return "#ffffff";
+  const ch = [0, 2, 4].map((i) => { const v = parseInt(m[1].slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  return L > 0.4 ? "#0b0f14" : "#ffffff";
+}
+
 export function applyAppearance(a: Appearance) {
   const root = document.documentElement;
   root.setAttribute("data-theme", resolveTheme(a.theme));
   root.setAttribute("data-density", a.density);
   root.style.setProperty("--accent", a.accent);
+  root.style.setProperty("--color-on-accent", onAccent(a.accent)); // readable text on accent buttons whatever the chosen accent
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme: a.theme, accent: a.accent, density: a.density }));
   } catch {

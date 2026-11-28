@@ -64,7 +64,7 @@ export function Overview({ spaceId }: { spaceId: string }) {
         <div className="card">
           <div className="page__header" style={{ marginBottom: 8 }}>
             <div className="section-title">Prévision du solde · 6 mois</div>
-            {forecast && <span className="mono" style={{ fontSize: 13 }}>{formatEuro(forecast.balance)} aujourd’hui</span>}
+            {forecast && <span className="num" style={{ fontSize: 13 }}>{formatEuro(forecast.balance)} aujourd’hui</span>}
           </div>
           {forecast && (forecast.upcoming.length > 0 ? <ForecastChart forecast={forecast} /> : <EmptyState title="Pas d’échéances récurrentes" description="Ajoutez vos abonnements, loyers et salaires dans « Récurrents » pour obtenir une prévision." />)}
         </div>
@@ -74,9 +74,9 @@ export function Overview({ spaceId }: { spaceId: string }) {
             <div className="row-list">
               {forecast.upcoming.slice(0, 7).map((u, i) => (
                 <div className="row" key={i}>
-                  <span className="mono" style={{ width: 64, fontSize: 12 }}>{formatDay(u.date)}</span>
+                  <span className="num" style={{ width: 64, fontSize: 12 }}>{formatDay(u.date)}</span>
                   <span className="row__primary">{u.name}</span>
-                  <span className="mono" style={{ color: u.amount < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(u.amount)}</span>
+                  <span className="num" style={{ color: u.amount < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(u.amount)}</span>
                 </div>
               ))}
             </div>

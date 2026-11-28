@@ -32,7 +32,7 @@ function TaskRow({ spaceId, t, canWrite, projects }: { spaceId: string; t: OrgTa
           </div>
         </span>
       </label>
-      {t.dueDate && <span className="mono" style={{ fontSize: 12, color: dueTone(t) }}>{formatDay(t.dueDate)}</span>}
+      {t.dueDate && <span className="num" style={{ fontSize: 12, color: dueTone(t) }}>{formatDay(t.dueDate)}</span>}
       {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Supprimer ${t.title}`} onClick={() => setConfirm(true)}>Supprimer</button>}
       {confirm && <ConfirmModal title="Supprimer cette tâche ?" body={t.title} confirmLabel="Supprimer" critical onCancel={() => setConfirm(false)} onConfirm={() => m.deleteTask.mutate(t.id, { onSuccess: () => setConfirm(false), onError: fail })} />}
     </div>
@@ -92,7 +92,7 @@ function Projects({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
       <div className="grid grid--two">
         {data?.projects.map((p) => (
           <div className="card" key={p.id} style={{ display: "grid", gap: 8 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><strong>{p.name}</strong><span className="mono">{p.pct} %</span></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><strong>{p.name}</strong><span className="num">{p.pct} %</span></div>
             <div role="progressbar" aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Avancement de ${p.name}`} style={{ height: 8, background: "var(--color-border)", borderRadius: 4, overflow: "hidden" }}><div style={{ width: `${p.pct}%`, height: "100%", background: "var(--accent)" }} /></div>
             <div className="text-tertiary" style={{ fontSize: 12 }}>{p.tasksDone}/{p.tasks} tâches · {p.milestonesDone}/{p.milestones} jalons{p.dueDate ? ` · pour le ${formatDay(p.dueDate)}` : ""}{p.budgetCents ? ` · budget ${formatEuro(p.budgetCents)}` : ""}</div>
             <div className="row-list">
@@ -100,7 +100,7 @@ function Projects({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
                 <label className="row" key={x.id} style={{ gap: 10 }}>
                   <input type="checkbox" checked={!!x.doneAt} disabled={!canWrite} onChange={(e) => m.setMilestone.mutate({ id: x.id, done: e.target.checked }, { onError: fail })} aria-label={`${x.title} atteint`} />
                   <span className="row__primary" style={{ textDecoration: x.doneAt ? "line-through" : undefined }}>{x.title}</span>
-                  {x.dueDate && <span className="mono" style={{ fontSize: 12 }}>{formatDay(x.dueDate)}</span>}
+                  {x.dueDate && <span className="num" style={{ fontSize: 12 }}>{formatDay(x.dueDate)}</span>}
                 </label>
               ))}
             </div>

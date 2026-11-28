@@ -33,7 +33,7 @@ function Row({ h, item, canWrite }: { h: string; item: StockItem; canWrite: bool
         <div className="row__secondary">{item.location || "—"}{item.bestBefore ? ` · à consommer avant le ${formatDay(item.bestBefore)}` : ""}</div>
       </span>
       <span className={`status-badge status-badge--${st.css}`}><span className="status-badge__dot" />{st.label}</span>
-      <span className="mono stock-row__qty">{fmtAmount(item.amount)} {item.unit}</span>
+      <span className="num stock-row__qty">{fmtAmount(item.amount)} {item.unit}</span>
       {canWrite && <button className="btn btn--sm btn--ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Fermer" : "Gérer"}</button>}
       {open && (
         <div className="stock-row__edit">

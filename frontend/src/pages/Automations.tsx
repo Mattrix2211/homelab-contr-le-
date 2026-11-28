@@ -100,14 +100,14 @@ function FlowCard({ f, triggers, actions }: { f: Flow; triggers: TriggerDef[]; a
         <strong>{f.name}<div className="row__secondary">{f.spaceKind === "private" ? "Personnel" : "Commun"}{f.mine ? " · créée par vous" : ""}</div></strong>
         <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={f.enabled} disabled={!f.editable} onChange={(e) => m.toggle.mutate({ id: f.id, enabled: e.target.checked }, { onError: fail })} /> Active</label>
       </div>
-      <div style={{ fontSize: 13 }}><span className="mono" style={{ color: "var(--accent)" }}>SI</span> {t?.label ?? f.trigger.kind}{Object.keys(f.trigger.params).length ? ` (${Object.values(f.trigger.params).join(", ")})` : ""}<br /><span className="mono" style={{ color: "var(--accent)" }}>ALORS</span> {a?.label ?? f.action.kind}</div>
+      <div style={{ fontSize: 13 }}><span className="num" style={{ color: "var(--accent)" }}>SI</span> {t?.label ?? f.trigger.kind}{Object.keys(f.trigger.params).length ? ` (${Object.values(f.trigger.params).join(", ")})` : ""}<br /><span className="num" style={{ color: "var(--accent)" }}>ALORS</span> {a?.label ?? f.action.kind}</div>
       {f.lastStatus && <div className="text-tertiary" style={{ fontSize: 12 }}>Dernière exécution : {f.lastStatus}</div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button className="btn btn--sm btn--ghost" disabled={m.simulate.isPending} onClick={() => m.simulate.mutate(f.id, { onSuccess: (r) => push("info", r.wouldRun ? `Simulation : ${r.wouldRun} exécution(s) (ex. ${r.sample.slice(0, 2).join(", ")}). Rien n’a été modifié.` : "Simulation : rien à faire pour l’instant."), onError: fail })}>Tester (sans effet)</button>
         {f.editable && <button className="btn btn--sm btn--ghost" disabled={m.run.isPending} onClick={() => m.run.mutate(f.id, { onSuccess: (r) => push(r.error ? "error" : "success", r.error ? `Erreur : ${r.error}` : `${r.ran} exécution(s), ${r.skipped} déjà traitée(s)`), onError: fail })}>Exécuter maintenant</button>}
         {f.editable && <button className="btn btn--sm btn--ghost" onClick={() => setDel(true)}>Supprimer</button>}
       </div>
-      {f.recent.length > 0 && <details><summary className="text-tertiary" style={{ fontSize: 12, cursor: "pointer" }}>Historique récent</summary><div className="row-list">{f.recent.map((r, i) => <div className="row" key={i}><span className="row__primary">{r.message || r.status}</span><span className="mono" style={{ fontSize: 11 }}>{r.at}</span></div>)}</div></details>}
+      {f.recent.length > 0 && <details><summary className="text-tertiary" style={{ fontSize: 12, cursor: "pointer" }}>Historique récent</summary><div className="row-list">{f.recent.map((r, i) => <div className="row" key={i}><span className="row__primary">{r.message || r.status}</span><span className="num" style={{ fontSize: 11 }}>{r.at}</span></div>)}</div></details>}
       {del && <ConfirmModal title="Supprimer cette automatisation ?" body={f.name} confirmLabel="Supprimer" critical onCancel={() => setDel(false)} onConfirm={() => m.remove.mutate(f.id, { onSuccess: () => setDel(false), onError: fail })} />}
     </div>
   );

@@ -52,7 +52,7 @@ function TxRow({ spaceId, tx, canWrite }: { spaceId: string; tx: FinanceTx; canW
   }
   return (
     <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-      <span className="mono" style={{ width: 64, fontSize: 12 }}>{formatDay(tx.date)}</span>
+      <span className="num" style={{ width: 64, fontSize: 12 }}>{formatDay(tx.date)}</span>
       <span className="row__primary">
         {tx.starting ? "Solde initial" : tx.transfer ? `Virement · ${tx.payee || ""}` : tx.payee || "—"}
         {tx.notes && <div className="row__secondary">{tx.notes}</div>}
@@ -64,7 +64,7 @@ function TxRow({ spaceId, tx, canWrite }: { spaceId: string; tx: FinanceTx; canW
       ) : (
         <span className="text-tertiary" style={{ fontSize: 12 }}>{tx.category ? catName.get(tx.category) : "Non catégorisée"}</span>
       )}
-      <span className="mono" style={{ minWidth: 90, textAlign: "right", color: tone(tx.amount) }}>{formatEuro(tx.amount)}</span>
+      <span className="num" style={{ minWidth: 90, textAlign: "right", color: tone(tx.amount) }}>{formatEuro(tx.amount)}</span>
       {canWrite && !tx.starting && (
         <>
           <button className="btn btn--sm btn--ghost" aria-label={`Modifier ${tx.payee}`} onClick={() => setEditing(true)}>Modifier</button>
@@ -104,8 +104,8 @@ export function Transactions({ spaceId, canWrite }: { spaceId: string; canWrite:
         <div className="page__header" style={{ marginBottom: 8 }}>
           <div className="section-title">Comptes</div>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-            <span><span className="stat__label">Budget </span><strong className="mono">{formatEuro(total)}</strong></span>
-            {accounts.some((a) => a.offbudget) && <span><span className="stat__label">Épargne </span><strong className="mono">{formatEuro(savings)}</strong></span>}
+            <span><span className="stat__label">Budget </span><strong className="num">{formatEuro(total)}</strong></span>
+            {accounts.some((a) => a.offbudget) && <span><span className="stat__label">Épargne </span><strong className="num">{formatEuro(savings)}</strong></span>}
           </div>
         </div>
         {accounts.length === 0 ? <EmptyState title="Aucun compte" description={canWrite ? "Ajoutez un compte ci-dessous, ou importez un relevé." : "Aucun compte dans cet espace."} /> : (
@@ -113,7 +113,7 @@ export function Transactions({ spaceId, canWrite }: { spaceId: string; canWrite:
             {accounts.map((a) => (
               <button key={a.id} className="row" style={{ textAlign: "left", cursor: "pointer", background: current?.id === a.id ? "var(--tint-signal)" : undefined }} onClick={() => setSelected(a.id)}>
                 <span className="row__primary">{a.name}{a.offbudget ? " · épargne" : ""}</span>
-                <span className="mono" style={{ color: tone(a.balance) }}>{formatEuro(a.balance)}</span>
+                <span className="num" style={{ color: tone(a.balance) }}>{formatEuro(a.balance)}</span>
               </button>
             ))}
           </div>
@@ -204,14 +204,14 @@ export function Recurring({ spaceId, canWrite }: { spaceId: string; canWrite: bo
       <div className="card">
         <div className="page__header" style={{ marginBottom: 8 }}>
           <div className="section-title">Abonnements, contrats et revenus récurrents</div>
-          {data && <span className="mono" style={{ fontSize: 13 }}>≈ {formatEuro(data.monthlyCommitmentsCents)} / mois</span>}
+          {data && <span className="num" style={{ fontSize: 13 }}>≈ {formatEuro(data.monthlyCommitmentsCents)} / mois</span>}
         </div>
         {list.length === 0 ? <EmptyState title="Aucun élément récurrent" description="Ajoutez vos abonnements, loyers, assurances et salaires : ils alimentent la prévision du solde." /> : (
           <div className="row-list">
             {list.map((s) => (
               <div className="row" key={s.id} style={{ flexWrap: "wrap", gap: 8 }}>
                 <span className="row__primary">{s.name}<div className="row__secondary">{KIND_LABEL[s.kind]} · tous les {s.interval > 1 ? `${s.interval} ` : ""}{FREQ[s.frequency]} · prochaine le {formatDay(s.nextDate)} · {s.account}</div></span>
-                <span className="mono" style={{ color: tone(s.amount) }}>{formatEuro(s.amount)}</span>
+                <span className="num" style={{ color: tone(s.amount) }}>{formatEuro(s.amount)}</span>
                 {s.amount < 0 && <span className="text-tertiary mono" style={{ fontSize: 12 }}>{formatEuro(s.yearlyCostCents)} / an</span>}
                 {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Supprimer ${s.name}`} onClick={() => m.deleteSchedule.mutate(s.id, { onError: fail })}>Supprimer</button>}
               </div>
@@ -269,7 +269,7 @@ export function Goals({ spaceId, canWrite }: { spaceId: string; canWrite: boolea
             {savings.map((g) => (
               <div key={g.id}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
-                  <strong>{g.name}</strong><span className="mono">{formatEuro(g.currentCents)} / {formatEuro(g.targetCents)} · {g.pct} %</span>
+                  <strong>{g.name}</strong><span className="num">{formatEuro(g.currentCents)} / {formatEuro(g.targetCents)} · {g.pct} %</span>
                 </div>
                 <Bar pct={g.pct} />
                 <div className="text-tertiary" style={{ fontSize: 12, marginTop: 4, display: "flex", gap: 12 }}>
@@ -307,7 +307,7 @@ export function Goals({ spaceId, canWrite }: { spaceId: string; canWrite: boolea
               return (
                 <div key={g.id}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
-                    <strong>{g.name}</strong><span className="mono">{formatEuro(g.monthlyPaymentCents)} / mois</span>
+                    <strong>{g.name}</strong><span className="num">{formatEuro(g.monthlyPaymentCents)} / mois</span>
                   </div>
                   <Bar pct={pct} />
                   <div className="text-tertiary" style={{ fontSize: 12, marginTop: 4, display: "flex", gap: 12, flexWrap: "wrap" }}>

@@ -58,10 +58,10 @@ function Value({ e }: { e: HomeDashEntity }) {
   if (warn && e.status !== "stale") return <span className={`status-badge status-badge--${warn.css}`}><span className="status-badge__dot" />{warn.label}</span>;
   const stale = warn ? <span className={`status-badge status-badge--${warn.css}`} title={`Dernière mesure ${ago(e.lastUpdated)}`}><span className="status-badge__dot" />{warn.label}</span> : null;
   if (e.kind === "climate")
-    return <span className="mono">{e.current !== null ? `${fmtNum(e.current)} °C` : "—"}<span className="text-tertiary"> · consigne {e.target !== null ? `${fmtNum(e.target)} °C` : "—"}</span></span>;
+    return <span className="num">{e.current !== null ? `${fmtNum(e.current)} °C` : "—"}<span className="text-tertiary"> · consigne {e.target !== null ? `${fmtNum(e.target)} °C` : "—"}</span></span>;
   if (["temperature", "humidity", "power", "energy", "sensor"].includes(e.kind))
-    return <span className="home-value">{stale}<span className="mono">{e.value !== null ? `${fmtNum(e.value)} ${e.unit}`.trim() : "—"}</span></span>;
-  if (e.kind === "cover") return <span className="mono">{STATE_FR[e.state ?? ""] ?? e.state ?? "—"}{e.position !== null ? ` · ${Math.round(e.position)} %` : ""}</span>;
+    return <span className="home-value">{stale}<span className="num">{e.value !== null ? `${fmtNum(e.value)} ${e.unit}`.trim() : "—"}</span></span>;
+  if (e.kind === "cover") return <span className="num">{STATE_FR[e.state ?? ""] ?? e.state ?? "—"}{e.position !== null ? ` · ${Math.round(e.position)} %` : ""}</span>;
   if (e.kind === "scene") return <span className="text-tertiary">Scène</span>;
   return <span className={`status-badge status-badge--${e.state === "on" ? "online" : "unknown"}`}><span className="status-badge__dot" />{STATE_FR[e.state ?? ""] ?? e.state ?? "—"}</span>;
 }
@@ -86,7 +86,7 @@ export function Dashboard({ h, canWrite, canConfigure, onConfigure }: { h: strin
       {alerts.length > 0 && (
         <div className="card card--status-warning" role="status" aria-label="Alertes de seuil">
           <div className="section-title">Alertes · {alerts.length}</div>
-          {alerts.map((a) => <div key={a.ruleId} className="row"><span className="row__primary">{a.label}</span><span className="mono">{fmtNum(a.value)} {a.unit} {a.op === "lt" ? "<" : ">"} {fmtNum(a.threshold)}</span></div>)}
+          {alerts.map((a) => <div key={a.ruleId} className="row"><span className="row__primary">{a.label}</span><span className="num">{fmtNum(a.value)} {a.unit} {a.op === "lt" ? "<" : ">"} {fmtNum(a.threshold)}</span></div>)}
         </div>
       )}
       <div className="grid home-rooms">
