@@ -10,11 +10,13 @@ envget() { [ -f "$ENVF" ] && grep -E "^$1=" "$ENVF" | tail -1 | cut -d= -f2- || 
 init_compose() {
   [ -f "$ENVF" ] || die "$ENVF not found (run scripts/install.sh first)"
   PROJECT="$(envget COMPOSE_PROJECT_NAME)"; PROJECT="${PROJECT:-master-dashboard}"
-  PROFILE_ARGS=""
+  PROFILE_ARGS=""; FILE_ARGS=""
+  # Optional overlay: attach the web container to the network of an existing reverse proxy (NPM in Docker)
+  [ -z "$(envget PROXY_NETWORK)" ] || FILE_ARGS="-f docker-compose.yml -f docker-compose.proxy-network.yml"
   for p in $(echo "$(envget COMPOSE_PROFILES)" | tr ',' ' '); do PROFILE_ARGS="$PROFILE_ARGS --profile $p"; done
 }
 # shellcheck disable=SC2086
-dc() { docker compose --env-file "$ENVF" -p "$PROJECT" $PROFILE_ARGS "$@"; }
+dc() { docker compose --env-file "$ENVF" $FILE_ARGS -p "$PROJECT" $PROFILE_ARGS "$@"; }
 
 public_url() {
   local u; u="$(envget PUBLIC_URL)"

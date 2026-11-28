@@ -5,6 +5,7 @@
 #   scripts/install.sh                          HTTP on :8080
 #   scripts/install.sh --port 18080 --project md-beta        isolated beta install (own containers, network and volumes)
 #   scripts/install.sh --proxy https://dash.example.org      behind YOUR reverse proxy (Nginx Proxy Manager...): HTTP on 127.0.0.1:8080
+#   scripts/install.sh --proxy https://dash.example.org --proxy-network npm_default   ... and join the Docker network of NPM running in a container
 #   scripts/install.sh --https dash.home.lan [--acme you@example.org]      HTTPS through the optional Caddy profile
 #   scripts/install.sh --docker-agent --agent-scope "app-*,media-*"        enable Docker control, limited to these container names
 #   scripts/install.sh --demo                   isolated demo (own project/env file/port 18080) with fictional data
@@ -14,13 +15,14 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib.sh
 . scripts/lib.sh
 
-HTTPS_HOST=""; ACME=""; FORCE=0; PORT=""; BIND=""; PROXY_URL=""; AGENT=0; SCOPE=""; DEMO=0; HTTP_PORT=""; HTTPS_PORT=""; PROJECT_OPT=""
+HTTPS_HOST=""; ACME=""; FORCE=0; PORT=""; BIND=""; PROXY_URL=""; AGENT=0; SCOPE=""; DEMO=0; HTTP_PORT=""; HTTPS_PORT=""; PROJECT_OPT=""; PROXY_NET=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --https) HTTPS_HOST="${2:?--https needs a host name}"; shift 2 ;;
     --acme) ACME="${2:?--acme needs an e-mail}"; shift 2 ;;
     --proxy) PROXY_URL="${2:?--proxy needs the public URL (https://...)}"; shift 2 ;;
     --port) PORT="${2:?}"; shift 2 ;;
+    --proxy-network) PROXY_NET="${2:?--proxy-network needs the Docker network name of your reverse proxy}"; shift 2 ;;
     --bind) BIND="${2:?}"; shift 2 ;;
     --http-port) HTTP_PORT="${2:?}"; shift 2 ;;
     --https-port) HTTPS_PORT="${2:?}"; shift 2 ;;
@@ -30,11 +32,12 @@ while [ $# -gt 0 ]; do
     --agent-scope) SCOPE="${2:?--agent-scope needs container name patterns}"; shift 2 ;;
     --demo) DEMO=1; shift ;;
     --force) FORCE=1; shift ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
 [ -z "$HTTPS_HOST" ] || [ -z "$PROXY_URL" ] || die "--https (Caddy) and --proxy (your own reverse proxy) are mutually exclusive"
+[ -z "$PROXY_NET" ] || [ -n "$PROXY_URL" ] || die "--proxy-network needs --proxy <public URL>"
 if [ "$AGENT" = 1 ]; then
   [ -n "$SCOPE" ] || die "--docker-agent needs --agent-scope (explicit container name patterns; a bare * is refused)"
   case ",$SCOPE," in *,\*,*) die "--agent-scope '*' is refused: name the containers the agent may act on" ;; esac
@@ -47,6 +50,7 @@ if [ "$DEMO" = 1 ]; then
 fi
 need docker; docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required"
 need curl
+[ -z "$PROXY_NET" ] || docker network inspect "$PROXY_NET" >/dev/null 2>&1 || die "Docker network '$PROXY_NET' not found (docker network ls ; NPM's network is usually <npm-project>_default)"
 rand_hex() { if command -v openssl >/dev/null 2>&1; then openssl rand -hex "$1"; else head -c "$1" /dev/urandom | od -An -tx1 | tr -d ' \n'; fi; }
 
 GENERATED_PW=""
@@ -86,6 +90,7 @@ else
     else
       echo "DOCKER_ENABLED=false"; echo "AGENT_KEY="
     fi
+    [ -z "$PROXY_NET" ] || echo "PROXY_NETWORK=${PROXY_NET}"
     [ -z "$PROFILES" ] || echo "COMPOSE_PROFILES=${PROFILES}"
   } > "$ENVF"
   chmod 600 "$ENVF"
@@ -120,6 +125,9 @@ fi
 
 echo ""
 echo "Master Dashboard is installed and verified: ${URL}   (project: ${PROJECT}, env file: ${ENVF})"
+if [ -n "$(envget PROXY_NETWORK)" ]; then
+  echo "Nginx Proxy Manager (Docker): Proxy Host -> scheme http, forward host ${PROJECT}-web, port 80, Websockets Support ON, SSL: certificate + Force SSL."
+fi
 if [ -n "$GENERATED_PW" ]; then
   echo "Sign in with  $(envget ADMIN_EMAIL)  /  ${GENERATED_PW}   (stored in ${ENVF}, mode 600) — change it at first login: Settings > Password."
 fi

@@ -15,14 +15,34 @@ scripts/install.sh                       # HTTP sur http://localhost:8080
 |---|---|
 | Installation bêta isolée (conteneurs, réseau et volumes propres) | `scripts/install.sh --project md-beta --port 18080 --env-file .env.beta` |
 | Démonstration (données fictives, projet et fichier d'environnement séparés) | `scripts/install.sh --demo` |
-| Derrière **votre** reverse proxy (Nginx Proxy Manager…) | `scripts/install.sh --proxy https://dash.exemple.org` |
+| Derrière **votre** reverse proxy (Nginx Proxy Manager…) | `scripts/install.sh --proxy https://dash.exemple.org` (NPM en conteneur : ajouter `--proxy-network <réseau NPM>`) |
 | HTTPS intégré (Caddy, facultatif) | `scripts/install.sh --https dash.home.lan` (`--acme vous@exemple.org` pour Let's Encrypt, `--http-port/--https-port` pour changer les ports) |
 | Contrôle Docker (désactivé par défaut) | `scripts/install.sh --docker-agent --agent-scope "app-*,media-*"` |
 
 ## Nginx Proxy Manager (ou tout reverse proxy existant)
-`--proxy <URL publique>` : l'application écoute sur `127.0.0.1:<port>` (changer avec `--bind`), les cookies sont `Secure` si l'URL est en HTTPS,
-l'origine CORS est l'URL publique. Dans NPM : *Proxy Host* → domaine public, `http`, hôte `127.0.0.1` (ou l'IP du serveur si `--bind 0.0.0.0`),
-port choisi, **Websockets Support** activé, onglet SSL : certificat + *Force SSL*. Aucune autre configuration.
+Installation isolée (projet, réseau, volumes et fichier d'environnement propres ; rien n'est partagé avec NPM) :
+```bash
+scripts/install.sh --proxy https://dash.exemple.org --project md-beta --port 18080 --env-file .env.beta
+```
+L'application écoute alors sur `127.0.0.1:18080` seulement ; cookies `Secure` (URL HTTPS) ; origine CORS = URL publique ; Caddy n'est pas démarré.
+
+**NPM installé directement sur l'hôte** — *Proxy Host* : domaine public, schéma `http`, hôte `127.0.0.1`, port `18080`.
+
+**NPM dans un conteneur Docker** (cas courant) — `127.0.0.1` désigne alors le conteneur NPM, pas l'hôte. Deux options :
+1. *Recommandée* : rejoindre le réseau Docker de NPM ; aucun port hôte n'est exposé à NPM, et le réseau applicatif reste privé (seul le conteneur web est visible) :
+   ```bash
+   docker network ls                    # repérer le réseau de NPM, souvent <dossier-npm>_default
+   scripts/install.sh --proxy https://dash.exemple.org --proxy-network npm_default --project md-beta --port 18080 --env-file .env.beta
+   ```
+   *Proxy Host* : schéma `http`, hôte **`md-beta-web`** (`<projet>-web`), port **80**.
+2. Sans réseau partagé : `--bind 0.0.0.0` puis hôte = IP LAN du serveur (ou passerelle Docker, ex. `172.17.0.1`), port `18080` ; pare-feu à restreindre.
+
+Dans les deux cas, côté NPM : **Websockets Support** activé ; onglet SSL : certificat + *Force SSL* (+ HTTP/2). Rien d'autre à configurer : en-têtes `X-Forwarded-*` pris en charge.
+Vérifier ensuite : `scripts/smoke.sh --env-file .env.beta --url https://dash.exemple.org`. Désinstaller sans toucher à NPM :
+`docker compose --env-file .env.beta -p md-beta down` (ajouter `-v` pour supprimer aussi les données de cette installation).
+
+Qualifié en CI : installation derrière proxy (loopback, cookies, CORS) et réseau partagé (un conteneur du réseau « proxy » résout `<projet>-web`, atteint l'application et l'API ; le backend n'y est pas exposé).
+**Non qualifié** : une instance NPM réelle (interface et certificats) — à vérifier à la recette.
 
 ## Agent Docker (limité et explicite)
 Absent d'une installation par défaut. Avec `--docker-agent`, un **périmètre de noms de conteneurs est obligatoire** (`*` seul est refusé) ; seul ce

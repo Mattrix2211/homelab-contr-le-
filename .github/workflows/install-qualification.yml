@@ -74,6 +74,19 @@ jobs:
           grep -q '^CORS_ORIGIN=https://dash.example.test' .env.proxy
           ! ss -ltn | grep -E '0\.0\.0\.0:18084|\*:18084'
 
+      - name: "Stage 4b - NPM-in-Docker style: join the proxy's Docker network, reach the app by name (no host port needed)"
+        run: |
+          docker network create npmtest
+          scripts/install.sh --proxy https://dash2.example.test --proxy-network npmtest --project mdci-npm --port 18085 --env-file .env.npm
+          grep -q '^PROXY_NETWORK=npmtest' .env.npm
+          # a container on the proxy's network (what NPM is) resolves the alias and reaches app + API + websocket upgrade path
+          docker run --rm --network npmtest curlimages/curl:8.10.1 -fsS http://mdci-npm-web/api/health
+          docker run --rm --network npmtest curlimages/curl:8.10.1 -fsS -o /dev/null -w 'index %{http_code}\n' http://mdci-npm-web/
+          # update/rollback helpers keep working with the overlay
+          scripts/smoke.sh --env-file .env.npm --url http://127.0.0.1:18085
+          # the app network stays private: the proxy network does NOT reach the backend directly
+          if docker run --rm --network npmtest curlimages/curl:8.10.1 -fsS -m 3 http://backend:4000/api/health; then echo "backend exposed on the proxy network"; exit 1; fi
+
       - name: "Stage 5 - Docker agent on FICTIONAL containers only"
         run: |
           for n in mdtest-a mdtest-b other-x; do docker run -d --name "$n" alpine:3.20 sleep 3600 >/dev/null; done
@@ -106,11 +119,12 @@ jobs:
       - name: Cleanup
         if: always()
         run: |
-          for pr in master-dashboard-demo mdci-https mdci-proxy mdci-agent; do
+          for pr in master-dashboard-demo mdci-https mdci-proxy mdci-npm mdci-agent; do
             docker ps -aq --filter "label=com.docker.compose.project=$pr" | xargs -r docker rm -f
             docker volume ls -q --filter "label=com.docker.compose.project=$pr" | xargs -r docker volume rm
           done
           docker rm -f mdtest-a mdtest-b other-x 2>/dev/null || true
+          docker network rm npmtest 2>/dev/null || true
 
   food:
     runs-on: ubuntu-latest
@@ -124,8 +138,8 @@ jobs:
       - name: Start the OFFICIAL Grocy and Mealie images (fictional data only)
         run: |
           docker network create mdfood
-          docker run -d --name grocy --network mdfood -p 18081:80 -e PUID=1000 -e PGID=1000 -e TZ=Etc/UTC lscr.io/linuxserver/grocy:latest
-          docker run -d --name mealie --network mdfood -p 19000:9000 -e ALLOW_SIGNUP=false -e BASE_URL=http://mealie:9000 ghcr.io/mealie-recipes/mealie:v2.8.0
+          docker run -d --name grocy --network mdfood -p 18081:80 -e PUID=1000 -e PGID=1000 -e TZ=Etc/UTC lscr.io/linuxserver/grocy:4.7.1-ls352@sha256:ef5ea5094aa2ed32df74528c4bdd94713679038c97add02045d881550c2a59a8
+          docker run -d --name mealie --network mdfood -p 19000:9000 -e ALLOW_SIGNUP=false -e BASE_URL=http://mealie:9000 ghcr.io/mealie-recipes/mealie:v2.8.0@sha256:63aef46d90975d9cf9c0fdb9399fc2fe36acd222e1db6be99c504b9ccdbee967
           for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:18081/login && break; sleep 3; done
           for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:19000/api/app/about && break; sleep 3; done
           curl -fsS http://127.0.0.1:19000/api/app/about; echo

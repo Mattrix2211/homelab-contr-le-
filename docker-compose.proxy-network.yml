@@ -1,0 +1,15 @@
+# Optional overlay (scripts/install.sh --proxy-network <name>): also attach the web container to the Docker network
+# of YOUR reverse proxy (Nginx Proxy Manager running in a container). The proxy then reaches it by name — no host port needed:
+#   NPM Proxy Host -> http  /  <project>-web  /  port 80
+services:
+  frontend:
+    networks:
+      hcc-net: {}
+      proxy-net:
+        aliases:
+          - ${COMPOSE_PROJECT_NAME:-master-dashboard}-web
+
+networks:
+  proxy-net:
+    name: ${PROXY_NETWORK}
+    external: true
