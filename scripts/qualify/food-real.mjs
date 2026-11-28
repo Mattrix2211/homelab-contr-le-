@@ -59,7 +59,7 @@ async function grocy() {
   // createProduct (food.ts) : exactly our payload
   const pid = await step("POST /api/objects/products (payload createProduct)", async () => {
     const r = await gr("POST", "/api/objects/products", { name: `Lait ${tag}`, location_id: locId, qu_id_stock: quId, qu_id_purchase: quId, qu_id_consume: quId, qu_id_price: quId, min_stock_amount: 2 });
-    return { ok: r.status === 200 && Number.isInteger(r.data?.created_object_id), note: `status ${r.status}; ${JSON.stringify(r.data)}`, value: r.data?.created_object_id };
+    return { ok: r.status === 200 && Number.isInteger(Number(r.data?.created_object_id)), note: `status ${r.status}; ${JSON.stringify(r.data)} (created_object_id: ${typeof r.data?.created_object_id}${typeof r.data?.created_object_id === "string" ? " <-- DIFFERENCE: STRING, our code casts it `as number` (food.ts createProduct/addShopping)" : ""})`, value: Number(r.data?.created_object_id) };
   });
   if (!pid) return console.log("  (suite Grocy interrompue : produit non créé)");
   created.products.push(pid);
@@ -71,7 +71,7 @@ async function grocy() {
   const bc = `3${Date.now().toString().slice(-12)}`;
   await step("POST /api/objects/product_barcodes", async () => {
     const r = await gr("POST", "/api/objects/product_barcodes", { product_id: pid, barcode: bc });
-    return { ok: r.status === 200 && Number.isInteger(r.data?.created_object_id), note: `status ${r.status}; ${JSON.stringify(r.data)}` };
+    return { ok: r.status === 200 && Number.isInteger(Number(r.data?.created_object_id)), note: `status ${r.status}; ${JSON.stringify(r.data)}` };
   });
 
   await step("GET /api/stock/products/by-barcode/{code} (connu, produit sans stock)", async () => {
@@ -102,9 +102,9 @@ async function grocy() {
   });
   await step("GET /api/stock/volatile?due_soon_days=0 : overdue_products / missing_products", async () => {
     const pid2 = (await gr("POST", "/api/objects/products", { name: `Riz ${tag}`, location_id: locId, qu_id_stock: quId, qu_id_purchase: quId, qu_id_consume: quId, qu_id_price: quId, min_stock_amount: 3 })).data?.created_object_id;
-    created.products.push(pid2);
+    created.products.push(Number(pid2));
     const v = await gr("GET", "/api/stock/volatile?due_soon_days=0");
-    const miss = v.data?.missing_products?.find?.((x) => x.id === pid2);
+    const miss = v.data?.missing_products?.find?.((x) => x.id === Number(pid2));
     return { ok: v.status === 200 && Array.isArray(v.data?.overdue_products) && !!miss, note: `keys ${Object.keys(v.data ?? {}).join(",")}; missing row (food.ts lit id + amount_missing): ${JSON.stringify(miss)}` };
   });
   await step("POST /api/stock/products/{id}/consume (spoiled:false)", async () => {
@@ -123,12 +123,12 @@ async function grocy() {
   // shopping_list
   const sid = await step("POST /api/objects/shopping_list (produit, shopping_list_id:1)", async () => {
     const r = await gr("POST", "/api/objects/shopping_list", { shopping_list_id: 1, amount: 2, product_id: pid });
-    return { ok: r.status === 200 && Number.isInteger(r.data?.created_object_id), note: `status ${r.status}; ${JSON.stringify(r.data)}`, value: r.data?.created_object_id };
+    return { ok: r.status === 200 && Number.isInteger(Number(r.data?.created_object_id)), note: `status ${r.status}; ${JSON.stringify(r.data)} (created_object_id: ${typeof r.data?.created_object_id}${typeof r.data?.created_object_id === "string" ? " <-- DIFFERENCE: STRING, our code casts it `as number` (food.ts createProduct/addShopping)" : ""})`, value: Number(r.data?.created_object_id) };
   });
   if (sid) created.shopping.push(sid);
   const sid2 = await step("POST /api/objects/shopping_list (ligne libre : note seule, sans product_id)", async () => {
     const r = await gr("POST", "/api/objects/shopping_list", { shopping_list_id: 1, amount: 1, note: `Sel ${tag}` });
-    return { ok: r.status === 200 && Number.isInteger(r.data?.created_object_id), note: `status ${r.status}; ${JSON.stringify(r.data).slice(0, 200)}`, value: r.data?.created_object_id };
+    return { ok: r.status === 200 && Number.isInteger(Number(r.data?.created_object_id)), note: `status ${r.status}; ${JSON.stringify(r.data).slice(0, 200)}`, value: Number(r.data?.created_object_id) };
   });
   if (sid2) created.shopping.push(sid2);
   await step("GET /api/objects/shopping_list : champs (product_id, amount, done, note)", async () => {
@@ -147,7 +147,7 @@ async function grocy() {
   });
   await step("DELETE d'une ligne déjà supprimée (receive() ignore seulement '404')", async () => {
     const r = await gr("DELETE", `/api/objects/shopping_list/${sid2}`);
-    return { ok: r.status === 404 || r.status === 204, note: `status ${r.status}; body ${JSON.stringify(r.data)?.slice(0, 160)}${r.status !== 404 ? "  <-- DIFFERENCE: receive() relancerait une erreur sur un DELETE répété (reprise)" : ""}` };
+    return { ok: r.status === 404, note: `status ${r.status}; body ${JSON.stringify(r.data)?.slice(0, 160)}${r.status !== 404 ? "  <-- DIFFERENCE: receive() n'ignore que '404' ; un DELETE répété lors d'une reprise échouerait" : ""}` };
   });
 
   // cleanup

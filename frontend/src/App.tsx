@@ -9,6 +9,9 @@ import { Food } from "./pages/Food";
 import { Organization } from "./pages/Organization";
 import { CalendarPage } from "./pages/Calendar";
 import { Automations } from "./pages/Automations";
+import { Vehicles } from "./pages/Vehicles";
+import { Pets } from "./pages/Pets";
+import { Property } from "./pages/Property";
 import { Household } from "./pages/Household";
 import { Infrastructure } from "./pages/Infrastructure";
 import { Services } from "./pages/Services";
@@ -45,6 +48,9 @@ export default function App() {
         <Route path="/organisation" element={<Organization />} />
         <Route path="/calendrier" element={<CalendarPage />} />
         <Route path="/automatisations" element={<Automations />} />
+        <Route path="/vehicules" element={<Vehicles />} />
+        <Route path="/animaux" element={<Pets />} />
+        <Route path="/immobilier" element={<Property />} />
         <Route path="/foyer" element={<Household />} />
         <Route path="/infrastructure" element={<Infrastructure />} />
         <Route path="/services" element={<Services />} />

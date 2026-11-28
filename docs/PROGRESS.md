@@ -34,6 +34,12 @@ l'intégration réelle). Rien ci-dessous n'est encore qualifié sur l'infrastruc
   les nouveaux modules ; exécution avec les droits *actuels* de l'auteur (désactivation + audit sinon), idempotence par clé
   (règle × occurrence × période), simulation sans effet, historique ; testé (6 cas). Les règles Homelab (service/hôte → action
   technique) restent dans leur moteur existant, réservé au périmètre technique complet.
+  jalons, budget et avancement, widget d'accueil ; espaces privé/commun ; testé (8 cas). **Calendrier Apple (CalDAV) : non
+  fait** — prochaine tranche (lecture d'abord).
+- **Véhicules / Animaux / Immobilier** : un seul moteur « actifs » (`engines/assets.ts`, migration 012, `/api/assets`), accès par
+  `canAccessSpace` avec le module du type d'actif ; métriques (consommation, coût/km, TCO, poids/tendance, rendement brut,
+  trésorerie nette), échéances (`assetDues` pour le calendrier Organisation), écriture optionnelle et idempotente dans
+  Finances ; UI mobile/clair/sombre ; testé (`tests/assets.test.ts`, 15 cas) ; seed et captures de démo (non régénérées).
 - **Galerie** : `docs/demo/` (captures réelles desktop/iPhone × sombre/clair) régénérable : `scripts/demo/seed.mjs` puis
   `scripts/demo/shots.mjs` (données fictives).
 
@@ -68,6 +74,10 @@ Aucun.
   « ré-attacher à un compte » depuis l'UI ; `finance_goals`/`finance_schedule_meta` ne sont pas purgés à l'archivage.
 - Organisation : les tâches/projets d'un espace privé supprimé restent en base, inaccessibles (pas de purge automatique) ;
   les rappels (`remind_days`) sont stockés mais pas encore diffusés en notification.
+- Actifs : pas de purge des actifs d'un espace privé supprimé ; un relevé publié dans Finances reste « pending » si le
+  processus s'arrête entre l'appel et l'écriture du marqueur (vérifier dans Finances) ; la transaction Finances n'est ni
+  modifiée ni supprimée avec le relevé ; `loanGoalId` accepté par l'API mais non exposé dans l'UI ; non branché au calendrier
+  Organisation (`assetDues` prêt, l'appelant doit filtrer par `canAccessSpace`) ; captures `docs/demo/` non régénérées.
 - Caméra iPhone : exige HTTPS (Safari) ; scanner testé en saisie manuelle et rendu, pas sur appareil réel.
 - Images Docker : construites par la CI uniquement ; migrations 004–009 additives, sauvegarder avant déploiement ;
   `AGENT_KEY` requis ; le worker financier embarque better-sqlite3 compilé sous Alpine.
