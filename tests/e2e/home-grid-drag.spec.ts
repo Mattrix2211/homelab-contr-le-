@@ -34,21 +34,22 @@ test('desktop: really drag and resize a widget, layout survives a reload; a phon
  await expect.poll(() => state.layout?.widgets.find(w => w.id === 'finance')?.x ?? -1).toBeGreaterThan(0);
  const moved = await box(page, 'Finances');
  expect(Math.abs(moved.x - before.x) + Math.abs(moved.y - before.y)).toBeGreaterThan(50);
+ await page.waitForTimeout(600); // the grid animates the drop: grab the handle only once it stopped moving
  // resize with the corner handle
  const fin = page.getByRole('region', { name: 'Finances' });
  const handle = (await fin.locator('.react-resizable-handle-se').boundingBox())!;
- const w0 = (await box(page, 'Finances')).width;
+ const h0 = (await box(page, 'Finances')).height; // grow DOWNWARDS: the widget may already touch the right edge after the drag
  await page.mouse.move(handle.x + 5, handle.y + 5); await page.mouse.down();
- await page.mouse.move(handle.x + 250, handle.y + 80, { steps: 10 }); await page.mouse.up();
- await expect.poll(async () => (await box(page, 'Finances')).width).toBeGreaterThan(w0 + 50);
- await expect.poll(() => state.layout?.widgets.find(w => w.id === 'finance')?.w ?? 0).toBeGreaterThan(4);
+ await page.mouse.move(handle.x + 5, handle.y + 160, { steps: 10 }); await page.mouse.up();
+ await expect.poll(async () => (await box(page, 'Finances')).height).toBeGreaterThan(h0 + 50);
+ await expect.poll(() => state.layout?.widgets.find(w => w.id === 'finance')?.h ?? 0).toBeGreaterThan(5);
  await page.getByRole('button', { name: 'Terminer' }).click();
  const saved = JSON.parse(JSON.stringify(state.layout));
  await page.waitForTimeout(500); // let the grid finish snapping before measuring
  const finBox = await box(page, 'Finances');
  await page.reload();
  await expect.poll(async () => Math.round((await box(page, 'Finances')).x)).toBe(Math.round(finBox.x));
- expect(Math.round((await box(page, 'Finances')).width)).toBe(Math.round(finBox.width));
+ expect(Math.round((await box(page, 'Finances')).height)).toBe(Math.round(finBox.height));
  // phone: reorder on a phone only changes mobileOrder
  const ph = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
  const mp = await setup(ph, state);

@@ -195,7 +195,7 @@ export function reconcile(saved: HomeWidgetPref[] | undefined): HomeWidgetPref[]
 function SetupCard() {
   const { data } = useSetupChecklist();
   const dismiss = useDismissSetup();
-  if (!data || data.dismissed || data.complete) return null;
+  if (!data?.items || data.dismissed || data.complete) return null;
   const done = data.items.filter((i) => i.done).length;
   return (
     <section className="card setup-card" aria-label="Premiers pas">
