@@ -23,6 +23,8 @@ Une case = un parcours à jouer **sur une installation réelle** (HTTPS pour l'i
   Actual Budget. Non qualifié : images officielles Grocy/Mealie, agent Docker sur un vrai démon, Proxmox/TrueNAS/AdGuard/NPM.
 - Pas d'essai WebKit/Safari automatisé (recette iPhone manuelle ci-dessus). Axe-core = contrôle partiel, pas une conformité WCAG.
 - Calendar Card Pro : composant amont non modifié ; un défaut ARIA amont connu (lignes du mois) subsiste.
-- Biens/véhicules/animaux : pas d'historique d'échéances ni de renouvellement automatique ; lien dépense ↔ finances à rapprocher à la main
-  en cas de plantage (`finance:pending`).
+- Biens/véhicules/animaux : « Fait » garde l'échéance dans l'historique et renouvelle (période optionnelle, sans doublon) ; l'écriture vers
+  Finances est idempotente et les écritures restées `finance:pending` après un plantage sont réconciliées automatiquement (avec les droits
+  *actuels* de l'auteur, abandon audité sinon). Une écriture déjà publiée n'est plus modifiable en montant/date, et sa suppression exige une
+  confirmation (la transaction Finances reste).
 - Lighthouse (laboratoire, émulation mobile) : voir `docs/PROGRESS.md` ; ce n'est pas une mesure en conditions réelles.
