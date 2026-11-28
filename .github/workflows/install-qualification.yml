@@ -129,15 +129,18 @@ jobs:
 
       - name: Create API credentials (default admin accounts of the fresh containers)
         run: |
-          J="$(mktemp)"
-          curl -sS -c "$J" -o /dev/null -d 'username=admin&password=admin' http://127.0.0.1:18081/login
-          curl -sS -b "$J" -o /dev/null http://127.0.0.1:18081/manageapikeys/new
-          GKEY="$(curl -sS -b "$J" http://127.0.0.1:18081/api/objects/api_keys | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1]["key"])')"
+          G=http://127.0.0.1:18081; J="$(mktemp)"
+          echo "grocy login -> $(curl -sS -c "$J" -o /dev/null -w '%{http_code}' -d 'username=admin&password=admin' $G/login)"
+          echo "new key page -> $(curl -sS -b "$J" -o /dev/null -w '%{http_code}' $G/manageapikeys/new)"
+          curl -sS -b "$J" -L -o /tmp/keys.html -w 'keys page -> %{http_code}\n' $G/manageapikeys
+          # Grocy API keys are 50 alphanumeric characters shown on the management page
+          GKEY="$(grep -oE '[A-Za-z0-9]{50}' /tmp/keys.html | head -1)"
+          test -n "$GKEY" || { echo "no Grocy API key found on the page"; head -c 600 /tmp/keys.html; exit 1; }
           T="$(curl -sS -d 'username=changeme@example.com&password=MyPassword' http://127.0.0.1:19000/api/auth/token | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')"
           MKEY="$(curl -sS -X POST -H "Authorization: Bearer $T" -H 'content-type: application/json' -d '{"name":"ci"}' http://127.0.0.1:19000/api/users/api-tokens | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
           echo "::add-mask::$GKEY"; echo "::add-mask::$MKEY"
           echo "GKEY=$GKEY" >> "$GITHUB_ENV"; echo "MKEY=$MKEY" >> "$GITHUB_ENV"
-          echo "Grocy version: $(curl -sS -H "GROCY-API-KEY: $GKEY" http://127.0.0.1:18081/api/system/info | python3 -c 'import json,sys; print(json.load(sys.stdin)["grocy_version"]["Version"])')"
+          echo "Grocy version: $(curl -sS -H "GROCY-API-KEY: $GKEY" $G/api/system/info | python3 -c 'import json,sys; print(json.load(sys.stdin)["grocy_version"]["Version"])')"
 
       - name: Contract script against the official images (API level)
         run: GROCY_URL=http://127.0.0.1:18081 GROCY_API_KEY="$GKEY" MEALIE_URL=http://127.0.0.1:19000 MEALIE_TOKEN="$MKEY" node scripts/qualify/food-real.mjs
