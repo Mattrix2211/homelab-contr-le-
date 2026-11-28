@@ -703,6 +703,8 @@ export interface HomeWidgetPref {
   id: string;
   visible: boolean;
   size: "s" | "m" | "l";
+  /** grid position/size (react-grid-layout, 12 columns); absent for layouts saved before the grid existed */
+  x?: number; y?: number; w?: number; h?: number;
 }
 export function useHomeLayout() {
   return useQuery({

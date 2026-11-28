@@ -95,5 +95,5 @@ export function CalendarCardPro(p: CalendarCardProProps) {
   }, []);
 
   if (failed) return <div role="alert" className="card" style={{ fontSize: 13 }}>Le composant calendrier n’a pas pu être chargé. Utilisez la vue classique.</div>;
-  return <div ref={host} className="ccp-host" style={THEME_VARS as React.CSSProperties} data-testid="calendar-card-pro" />;
+  return <div ref={host} className="ccp-host" style={{ ...(THEME_VARS as React.CSSProperties), ...(p.height === "100%" ? { height: "100%" } : {}) }} data-testid="calendar-card-pro" />;
 }

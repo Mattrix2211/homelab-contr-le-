@@ -128,6 +128,8 @@ describe('appearance and home layout preferences', () => {
     expect((await alice.put('/preferences/appearance', { ...ap, mobileNav: ['finance', 'food', 'calendar', 'pets'] })).status).toBe(400);
     expect((await alice.put('/preferences/appearance', { ...ap, mobileNav: ['finance', 'food', 'calendar'] })).status).toBe(200);
     expect((await alice.put('/preferences/appearance', ap)).status).toBe(200);
+    expect((await alice.put('/preferences/home-layout', { widgets: [{ id: 'tasks', visible: true, size: 'm', x: 0, y: 0, w: 6, h: 8 }] })).status).toBe(200);
+    expect((await alice.put('/preferences/home-layout', { widgets: [{ id: 'tasks', visible: true, size: 'm', x: 0, y: 0, w: 99, h: 8 }] })).status).toBe(400);
     const layout = { widgets: [{ id: 'alerts', visible: false, size: 'l' }] };
     expect((await alice.put('/preferences/home-layout', layout)).status).toBe(200);
     expect((await alice.get('/preferences/home-layout')).body.layout).toEqual(layout);

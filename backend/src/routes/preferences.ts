@@ -90,6 +90,10 @@ const homeLayoutSchema = z.object({
         id: z.string().min(1).max(40),
         visible: z.boolean(),
         size: z.enum(["s", "m", "l"]),
+        x: z.number().int().min(0).max(11).optional(),
+        y: z.number().int().min(0).max(500).optional(),
+        w: z.number().int().min(1).max(12).optional(),
+        h: z.number().int().min(1).max(40).optional(),
       })
     )
     .max(40),

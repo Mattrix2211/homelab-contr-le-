@@ -1,5 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import ReactGridLayout, { useContainerWidth } from "react-grid-layout";
+import "react-grid-layout/css/styles.css";
+import "react-resizable/css/styles.css";
+import { COLS, applyLayout, moveInOrder, readingOrder, resetLayout, toLayout } from "../lib/homeGrid";
 import { useCalendarPrefs, DEFAULT_CALENDAR_PREFS } from "../api/calendar";
 import { ProCalendar } from "../calendar/ProCalendar";
 import { useAlerts, useFinanceAccounts, useFinanceForecast, useFinanceSpaces, useFinanceStats, useHomeLayout, useHosts, useHouseholds, useServices, useSetHomeLayout, type HomeWidgetPref } from "../api/hooks";
@@ -161,7 +165,7 @@ function CalendarWidget() {
   if (!space) return isLoading ? null : <div style={{ fontSize: 13 }} className="text-secondary">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
   return (
     <>
-      <ProCalendar spaceId={space.spaceId} prefs={prefs ?? DEFAULT_CALENDAR_PREFS} view="list" toolbar={false} height="320px" />
+      <div style={{ height: "calc(100% - 30px)", minHeight: 160 }}><ProCalendar spaceId={space.spaceId} prefs={prefs ?? DEFAULT_CALENDAR_PREFS} view="list" toolbar={false} height="100%" /></div>
       <p style={{ marginTop: 6 }}><Link to="/calendrier">Ouvrir le calendrier →</Link></p>
     </>
   );
@@ -187,61 +191,82 @@ export function reconcile(saved: HomeWidgetPref[] | undefined): HomeWidgetPref[]
   return out;
 }
 
+function useNarrow(max = 700) {
+  const q = `(max-width: ${max}px)`;
+  const [n, setN] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => { const m = window.matchMedia(q); const f = () => setN(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, [q]);
+  return n;
+}
+
 export function Home() {
   const { user } = useAuth();
   const { data } = useHomeLayout();
   const save = useSetHomeLayout();
   const [editing, setEditing] = useState(false);
+  const narrow = useNarrow();
+  const { width, containerRef, mounted } = useContainerWidth();
   const widgets = reconcile(data?.layout?.widgets);
-
   const update = (next: HomeWidgetPref[]) => save.mutate(next);
-  const move = (i: number, d: -1 | 1) => {
-    const next = [...widgets];
-    const j = i + d;
-    if (j < 0 || j >= next.length) return;
-    [next[i], next[j]] = [next[j], next[i]];
-    update(next);
-  };
   const patch = (id: string, p: Partial<HomeWidgetPref>) => update(widgets.map((w) => (w.id === id ? { ...w, ...p } : w)));
+  const layout = useMemo(() => toLayout(widgets), [widgets]);
+  const visible = widgets.filter((w) => w.visible);
+  const hidden = widgets.filter((w) => !w.visible);
+  const grid = !narrow; // phones: one column in reading order, no fixed heights
 
-  const shown = editing ? widgets : widgets.filter((w) => w.visible);
+  const header = (w: HomeWidgetPref, def: WidgetDef, idx: number, total: number) => (
+    <div className={`widget__head${editing && grid ? " widget__head--drag" : ""}`}>
+      <div className="section-title">{def.label}</div>
+      {editing && (
+        <>
+          <button className="btn btn--sm btn--ghost" aria-label={`Monter ${def.label}`} onClick={() => update(moveInOrder(widgets, w.id, -1))} disabled={idx === 0}>↑</button>
+          <button className="btn btn--sm btn--ghost" aria-label={`Descendre ${def.label}`} onClick={() => update(moveInOrder(widgets, w.id, 1))} disabled={idx === total - 1}>↓</button>
+          <select aria-label={`Taille de ${def.label}`} value={w.size} onChange={(e) => { const size = e.target.value as "s" | "m" | "l"; patch(w.id, { size, w: { s: 4, m: 6, l: 12 }[size], x: undefined, y: undefined }); }}>
+            <option value="s">Petit</option><option value="m">Moyen</option><option value="l">Large</option>
+          </select>
+          <button className="btn btn--sm btn--ghost" aria-label={`Retirer ${def.label}`} onClick={() => patch(w.id, { visible: false })}>×</button>
+        </>
+      )}
+    </div>
+  );
 
+  const ordered = readingOrder(visible);
   return (
     <div className="page">
       <div className="page__header">
-        <div>
-          <div className="page__title">Bonjour {user?.displayName}</div>
+        <div className="page__title">Bonjour {user?.displayName}</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          {editing && <button className="btn btn--sm btn--ghost" onClick={() => update(resetLayout(widgets).map((w) => ({ ...w, visible: true })))}>Réinitialiser</button>}
+          <button className="btn btn--sm btn--ghost" onClick={() => setEditing((e) => !e)} aria-pressed={editing}>{editing ? "Terminer" : "Personnaliser"}</button>
         </div>
-        <button className="btn btn--sm btn--ghost" onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
-          {editing ? "Terminer" : "Personnaliser"}
-        </button>
       </div>
-      <div className="widget-grid">
-        {shown.map((w, i) => {
-          const def = HOME_WIDGETS.find((d) => d.id === w.id)!;
-          return (
-            <section key={w.id} className={`card widget widget--${w.size}`} aria-label={def.label} style={editing && !w.visible ? { opacity: 0.55 } : undefined}>
-              <div className="widget__head">
-                <div className="section-title">{def.label}</div>
-                {editing && (
-                  <>
-                    <button className="btn btn--sm btn--ghost" aria-label={`Monter ${def.label}`} onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
-                    <button className="btn btn--sm btn--ghost" aria-label={`Descendre ${def.label}`} onClick={() => move(i, 1)} disabled={i === shown.length - 1}>↓</button>
-                    <select aria-label={`Taille de ${def.label}`} value={w.size} onChange={(e) => patch(w.id, { size: e.target.value as "s" | "m" | "l" })}>
-                      <option value="s">Petit</option>
-                      <option value="m">Moyen</option>
-                      <option value="l">Large</option>
-                    </select>
-                    <label style={{ fontSize: 12 }}>
-                      <input type="checkbox" checked={w.visible} onChange={(e) => patch(w.id, { visible: e.target.checked })} /> Afficher
-                    </label>
-                  </>
-                )}
-              </div>
-              {def.render()}
-            </section>
-          );
-        })}
+      {editing && hidden.length > 0 && (
+        <div className="card" role="group" aria-label="Widgets disponibles" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <span className="section-title">Ajouter</span>
+          {hidden.map((w) => { const d = HOME_WIDGETS.find((x) => x.id === w.id)!; return <button key={w.id} className="btn btn--sm" onClick={() => patch(w.id, { visible: true, x: undefined, y: undefined })}>+ {d.label}</button>; })}
+        </div>
+      )}
+      <div ref={containerRef as React.RefObject<HTMLDivElement>} className="widget-area">
+        {!grid ? (
+          <div className="widget-grid">
+            {ordered.map((w, i) => { const def = HOME_WIDGETS.find((d) => d.id === w.id)!; return (
+              <section key={w.id} className="card widget" aria-label={def.label}>{header(w, def, i, ordered.length)}{def.render()}</section>
+            ); })}
+          </div>
+        ) : mounted && (
+          <ReactGridLayout
+            layout={layout}
+            width={width}
+            gridConfig={{ cols: COLS, rowHeight: 40, margin: [16, 16], containerPadding: [0, 0] }}
+            dragConfig={{ enabled: editing, handle: ".widget__head--drag", cancel: "button, select, input, a" }}
+            resizeConfig={{ enabled: editing }}
+            onDragStop={(l) => update(applyLayout(widgets, l))}
+            onResizeStop={(l) => update(applyLayout(widgets, l))}
+          >
+            {visible.map((w) => { const def = HOME_WIDGETS.find((d) => d.id === w.id)!; const idx = ordered.findIndex((o) => o.id === w.id); return (
+              <section key={w.id} className="card widget widget--cell" aria-label={def.label}>{header(w, def, idx, ordered.length)}<div className="widget__body">{def.render()}</div></section>
+            ); })}
+          </ReactGridLayout>
+        )}
       </div>
     </div>
   );
