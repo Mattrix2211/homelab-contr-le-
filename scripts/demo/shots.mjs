@@ -77,12 +77,20 @@ for (const dev of DEVICES) {
 }
 await browser.close();
 
-// Gallery page rendered by GitHub
-const modules = [...new Set(written.map((w) => w.module))];
-let md = "# Galerie de démonstration\n\nCaptures **réelles** de l’application avec des données **fictives** (voir `scripts/demo/seed.mjs`).\nRégénérer : `node scripts/demo/seed.mjs && node scripts/demo/shots.mjs`.\n\n";
+// Gallery page rendered by GitHub, rebuilt from the files on disk so that a partial run (one module) never drops the others
+import { readdirSync, statSync } from "node:fs";
+const onDisk = [];
+for (const m of readdirSync(OUT).filter((n) => statSync(OUT + n).isDirectory())) {
+  for (const f of readdirSync(OUT + m).filter((n) => n.endsWith(".png"))) {
+    const mt = f.match(/^(.*)-(desktop|iphone)-(dark|light)\.png$/);
+    if (mt) onDisk.push({ module: m, name: mt[1] });
+  }
+}
+const modules = [...new Set(onDisk.map((w) => w.module))].sort();
+let md = "# Galerie de démonstration\n\nCaptures **réelles** de l’application avec des données **fictives** (voir `scripts/demo/seed.mjs`).\nRégénérer : `node scripts/demo/seed.mjs && node scripts/demo/shots.mjs [module]`.\n\n";
 for (const m of modules) {
   md += `## ${m}\n\n`;
-  for (const name of [...new Set(written.filter((w) => w.module === m).map((w) => w.name))]) {
+  for (const name of [...new Set(onDisk.filter((w) => w.module === m).map((w) => w.name))].sort()) {
     md += `### ${name}\n\n| Ordinateur · sombre | Ordinateur · clair | iPhone · sombre | iPhone · clair |\n|---|---|---|---|\n`;
     const img = (dev, th) => `<img src="${m}/${name}-${dev}-${th}.png" width="${dev === "iphone" ? 160 : 300}">`;
     md += `| ${img("desktop", "dark")} | ${img("desktop", "light")} | ${img("iphone", "dark")} | ${img("iphone", "light")} |\n\n`;
