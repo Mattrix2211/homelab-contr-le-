@@ -931,3 +931,12 @@ button {
 button.row { background: transparent; border: 0; color: inherit; font: inherit; width: 100%; }
 button.row:hover { background: var(--color-hover); }
 button.row:focus-visible { outline: 2px solid var(--color-signal); outline-offset: -2px; }
+
+/* iPhone: respect the notch / home indicator when installed as a PWA */
+body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.sidebar__footer { padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); }
+/* Accessibility: visible skip link and focus, reduced motion */
+.skip-link { position: absolute; left: -9999px; top: 8px; background: var(--accent); color: var(--color-on-accent); padding: 8px 12px; border-radius: var(--radius-sm); z-index: 2000; }
+.skip-link:focus { left: 8px; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }

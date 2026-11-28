@@ -162,6 +162,11 @@ export function Transactions({ spaceId, canWrite }: { spaceId: string; canWrite:
               {[...(tx?.transactions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).map((t) => <TxRow key={t.id} spaceId={spaceId} tx={t} canWrite={canWrite} />)}
             </div>
           )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 16, paddingTop: 12, borderTop: "1px solid var(--color-border)" }}>
+            <span className="section-title">Exporter tous les comptes</span>
+            <a className="btn btn--sm btn--ghost" href={`/api/finance/${spaceId}/export?from=${monthBounds(month).from}&to=${monthBounds(month).to}`}>CSV · {monthLabel(month)}</a>
+            <a className="btn btn--sm btn--ghost" href={`/api/finance/${spaceId}/export?from=${new Date().getFullYear()}-01-01&to=${new Date().getFullYear()}-12-31`}>CSV · année {new Date().getFullYear()}</a>
+          </div>
           {canWrite && accounts.length > 1 && (
             <form style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16, paddingTop: 12, borderTop: "1px solid var(--color-border)" }} onSubmit={(e) => {
               e.preventDefault();

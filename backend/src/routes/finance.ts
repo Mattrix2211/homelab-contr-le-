@@ -5,6 +5,7 @@ import { canAccessSpace, householdsOf, spacesVisibleTo, memberLevel } from "../e
 import { financeEngine } from "../engines/finance/pool.js";
 import { mapRows, parseCsv, type CsvMapping } from "../engines/finance/csv.js";
 import { savingsProgress, summarizeLoan } from "../engines/finance/loan.js";
+import { toCsv, type ExportRow } from "../engines/finance/export.js";
 import { db } from "../db/client.js";
 import { randomUUID } from "node:crypto";
 
@@ -249,4 +250,25 @@ financeRouter.delete("/:spaceId/goals/:id", guard("write"), (req, res) => {
   if (r.changes === 0) return res.status(404).json({ error: "not_found" });
   audit(req, "finance.goal.delete");
   res.json({ ok: true });
+});
+
+// ---------- export ----------
+financeRouter.get("/:spaceId/export", guard("read"), async (req, res) => {
+  const p = z.object({ from: isoDate, to: isoDate }).safeParse(req.query);
+  if (!p.success || p.data.from > p.data.to) return res.status(400).json({ error: "invalid_input" });
+  try {
+    const [accounts, groups] = await Promise.all([engine(req, "accounts") as Promise<any[]>, engine(req, "categories") as Promise<any[]>]);
+    const cat = new Map(groups.flatMap((g) => g.categories.map((c: any) => [c.id, c.name] as const)));
+    const rows: ExportRow[] = [];
+    for (const a of accounts) {
+      for (const t of (await engine(req, "transactions", { accountId: a.id, from: p.data.from, to: p.data.to })) as any[]) {
+        rows.push({ account: a.name, date: t.date, payee: t.payee, category: t.category ? String(cat.get(t.category) ?? "") : "", notes: t.notes, amount: t.amount, kind: t.starting ? "solde initial" : t.transfer ? "virement" : t.amount < 0 ? "dépense" : "revenu" });
+      }
+    }
+    rows.sort((x, y) => x.date.localeCompare(y.date) || x.account.localeCompare(y.account));
+    audit(req, "finance.export", { rows: rows.length });
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="transactions-${p.data.from}_${p.data.to}.csv"`);
+    res.send(toCsv(rows));
+  } catch (e) { fail(res, e); }
 });

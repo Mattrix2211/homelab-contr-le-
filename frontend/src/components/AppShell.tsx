@@ -25,10 +25,11 @@ export function AppShell() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main">Aller au contenu</a>
       <Sidebar open={sidebarOpen} onNavigate={() => setSidebarOpen(false)} />
       <div className="main-column">
         <TopBar onOpenPalette={() => setPaletteOpen(true)} onToggleSidebar={() => setSidebarOpen((o) => !o)} />
-        <Outlet />
+        <main id="main" tabIndex={-1} style={{ display: "contents" }}><Outlet /></main>
       </div>
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
