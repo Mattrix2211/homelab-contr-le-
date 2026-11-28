@@ -161,4 +161,14 @@ await call("PUT", `/households/${hid}/modules/organization`, { enabled: true });
     await call("POST", `/org/${op}/tasks`, { title: "Préparer le cadeau d’anniversaire", dueDate: off(14) });
   }
 }
+// ---- pluggable module seeds: scripts/demo/seeds/*.mjs, each `export default async ({ call, hid, pad, today, rnd }) => {}` ----
+{
+  const { readdirSync } = await import("node:fs");
+  const dir = new URL("./seeds/", import.meta.url);
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".mjs")).sort()) {
+    const mod = await import(new URL(f, dir));
+    await mod.default({ call, hid, pad, today, rnd });
+    console.log("seeded", f);
+  }
+}
 console.log("seed ok", { household: hid, privateSpace: priv, commonSpace: common });

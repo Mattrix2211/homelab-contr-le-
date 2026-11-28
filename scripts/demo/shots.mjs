@@ -33,6 +33,12 @@ export const SHOTS = [
   { module: "settings", name: "administration-sauvegardes", path: "/administration", full: true },
   ...(process.env.EXTRA_SHOTS ? JSON.parse(process.env.EXTRA_SHOTS) : []),
 ];
+// pluggable module shots: scripts/demo/shots/*.mjs, each `export const SHOTS = [{ module, name, path, tab?, full?, steps? }]`
+{
+  const { readdirSync } = await import("node:fs");
+  const dir = new URL("./shots/", import.meta.url);
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".mjs")).sort()) SHOTS.push(...(await import(new URL(f, dir))).SHOTS);
+}
 const DEVICES = [
   { id: "desktop", opts: { viewport: { width: 1280, height: 800 } } },
   { id: "iphone", opts: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },
