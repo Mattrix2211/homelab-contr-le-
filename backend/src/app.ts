@@ -37,6 +37,7 @@ import { foodRouter } from "./routes/food.js";
 import { homeRouter } from "./routes/home.js";
 import { organizationRouter } from "./routes/organization.js";
 import { calendarRouter, meRouter } from "./routes/calendar.js";
+import "./engines/registrations.js";
 import { flowsRouter } from "./routes/flows.js";
 import { assetsRouter } from "./routes/assets.js";
 import { integrationsRouter } from "./routes/integrations.js";

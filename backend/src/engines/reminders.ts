@@ -7,7 +7,7 @@ import { getSpace } from "./households.js";
 import { canAccessSpace } from "./households.js";
 import { deliver, notify } from "./userNotify.js";
 
-export interface DueItem { key: string; spaceId: string; title: string; dueDate: string; remindDays: number; assigneeId?: string | null; link: string; done?: boolean }
+export interface DueItem { key: string; spaceId: string; title: string; dueDate: string; remindDays: number; assigneeId?: string | null; link: string; done?: boolean; /** module whose read access decides who is notified (default: organization) */ module?: string }
 const dueSources: Array<() => DueItem[]> = [];
 export function registerDueSource(fn: () => DueItem[]) { dueSources.push(fn); }
 
@@ -29,7 +29,7 @@ function recipients(it: DueItem): string[] {
   if (space.kind === "private") return space.owner_user_id ? [space.owner_user_id] : [];
   if (it.assigneeId) return [it.assigneeId];
   const members = db.prepare("SELECT user_id FROM household_members WHERE household_id = ?").all(space.household_id) as { user_id: string }[];
-  return members.map((m) => m.user_id).filter((u) => canAccessSpace(u, it.spaceId, "organization", "read"));
+  return members.map((m) => m.user_id).filter((u) => canAccessSpace(u, it.spaceId, it.module ?? "organization", "read"));
 }
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
