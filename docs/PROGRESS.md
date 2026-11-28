@@ -67,10 +67,16 @@ l'est pas (CalDAV/iCloud, Home Assistant, agent Docker sur un vrai démon, Proxm
 - **Accessibilité automatisée** : axe-core (dev) sur Accueil/Calendrier/Paramètres en clair/sombre + débordement 320/375/430 px.
   Tolérance limitée à 2 comportements amont de Calendar Card Pro (aria-required-children de ses lignes mois ; jours d'un autre mois
   volontairement estompés). Ce n'est PAS une preuve de conformité WCAG ; pas de WebKit dans l'environnement (recette iPhone réelle à faire).
-- **Installation / bêta** : `scripts/install.sh` (secrets générés, `.env` 600, attente de santé), `update.sh` (archive des données avant mise à
-  jour) et `rollback.sh`, profil Compose `https` (Caddy 2.8.4, autorité interne ou ACME), images de base figées, `docs/INSTALL.md`,
-  recette PC/iPhone et limites dans `docs/BETA.md`. **Vérifié** : syntaxe, génération de `.env` (faux `docker`), `docker compose config`.
-  **Non exécuté sur un vrai démon Docker** (aucun dans l'environnement de développement) : à confirmer à la recette.
+- **Installation / bêta (2.0.0-beta.1)** : `scripts/install.sh` (secrets générés, projet/ports/fichier d'environnement isolés, `--proxy` pour Nginx Proxy
+  Manager ou tout reverse proxy, `--https` Caddy facultatif, `--demo` isolé avec données fictives), **vérification de bout en bout avant d'annoncer le
+  succès** (`scripts/smoke.sh`), **agent Docker désactivé par défaut** (périmètre de conteneurs obligatoire, `*` refusé), `update.sh`/`rollback.sh`
+  construits sur le moteur de sauvegarde chiffré (CLI `backend/src/cli/backup.ts` : création, vérification à blanc, mise en attente ; sauvegarde de l'état
+  courant avant retour arrière ; archive altérée refusée avant tout changement ; santé + smoke avant de déclarer le succès). `docs/INSTALL.md`, `docs/BETA.md`.
+  **Qualifié en CI sur un vrai démon Docker** (`.github/workflows/install-qualification.yml`, données fictives) : installation de démonstration, mise à
+  jour, retour arrière (dont archive altérée), HTTPS Caddy sur ports personnalisés, installation derrière proxy (écoute loopback), agent Docker limité à des
+  conteneurs fictifs (action dans le périmètre OK ; refusée hors périmètre et sur le backend). Images officielles Grocy/Mealie : voir « Qualification ».
+- **Finances ↔ biens** : publication idempotente (`imported_id` déterministe) et réconciliation automatique des `finance:pending` (aux 10 min, avec les droits
+  *actuels* de l'auteur ; abandon audité sinon) ; **foyer actif** (préférence d'interface, les permissions restent serveur) avec sélecteur dans la barre latérale.
 - **Comptes** : changement de son propre mot de passe (courant requis, 12 caractères min., autres sessions fermées, audité, testé) ;
   carte « Premiers pas » de l'accueil calculée sur l'état réel (mot de passe, modules, membre, intégration, sauvegarde, rappels).
 - **Galerie** : `docs/demo/` (captures réelles desktop/iPhone × sombre/clair) régénérable : `scripts/demo/seed.mjs` puis
@@ -103,8 +109,8 @@ l'est pas (CalDAV/iCloud, Home Assistant, agent Docker sur un vrai démon, Proxm
 5. CalDAV écriture (après qualification de la lecture sur iCloud réel) ; rappels poussés des événements.
 6. UX : poursuivre la suppression des textes superflus et l'harmonisation des formulaires/fenêtres/filtres module par module (axe/débordement
    balayés sur toutes les routes principales) ; LCP des pages lourdes ; WebKit + recette iPhone réelle.
-7. Bêta restante : rapprochement automatique des `finance:pending` (lien dépense ↔ Finances), sélecteur de foyer actif, premier démarrage sur un vrai démon Docker (INSTALL/BETA),
-   qualification des intégrations réelles (voir 1).
+7. Bêta restante : parcours alimentation complets sur images officielles Grocy/Mealie (job CI `food`, en cours de mise au point : voir « Qualification »),
+   qualification Home Assistant / CalDAV iCloud réels (sans identifiants personnels : impossible sans instance), recette PC + iPhone (`docs/BETA.md`).
 
 ## Blocages
 Aucun.

@@ -19,7 +19,7 @@ Une case = un parcours à jouer **sur une installation réelle** (HTTPS pour l'i
 - [ ] Calendrier : vues semaine/agenda, jours d'autres mois lisibles ; accueil en colonne.
 
 ## Limites connues de la bêta
-- Qualifié sur **simulateurs** seulement : CalDAV/iCloud, Home Assistant. Qualifié sur instances locales réelles (API) : Grocy 4.2.0, Mealie 2.x,
+- Qualifié sur **simulateurs** seulement : CalDAV/iCloud, Home Assistant (pas d'instance réelle sans identifiants personnels). Qualifié sur instances locales réelles (API) : Grocy 4.2.0, Mealie 2.x,
   Actual Budget. Non qualifié : images officielles Grocy/Mealie, agent Docker sur un vrai démon, Proxmox/TrueNAS/AdGuard/NPM.
 - Pas d'essai WebKit/Safari automatisé (recette iPhone manuelle ci-dessus). Axe-core = contrôle partiel, pas une conformité WCAG.
 - Calendar Card Pro : composant amont non modifié ; un défaut ARIA amont connu (lignes du mois) subsiste.
