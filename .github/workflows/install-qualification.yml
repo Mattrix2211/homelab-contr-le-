@@ -139,14 +139,19 @@ jobs:
             code="$(curl -sS -c "$J" -o /dev/null -w '%{http_code}' -d 'username=admin&password=admin' $G/login)"
             echo "grocy login attempt $i -> $code"; [ "$code" = 302 ] && break; sleep 4
           done
-          [ "$code" = 302 ] || {
-            echo "Grocy login never succeeded; response body:"; curl -sS -d 'username=admin&password=admin' $G/login | head -c 700; echo
-            echo "== FIRST errors of nginx error.log"; docker exec grocy sh -c "grep -m3 -B2 -A12 'PHP message' /config/log/nginx/error.log | cut -c1-400" || true
-            echo "== nginx access/other logs"; docker exec grocy sh -c "ls -la /config/log/nginx /config/log/php; tail -n 5 /config/log/nginx/access.log" || true
-            echo "== sqlite file"; docker exec grocy sh -c "ls -la /config/data/grocy.db; id; ls -ld /config/data" || true
-            docker exec grocy sh -c 'ls -la /config /config/data 2>&1 | head -30' || true
-            exit 1
-          }
+          if [ "$code" != 302 ]; then
+            echo "== where does Grocy run its migrations?"
+            docker exec grocy sh -c "grep -rn 'MigrateDatabase' /app/www --include=*.php | grep -v '/packages/' | cut -c1-200" || true
+            echo "== remedy: remove the EMPTY database file created by the image and let Grocy create it"
+            docker exec grocy sh -c "rm -f /config/data/grocy.db"
+            for i in 1 2 3; do curl -sS -o /dev/null -w "page after rm -> %{http_code}\n" -L $G/stockoverview; sleep 2; done
+            docker exec grocy sh -c "ls -la /config/data/grocy.db" || true
+            for i in $(seq 1 10); do
+              code="$(curl -sS -c "$J" -o /dev/null -w '%{http_code}' -d 'username=admin&password=admin' $G/login)"
+              echo "grocy login after remedy $i -> $code"; [ "$code" = 302 ] && break; sleep 3
+            done
+          fi
+          [ "$code" = 302 ] || { echo "Grocy login never succeeded"; docker exec grocy sh -c "grep -m2 -B1 -A6 'PHP message' /config/log/nginx/error.log | cut -c1-300"; exit 1; }
           echo "new key page -> $(curl -sS -b "$J" -o /dev/null -w '%{http_code}' $G/manageapikeys/new)"
           curl -sS -b "$J" -L -o /tmp/keys.html -w 'keys page -> %{http_code}\n' $G/manageapikeys
           # Grocy API keys are 50 alphanumeric characters shown on the management page
