@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import ReactGridLayout, { useContainerWidth } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
-import { COLS, applyLayout, moveInOrder, readingOrder, resetLayout, toLayout } from "../lib/homeGrid";
+import { COLS, applyLayout, moveInOrder, movePhone, phoneOrder, readingOrder, resetLayout, toLayout } from "../lib/homeGrid";
 import { useCalendarPrefs, DEFAULT_CALENDAR_PREFS } from "../api/calendar";
 import { ProCalendar } from "../calendar/ProCalendar";
 import { useAlerts, useFinanceAccounts, useFinanceForecast, useFinanceSpaces, useFinanceStats, useHomeLayout, useHosts, useHouseholds, useServices, useSetHomeLayout, type HomeWidgetPref } from "../api/hooks";
@@ -206,7 +206,9 @@ export function Home() {
   const narrow = useNarrow();
   const { width, containerRef, mounted } = useContainerWidth();
   const widgets = reconcile(data?.layout?.widgets);
-  const update = (next: HomeWidgetPref[]) => save.mutate(next);
+  const mobileOrder = data?.layout?.mobileOrder;
+  // desktop edits keep the phone order, phone edits only change the phone order: one device never rewrites the other's layout
+  const update = (next: HomeWidgetPref[]) => save.mutate({ widgets: next, mobileOrder });
   const patch = (id: string, p: Partial<HomeWidgetPref>) => update(widgets.map((w) => (w.id === id ? { ...w, ...p } : w)));
   const layout = useMemo(() => toLayout(widgets), [widgets]);
   const visible = widgets.filter((w) => w.visible);
@@ -218,24 +220,25 @@ export function Home() {
       <div className="section-title">{def.label}</div>
       {editing && (
         <>
-          <button className="btn btn--sm btn--ghost" aria-label={`Monter ${def.label}`} onClick={() => update(moveInOrder(widgets, w.id, -1))} disabled={idx === 0}>↑</button>
-          <button className="btn btn--sm btn--ghost" aria-label={`Descendre ${def.label}`} onClick={() => update(moveInOrder(widgets, w.id, 1))} disabled={idx === total - 1}>↓</button>
-          <select aria-label={`Taille de ${def.label}`} value={w.size} onChange={(e) => { const size = e.target.value as "s" | "m" | "l"; patch(w.id, { size, w: { s: 4, m: 6, l: 12 }[size], x: undefined, y: undefined }); }}>
+          <button className="btn btn--sm btn--ghost" aria-label={`Monter ${def.label}`} onClick={() => (grid ? update(moveInOrder(widgets, w.id, -1)) : save.mutate({ widgets, mobileOrder: movePhone(phoneIds, w.id, -1) }))} disabled={idx === 0}>↑</button>
+          <button className="btn btn--sm btn--ghost" aria-label={`Descendre ${def.label}`} onClick={() => (grid ? update(moveInOrder(widgets, w.id, 1)) : save.mutate({ widgets, mobileOrder: movePhone(phoneIds, w.id, 1) }))} disabled={idx === total - 1}>↓</button>
+          {grid && <select aria-label={`Taille de ${def.label}`} value={w.size} onChange={(e) => { const size = e.target.value as "s" | "m" | "l"; patch(w.id, { size, w: { s: 4, m: 6, l: 12 }[size], x: undefined, y: undefined }); }}>
             <option value="s">Petit</option><option value="m">Moyen</option><option value="l">Large</option>
-          </select>
+          </select>}
           <button className="btn btn--sm btn--ghost" aria-label={`Retirer ${def.label}`} onClick={() => patch(w.id, { visible: false })}>×</button>
         </>
       )}
     </div>
   );
 
-  const ordered = readingOrder(visible);
+  const ordered = grid ? readingOrder(visible) : phoneOrder(visible, mobileOrder);
+  const phoneIds = ordered.map((o) => o.id);
   return (
     <div className="page">
       <div className="page__header">
         <div className="page__title">Bonjour {user?.displayName}</div>
         <div style={{ display: "flex", gap: 8 }}>
-          {editing && <button className="btn btn--sm btn--ghost" onClick={() => update(resetLayout(widgets).map((w) => ({ ...w, visible: true })))}>Réinitialiser</button>}
+          {editing && <button className="btn btn--sm btn--ghost" onClick={() => save.mutate({ widgets: resetLayout(widgets).map((w) => ({ ...w, visible: true })) })}>Réinitialiser</button>}
           <button className="btn btn--sm btn--ghost" onClick={() => setEditing((e) => !e)} aria-pressed={editing}>{editing ? "Terminer" : "Personnaliser"}</button>
         </div>
       </div>

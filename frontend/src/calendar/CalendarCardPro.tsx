@@ -25,6 +25,16 @@ export function purgeCardCache() {
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("cache_data_")) localStorage.removeItem(k); } catch { /* storage unavailable */ }
 }
 
+// Adaptation applied INSIDE the component's shadow root (no fork): the upstream dims days of other months to 45 % opacity, which
+// drops them to ~2.9:1 while they stay clickable (WCAG 1.4.3 exempts only inactive elements). 0.62 keeps the cue and reaches >= 4.5:1.
+const SHADOW_FIXES = ".month-narrow .month-day.other-month > *, .month-day.other-month + .month-date { opacity: 0.62 !important; } .month-day.other-month + .month-date .day, .month-day.other-month + .month-date .month-date-month { color: var(--primary-text-color) !important; }";
+function patchShadow(host: HTMLElement) {
+  const root = host.shadowRoot;
+  if (root && !root.querySelector("style[data-md-fixes]")) {
+    const st = document.createElement("style"); st.dataset.mdFixes = "1"; st.textContent = SHADOW_FIXES; root.appendChild(st);
+  }
+}
+
 let loading: Promise<void> | null = null;
 // The bundle is a static file of the app (public/vendor/calendar-card-pro); loaded once, on demand.
 export function loadCalendarCardPro(): Promise<void> {
@@ -82,6 +92,7 @@ export function CalendarCardPro(p: CalendarCardProProps) {
       if (cancelled || !host.current) return;
       if (!el.current) { purgeCardCache(); el.current = document.createElement("calendar-card-pro"); host.current.appendChild(el.current); }
       const card = el.current as HTMLElement & { setConfig: (c: unknown) => void; hass: unknown };
+      patchShadow(card);
       card.setConfig(JSON.parse(configKey));
       card.hass = hass;
     }).catch(() => { if (!cancelled) { setFailed(true); p.onFailure?.(); } });

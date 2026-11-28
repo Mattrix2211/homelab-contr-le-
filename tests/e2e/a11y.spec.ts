@@ -31,17 +31,9 @@ for (const theme of ['light', 'dark'] as const) {
    const page = await ctx.newPage(); await mockApi(page);
    await page.goto(path); await page.waitForTimeout(1200);
    const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
-   // Tolerated inside Calendar Card Pro, and ONLY these two upstream behaviours (anything else in the card still fails):
-   //  1. aria-required-children on its own month rows (role=row containing buttons);
-   //  2. contrast of the day numbers that belong to ANOTHER month than the displayed one, which the component dims on purpose
-   //     (inactive elements are exempt from WCAG 1.4.3).
-   const thisMonth = new Date().toISOString().slice(0, 7);
-   const tolerated = (id: string, target: string) => {
-    if (!target.includes('calendar-card-pro')) return false;
-    if (id === 'aria-required-children') return true;
-    const m = /calendar-card-day-(\d{4}-\d{2})-\d{2} > \.(?:day|month-date-month)/.exec(target);
-    return id === 'color-contrast' && !!m && m[1] !== thisMonth;
-   };
+   // Tolerated inside Calendar Card Pro: ONLY aria-required-children on its own month rows (role=row containing buttons, upstream markup).
+   // Contrast is NOT tolerated: days of other months stay clickable, so they must meet 4.5:1 (see SHADOW_FIXES in CalendarCardPro.tsx).
+   const tolerated = (id: string, target: string) => id === 'aria-required-children' && target.includes('calendar-card-pro');
    const bad = r.violations
     .map(v => ({ ...v, nodes: v.nodes.filter(n => !tolerated(v.id, n.target.join(' '))) }))
     .filter(v => v.nodes.length > 0 && (v.impact === 'serious' || v.impact === 'critical'));

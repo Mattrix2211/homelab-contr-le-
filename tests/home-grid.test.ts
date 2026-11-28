@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyLayout, moveInOrder, readingOrder, resetLayout, sizeFromWidth, toLayout, COLS, type GridPref } from "../frontend/src/lib/homeGrid";
+import { applyLayout, moveInOrder, movePhone, phoneOrder, readingOrder, resetLayout, sizeFromWidth, toLayout, COLS, type GridPref } from "../frontend/src/lib/homeGrid";
 
 const legacy: GridPref[] = [
   { id: "tasks", visible: true, size: "m" }, { id: "calendar", visible: true, size: "m" }, { id: "finance", visible: true, size: "s" },
@@ -33,5 +33,16 @@ describe("home grid layout", () => {
   it("phone reading order follows the grid position", () => {
     const custom = applyLayout(legacy, [{ i: "shortcuts", x: 0, y: 0, w: 12, h: 4 }, { i: "tasks", x: 0, y: 4, w: 6, h: 8 }]);
     expect(readingOrder(custom.filter((w) => w.visible))[0].id).toBe("shortcuts");
+  });
+  it("phone order is separate: moving on a phone never changes desktop coordinates", () => {
+    const desk = applyLayout(legacy, [{ i: "tasks", x: 0, y: 0, w: 6, h: 8 }, { i: "calendar", x: 6, y: 0, w: 6, h: 9 }, { i: "finance", x: 0, y: 9, w: 4, h: 5 }, { i: "shortcuts", x: 0, y: 14, w: 12, h: 4 }]);
+    const ids = phoneOrder(desk).map((w) => w.id);
+    expect(ids).toEqual(["tasks", "calendar", "finance", "shortcuts"]);
+    const moved = movePhone(ids, "finance", -1);
+    expect(moved).toEqual(["tasks", "finance", "calendar", "shortcuts"]);
+    expect(phoneOrder(desk, moved).map((w) => w.id)).toEqual(moved);
+    expect(desk.find((w) => w.id === "finance")).toMatchObject({ x: 0, y: 9, w: 4, h: 5 }); // desktop untouched
+    expect(phoneOrder(desk, ["finance"]).map((w) => w.id)[0]).toBe("finance"); // widgets missing from the saved order go last
+    expect(movePhone(ids, "tasks", -1)).toBe(ids);
   });
 });

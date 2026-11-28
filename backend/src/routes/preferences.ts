@@ -97,6 +97,7 @@ const homeLayoutSchema = z.object({
       })
     )
     .max(40),
+  mobileOrder: z.array(z.string().max(40)).max(40).optional(),
 });
 
 preferencesRouter.get("/home-layout", (req, res) => {

@@ -63,3 +63,20 @@ export function moveInOrder(widgets: GridPref[], id: string, delta: -1 | 1): Gri
 export function resetLayout(widgets: GridPref[]): GridPref[] {
   return widgets.map(({ x: _x, y: _y, w: _w, h: _h, ...rest }) => rest);
 }
+
+/** Phone order: the user's own order when saved (new widgets last), otherwise the desktop reading order. Never touches desktop coordinates. */
+export function phoneOrder(widgets: GridPref[], mobileOrder?: string[]): GridPref[] {
+  const vis = widgets.filter((w) => w.visible);
+  if (!mobileOrder?.length) return readingOrder(vis);
+  const rank = (id: string) => { const i = mobileOrder.indexOf(id); return i === -1 ? Number.MAX_SAFE_INTEGER : i; };
+  const base = readingOrder(vis);
+  return [...base].sort((a, b) => rank(a.id) - rank(b.id) || base.indexOf(a) - base.indexOf(b));
+}
+
+/** Move one widget in the phone order; returns the new full id list. */
+export function movePhone(order: string[], id: string, delta: -1 | 1): string[] {
+  const i = order.indexOf(id), j = i + delta;
+  if (i < 0 || j < 0 || j >= order.length) return order;
+  const next = [...order]; [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}

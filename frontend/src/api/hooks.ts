@@ -709,14 +709,14 @@ export interface HomeWidgetPref {
 export function useHomeLayout() {
   return useQuery({
     queryKey: ["preferences", "home-layout"],
-    queryFn: () => api.get<{ layout: { widgets: HomeWidgetPref[] } | null }>("/preferences/home-layout"),
+    queryFn: () => api.get<{ layout: { widgets: HomeWidgetPref[]; mobileOrder?: string[] } | null }>("/preferences/home-layout"),
   });
 }
 export function useSetHomeLayout() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (widgets: HomeWidgetPref[]) => api.put("/preferences/home-layout", { widgets }),
-    onMutate: (widgets) => qc.setQueryData(["preferences", "home-layout"], { layout: { widgets } }),
+    mutationFn: (l: { widgets: HomeWidgetPref[]; mobileOrder?: string[] }) => api.put("/preferences/home-layout", l),
+    onMutate: (l) => qc.setQueryData(["preferences", "home-layout"], { layout: l }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["preferences", "home-layout"] }),
   });
 }
