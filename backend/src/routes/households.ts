@@ -107,6 +107,11 @@ householdsRouter.put("/:id/modules/:moduleId", (req, res) => {
     const other = db.prepare("SELECT household_id FROM household_modules WHERE module_id = 'food' AND enabled = 1 AND household_id != ?").get(hid);
     if (other) return res.status(409).json({ error: "food_engine_in_use" });
   }
+  // Home Assistant is a single global instance: same rule for the home module.
+  if (req.params.moduleId === "home" && parsed.data.enabled) {
+    const other = db.prepare("SELECT household_id FROM household_modules WHERE module_id = 'home' AND enabled = 1 AND household_id != ?").get(hid);
+    if (other) return res.status(409).json({ error: "home_engine_in_use" });
+  }
   if (!setModuleEnabled(hid, req.params.moduleId, parsed.data.enabled)) return res.status(400).json({ error: "module_unavailable" });
   audit(req, "household.module", hid, { moduleId: req.params.moduleId, enabled: parsed.data.enabled });
   res.json({ ok: true });

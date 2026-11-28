@@ -76,3 +76,34 @@ export async function callService(domain: string, service: string, data: Record<
   });
   if (!res.ok) throw new Error(`home assistant http ${res.status}`);
 }
+
+// Typed Home Assistant REST call for user-facing code (Maison & énergie): unlike the monitoring helpers above,
+// it throws so a route can answer 503 (not configured / unreachable) instead of showing invented values.
+// Tested against the simulator scripts/demo/fake-ha.mjs only, NOT against a real Home Assistant.
+export async function ha<T = unknown>(method: "GET" | "POST", path: string, body?: unknown, timeoutMs = 8000): Promise<T> {
+  if (!homeAssistantAvailable()) throw new Error("home_assistant_unavailable");
+  let res: Response;
+  try {
+    res = await fetch(new URL(path, env.homeassistant.baseUrl), {
+      method,
+      headers: { Authorization: `Bearer ${env.homeassistant.token}`, "Content-Type": "application/json", Accept: "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "error",
+    });
+  } catch (err) {
+    lastError = err instanceof Error ? err.message : String(err);
+    throw new Error("home_assistant_unreachable");
+  }
+  if (!res.ok) {
+    lastError = `home assistant http ${res.status}`;
+    throw new Error(`home_assistant_http_${res.status}`);
+  }
+  lastError = null;
+  const text = await res.text();
+  try {
+    return (text ? JSON.parse(text) : null) as T;
+  } catch {
+    throw new Error("home_assistant_bad_response");
+  }
+}
