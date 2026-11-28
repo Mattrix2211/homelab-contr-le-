@@ -46,6 +46,7 @@ export function addMember(householdId: string, userId: string, role: "owner" | "
 
 export function removeMember(householdId: string, userId: string): void {
   db.transaction(() => {
+    db.prepare("DELETE FROM calendar_accounts WHERE space_id IN (SELECT id FROM spaces WHERE household_id = ? AND owner_user_id = ?)").run(householdId, userId);
     db.prepare("DELETE FROM member_permissions WHERE household_id = ? AND user_id = ?").run(householdId, userId);
     db.prepare("DELETE FROM spaces WHERE household_id = ? AND owner_user_id = ?").run(householdId, userId);
     db.prepare("DELETE FROM household_members WHERE household_id = ? AND user_id = ?").run(householdId, userId);

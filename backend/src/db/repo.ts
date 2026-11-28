@@ -54,6 +54,8 @@ export const usersRepo = {
   // there preserves the audit trail instead of erasing it.
   remove(id: string) {
     const tx = db.transaction(() => {
+      // credentials of calendar accounts attached to the user's private spaces must not outlive them
+      db.prepare("DELETE FROM calendar_accounts WHERE space_id IN (SELECT id FROM spaces WHERE kind = 'private' AND owner_user_id = ?)").run(id);
       db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
       db.prepare("DELETE FROM user_preferences WHERE user_id = ?").run(id);
       db.prepare("DELETE FROM resource_grants WHERE user_id = ?").run(id);
