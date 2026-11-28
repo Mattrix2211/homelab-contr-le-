@@ -18,7 +18,11 @@ REVFILE="${ARCHIVE%.mdbak}.mdbak.rev"; [ -f "$REVFILE" ] || REVFILE="$ARCHIVE.re
 CID="$(dc ps -q backend)"; [ -n "$CID" ] || die "the backend container is not running (start the stack first)"
 
 echo "[1/5] Verifying the archive (changes nothing)..."
-docker cp "$ARCHIVE" "$CID:/data/system-backups/$NAME" 2>/dev/null || { dc exec -T backend mkdir -p /data/system-backups && docker cp "$ARCHIVE" "$CID:/data/system-backups/$NAME"; }
+dc exec -T backend mkdir -p /data/system-backups
+docker cp "$ARCHIVE" "$CID:/data/system-backups/$NAME"
+# docker cp creates the file as root; the backend runs unprivileged: give it back to the backend user (mode 600)
+OWNER="$(dc exec -T backend sh -c 'echo $(id -u):$(id -g)' | tr -d '\r')"
+dc exec -T -u root backend sh -c "chown $OWNER /data/system-backups/$NAME && chmod 600 /data/system-backups/$NAME"
 backup_cli verify "$NAME" | tee /dev/stderr >/dev/null || die "archive refused (wrong passphrase, tampered, corrupt or from a NEWER version): nothing was changed"
 
 if [ "$YES" != 1 ]; then read -r -p "Replace ALL current data with $NAME? Type yes: " ok; [ "$ok" = yes ] || die "cancelled, nothing changed"; fi
