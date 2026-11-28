@@ -47,10 +47,9 @@ export function Entities({ h }: { h: string }) {
   return (
     <div className="card">
       <div className="page__header" style={{ marginBottom: 8 }}>
-        <div className="section-title">Entités affichées · {count} · pilotables : {cmdCount}</div>
+        <div className="section-title">Entités affichées · {count} · pilotables : {cmdCount}<InfoButton title="Entités">Cochez ce qui doit apparaître. « Pilotable » autorise le tableau de bord à commander l’entité (lumières, prises, volets, scènes, thermostats uniquement) ; sans cette case, elle reste en lecture seule.</InfoButton></div>
         <button className="btn btn--primary btn--sm" disabled={m.saveEntities.isPending} onClick={() => m.saveEntities.mutate(Object.values(draft), { onSuccess: () => push("success", "Sélection enregistrée"), onError: (e) => push("error", e instanceof Error ? e.message : "Enregistrement impossible") })}>Enregistrer la sélection</button>
       </div>
-      <InfoButton title="Entités">Cochez ce qui doit apparaître. « Pilotable » autorise le tableau de bord à commander l’entité (lumières, prises, volets, scènes, thermostats uniquement) ; sans cette case, elle reste en lecture seule.</InfoButton>
       <div className="home-filters">
         <label className="field">Rechercher<input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, pièce, identifiant…" /></label>
         <label className="field">Type

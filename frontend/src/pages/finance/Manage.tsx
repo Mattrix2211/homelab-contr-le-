@@ -353,10 +353,9 @@ export function Rules({ spaceId, canWrite }: { spaceId: string; canWrite: boolea
   return (
     <div className="card">
       <div className="page__header" style={{ marginBottom: 8 }}>
-        <div className="section-title">Règles de catégorisation</div>
+        <div className="section-title">Règles de catégorisation<InfoButton title="Règles de catégorisation">Quand le libellé d’une transaction contient le texte indiqué, la catégorie est attribuée automatiquement, y compris à l’import.</InfoButton></div>
         {canWrite && <button className="btn btn--sm btn--ghost" disabled={m.applyRules.isPending} onClick={() => m.applyRules.mutate(undefined, { onSuccess: (r) => push("success", `${r.updated} transaction(s) catégorisée(s)`), onError: fail })}>Appliquer aux transactions non catégorisées</button>}
       </div>
-      <InfoButton title="Règles de catégorisation">Quand le libellé d’une transaction contient le texte indiqué, la catégorie est attribuée automatiquement, y compris à l’import.</InfoButton>
       {(data?.rules ?? []).length === 0 ? <EmptyState title="Aucune règle" /> : (
         <div className="row-list">
           {data!.rules.map((r) => (

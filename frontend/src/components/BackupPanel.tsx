@@ -77,7 +77,7 @@ export function BackupPanel() {
       )}
 
       <div style={{ marginTop: 16 }}>
-        <div className="section-title" style={{ marginBottom: 8 }}>Sauvegarde automatique</div>
+        <div className="section-title" style={{ marginBottom: 8 }}>Sauvegarde automatique<InfoButton title="Mot de passe de sauvegarde">Ce mot de passe est conservé chiffré sur le serveur pour permettre les sauvegardes sans surveillance.</InfoButton></div>
         <form style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }} onSubmit={(e) => {
           e.preventDefault();
           m.schedule.mutate({ enabled: true, everyHours: every ?? sch?.everyHours ?? 24, keep: keep ?? sch?.keep ?? 7, passphrase: schedPass || undefined }, { onSuccess: () => { setSchedPass(""); push("success", "Planification enregistrée"); }, onError: fail });
@@ -89,11 +89,10 @@ export function BackupPanel() {
           <button className="btn btn--sm btn--primary" type="submit">{sch?.enabled ? "Mettre à jour" : "Activer"}</button>
           {sch?.enabled && <button className="btn btn--sm btn--ghost" type="button" onClick={() => m.schedule.mutate({ enabled: false, everyHours: sch.everyHours, keep: sch.keep }, { onError: fail })}>Désactiver</button>}
         </form>
-        <InfoButton title="Mot de passe de sauvegarde">Ce mot de passe est conservé chiffré sur le serveur pour permettre les sauvegardes sans surveillance.</InfoButton>
       </div>
 
       <div style={{ marginTop: 16 }}>
-        <div className="section-title" style={{ marginBottom: 8 }}>Copie hors serveur (WebDAV)</div>
+        <div className="section-title" style={{ marginBottom: 8 }}>Copie hors serveur (WebDAV)<InfoButton title="Copie hors serveur">Chaque sauvegarde (manuelle ou automatique) y est copiée, déjà chiffrée : le serveur distant ne voit jamais vos données.</InfoButton></div>
         <form style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }} onSubmit={(e) => {
           e.preventDefault();
           m.saveRemote.mutate({ enabled: true, url: rf.url ?? remote?.url ?? "", username: rf.username ?? remote?.username ?? "", password: rf.password || undefined }, { onSuccess: () => { setRf({}); push("success", "Destination enregistrée"); }, onError: fail });
@@ -105,7 +104,6 @@ export function BackupPanel() {
           {remote?.url && <button className="btn btn--sm btn--ghost" type="button" disabled={m.testRemote.isPending} onClick={() => m.testRemote.mutate(undefined, { onSuccess: (r) => push("success", r.message), onError: fail })}>Tester</button>}
           {remote?.enabled && <button className="btn btn--sm btn--ghost" type="button" onClick={() => m.saveRemote.mutate({ enabled: false, url: remote.url, username: remote.username }, { onError: fail })}>Désactiver</button>}
         </form>
-        <InfoButton title="Copie hors serveur">Chaque sauvegarde (manuelle ou automatique) y est copiée, déjà chiffrée : le serveur distant ne voit jamais vos données.</InfoButton>
         {remote?.last && <p role="status" style={{ fontSize: 12, color: remote.last.ok ? "var(--color-green-tech)" : "var(--color-red)" }}>Dernière copie : {remote.last.ok ? "réussie" : "échec"} · {remote.last.message} · {new Date(remote.last.at).toLocaleString("fr-FR")}</p>}
       </div>
 

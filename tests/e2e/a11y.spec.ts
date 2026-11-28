@@ -30,9 +30,21 @@ for (const theme of ['light', 'dark'] as const) {
    const ctx = await browser.newContext({ colorScheme: theme, viewport: { width: 1280, height: 800 } });
    const page = await ctx.newPage(); await mockApi(page);
    await page.goto(path); await page.waitForTimeout(1200);
-   // Known limit: the vendored Calendar Card Pro month view uses role=row without gridcells (upstream markup, not modified here)
-   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('calendar-card-pro').analyze();
-   const bad = r.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
+   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+   // Tolerated inside Calendar Card Pro, and ONLY these two upstream behaviours (anything else in the card still fails):
+   //  1. aria-required-children on its own month rows (role=row containing buttons);
+   //  2. contrast of the day numbers that belong to ANOTHER month than the displayed one, which the component dims on purpose
+   //     (inactive elements are exempt from WCAG 1.4.3).
+   const thisMonth = new Date().toISOString().slice(0, 7);
+   const tolerated = (id: string, target: string) => {
+    if (!target.includes('calendar-card-pro')) return false;
+    if (id === 'aria-required-children') return true;
+    const m = /calendar-card-day-(\d{4}-\d{2})-\d{2} > \.(?:day|month-date-month)/.exec(target);
+    return id === 'color-contrast' && !!m && m[1] !== thisMonth;
+   };
+   const bad = r.violations
+    .map(v => ({ ...v, nodes: v.nodes.filter(n => !tolerated(v.id, n.target.join(' '))) }))
+    .filter(v => v.nodes.length > 0 && (v.impact === 'serious' || v.impact === 'critical'));
    expect(bad.map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | ')}`)).toEqual([]);
    await ctx.close();
   });

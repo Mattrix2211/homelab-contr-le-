@@ -51,8 +51,7 @@ export function Recipes({ h, canWrite }: { h: string; canWrite: boolean }) {
 
       {unmapped && unmapped.ingredients.length > 0 && canWrite && (
         <div className="card">
-          <div className="section-title" style={{ marginBottom: 4 }}>Ingrédients à associer</div>
-          <InfoButton title="Association aux produits">Associez les ingrédients de vos recettes à un produit du stock pour que la disponibilité soit calculée.</InfoButton>
+          <div className="section-title" style={{ marginBottom: 4 }}>Ingrédients à associer<InfoButton title="Association aux produits">Associez les ingrédients de vos recettes à un produit du stock pour que la disponibilité soit calculée.</InfoButton></div>
           <div className="row-list">
             {unmapped.ingredients.slice(0, 8).map((ing) => (
               <div className="row" key={ing}>

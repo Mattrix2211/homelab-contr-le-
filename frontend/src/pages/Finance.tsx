@@ -44,7 +44,7 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
   return (
     <div className="card">
       <div className="page__header" style={{ marginBottom: 8 }}>
-        <div className="section-title">Budget</div>
+        <div className="section-title">Budget<InfoButton title="Méthode de calcul">« Dépensé » inclut les dépenses non catégorisées ; soldes initiaux et virements sont exclus.</InfoButton></div>
         <MonthNav month={month} onChange={setMonth} />
       </div>
       {data && cur && (
@@ -87,7 +87,6 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
           </div>
         </div>
       ))}
-      <InfoButton title="Méthode de calcul">« Dépensé » inclut les dépenses non catégorisées ; soldes initiaux et virements sont exclus.</InfoButton>
       {canWrite && (
         <form
           style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}
@@ -162,7 +161,7 @@ function ImportView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
   if (!canWrite) return <div className="card"><EmptyState title="Lecture seule" description="Vous n’avez pas le droit d’importer dans cet espace." /></div>;
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: 12 }}>Importer un relevé (CSV)</div>
+      <div className="section-title" style={{ marginBottom: 12 }}>Importer un relevé (CSV)<InfoButton title="Import">Réimporter le même fichier est sans risque : les lignes déjà présentes sont ignorées. Si une ligne est illisible, rien n’est importé.</InfoButton></div>
       {accounts.length === 0 ? (
         <EmptyState title="Créez d’abord un compte" description="L’import ajoute les lignes au compte choisi." />
       ) : (
@@ -218,7 +217,6 @@ function ImportView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
                 </button>
                 {result && <span role="status" style={{ fontSize: 13 }}>{result}</span>}
               </div>
-              <InfoButton title="Import">Réimporter le même fichier est sans risque : les lignes déjà présentes sont ignorées. Si une ligne est illisible, rien n’est importé.</InfoButton>
             </>
           )}
         </div>

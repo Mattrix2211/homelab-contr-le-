@@ -47,6 +47,8 @@ const THEME_VARS: Record<string, string> = {
   "--text-primary-color": "var(--color-on-accent)", "--divider-color": "var(--color-border)", "--card-background-color": "var(--color-surface)",
   "--ha-card-background": "var(--color-surface)", "--primary-background-color": "var(--color-background)", "--secondary-background-color": "var(--color-hover)",
   "--error-color": "var(--color-red)", "--ha-card-border-radius": "var(--radius-lg)", "--ha-card-box-shadow": "none",
+  "--calendar-card-color-day": "var(--color-text-secondary)", "--calendar-card-color-weekday": "var(--color-text-secondary)", "--calendar-card-color-month": "var(--color-text-secondary)",
+  "--calendar-card-past-event-opacity": "0.8",
   "--ha-font-weight-normal": "400", "--ha-font-weight-medium": "600", "--ha-font-weight-bold": "700",
   "--paper-font-body1_-_font-family": "var(--font-body)", fontFamily: "var(--font-body)",
 };

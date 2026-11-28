@@ -18,8 +18,7 @@ function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
   const [rm, setRm] = useState<string | null>(null);
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: 4 }}>Calendriers connectés (lecture seule)</div>
-      <InfoButton title="Calendriers connectés">Vos événements restent dans votre calendrier Apple : Master Dashboard les affiche sans rien modifier. Chaque espace a ses propres comptes : un calendrier personnel n’est visible que par vous.</InfoButton>
+      <div className="section-title" style={{ marginBottom: 4 }}>Calendriers connectés (lecture seule)<InfoButton title="Calendriers connectés">Vos événements restent dans votre calendrier Apple : Master Dashboard les affiche sans rien modifier. Chaque espace a ses propres comptes : un calendrier personnel n’est visible que par vous.</InfoButton></div>
       {(data?.accounts ?? []).length === 0 ? <EmptyState title="Aucun calendrier connecté" /> : (
         <div style={{ display: "grid", gap: 12 }}>
           {data!.accounts.map((a) => (
@@ -48,9 +47,8 @@ function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
           <label className="field" style={{ flex: 1, minWidth: 140 }}>Nom<input required maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="iCloud de Matthis" /></label>
           <label className="field" style={{ flex: 2, minWidth: 200 }}>Serveur CalDAV<input required type="url" value={f.serverUrl} onChange={(e) => setF({ ...f, serverUrl: e.target.value })} /></label>
           <label className="field" style={{ flex: 1, minWidth: 160 }}>Identifiant Apple<input required autoComplete="off" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></label>
-          <label className="field" style={{ flex: 1, minWidth: 160 }}>Mot de passe spécifique<input required type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
+          <label className="field" style={{ flex: 1, minWidth: 160 }}>Mot de passe spécifique<InfoButton title="Mot de passe Apple">Apple exige un « mot de passe spécifique à l’app » (compte Apple › Connexion et sécurité) : jamais votre mot de passe principal. Il est stocké chiffré et n’est jamais affiché.</InfoButton><input required type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
           <button className="btn btn--sm btn--primary" type="submit" disabled={m.add.isPending} style={{ alignSelf: "end" }}>{m.add.isPending ? "Connexion…" : "Connecter"}</button>
-          <InfoButton title="Mot de passe Apple">Apple exige un « mot de passe spécifique à l’app » (compte Apple › Connexion et sécurité) : jamais votre mot de passe principal. Il est stocké chiffré et n’est jamais affiché.</InfoButton>
         </form>
       )}
     </div>

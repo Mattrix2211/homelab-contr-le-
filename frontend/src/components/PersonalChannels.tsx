@@ -17,8 +17,7 @@ export function PersonalChannels() {
   const fail = (e: unknown) => push("error", e instanceof Error ? e.message : "Action impossible");
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: 4 }}>Mes rappels</div>
-      <InfoButton title="Canaux de notification">Les échéances (tâches, jalons, entretien…) apparaissent toujours dans la cloche. Ajoutez un canal pour les recevoir aussi sur votre téléphone.</InfoButton>
+      <div className="section-title" style={{ marginBottom: 4 }}>Mes rappels<InfoButton title="Canaux de notification">Les échéances (tâches, jalons, entretien…) apparaissent toujours dans la cloche. Ajoutez un canal pour les recevoir aussi sur votre téléphone.</InfoButton></div>
       <div style={{ display: "grid", gap: 14 }}>
         {KINDS.map((k) => {
           const ch = data?.channels.find((c) => c.kind === k.kind);

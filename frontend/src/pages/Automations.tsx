@@ -51,7 +51,7 @@ function Builder({ onClose }: { onClose: () => void }) {
           m.create.mutate({ spaceId: space.id, name: name || `${trigger.label} → ${action.label}`, trigger: { kind: trigger.id, params: defaults(trigger.params, tp) }, action: { kind: action.id, params: defaults(action.params, ap) }, cooldownHours: cool },
             { onSuccess: () => { push("success", "Automatisation créée"); onClose(); }, onError: (err) => push("error", err instanceof Error ? err.message : "Création impossible") });
         }}>
-        <div className="modal__title">Nouvelle automatisation</div>
+        <div className="modal__title">Nouvelle automatisation<InfoButton title="Droits d’exécution">Cette automatisation s’exécute avec vos droits actuels : si vous perdez l’accès à un module, elle se désactive.</InfoButton></div>
         <div className="modal__body" style={{ display: "grid", gap: 12 }}>
           <label className="field">Nom (facultatif)<input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder="Ex. Courses automatiques" /></label>
           <label className="field">Espace<select value={space?.id ?? ""} onChange={(e) => { setSpaceId(e.target.value); setTk(""); setAk(""); }}>{spaces.map((s) => <option key={s.id} value={s.id}>{s.kind === "private" ? "Personnel" : "Commun"} · {s.household}</option>)}</select></label>
@@ -69,15 +69,13 @@ function Builder({ onClose }: { onClose: () => void }) {
             <strong>ALORS…</strong>
             {actions.length === 0 ? <span className="text-tertiary" style={{ fontSize: 12 }}>Aucune action disponible pour ce déclencheur.</span> : (
               <>
-                <label className="field">Action<select value={action?.id} onChange={(e) => { setAk(e.target.value); setAp({}); }}>{actions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
+                <label className="field">Action<InfoButton title="Variables">Variables utilisables dans les textes : {"{name}"}, {"{date}"}, {"{amount}"}, {"{unit}"}…</InfoButton><select value={action?.id} onChange={(e) => { setAk(e.target.value); setAp({}); }}>{actions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
                 <span className="text-tertiary" style={{ fontSize: 12 }}>{action?.description}</span>
                 {action && <ParamFields defs={action.params} values={ap} onChange={setAp} />}
-                <InfoButton title="Variables">Variables utilisables dans les textes : {"{name}"}, {"{date}"}, {"{amount}"}, {"{unit}"}…</InfoButton>
               </>
             )}
           </div>
           <label className="field">Ne pas répéter pour un même élément avant<select value={cool} onChange={(e) => setCool(Number(e.target.value))}>{COOLDOWNS.map(([h, l]) => <option key={h} value={h}>{l}</option>)}</select></label>
-          <InfoButton title="Droits d’exécution">Cette automatisation s’exécute avec vos droits actuels : si vous perdez l’accès à un module, elle se désactive.</InfoButton>
         </div>
         <div className="modal__actions">
           <button type="button" className="btn btn--ghost" onClick={onClose}>Annuler</button>
