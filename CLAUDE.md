@@ -33,6 +33,15 @@ Homelab devient un module). Même dépôt, historique conservé, branche de trav
 - **Docs** : `docs/PROGRESS.md` est l'unique suivi (état, prochaines tâches, risques) ; ne pas créer un rapport par tâche.
 - **Comptes rendus** : format Réalisé / Qualification / Git / Blocages / Suite ; jamais de pourcentage d'avancement inventé.
 
+- **Doctrine de développement (permanente)** : avant tout développement significatif — rechercher, comparer, réutiliser,
+  adapter, puis développer uniquement ce qui manque. Privilégier les solutions open source éprouvées ; réutiliser les
+  composants graphiques existants quand leur qualité visuelle est meilleure ; vérifier licence, maintenabilité et coût réel
+  d'intégration ; ne pas multiplier les dépendances ; proposer spontanément une meilleure solution que celle envisagée.
+  Une veille open source / UX-UI est assurée par le PO (via ChatGPT) qui proposera des projets à intégrer : les évaluer
+  selon cette même démarche. Calendar Card Pro est la référence de finition graphique ; UX et qualité visuelle sont des
+  exigences majeures (critère d'acceptation), pas des finitions. Préserver cohérence produit, sécurité, performances et
+  configuration sans code.
+
 - **Accès aux données métier (foyers)** : uniquement via `engines/households.ts` (`canAccessSpace`) — espace privé =
   son propriétaire seul (ni admin technique, ni responsable du foyer), espace commun = membres selon niveau par
   module. `users.role` et `tech_scope` (même « all » hérité) ne donnent JAMAIS accès aux espaces métier. Tout futur
