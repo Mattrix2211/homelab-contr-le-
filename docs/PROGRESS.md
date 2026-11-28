@@ -102,15 +102,16 @@ l'est pas (CalDAV/iCloud, Home Assistant, agent Docker sur un vrai démon, Proxm
   et corrigés grâce à elles (axes des graphiques, indicateur « à budgéter » trompeur, onglets tronqués, lignes de stock mobiles).
 
 ## En cours / Prochaines tâches (ordre)
-1. **Qualification réelle restante** : Home Assistant (simulateur seulement), CalDAV / Apple iCloud (simulateur seulement), Docker agent sur un
-   vrai démon, Proxmox/TrueNAS/AdGuard/NPM… (inchangé), Grocy/Mealie via images officielles.
+1. **Qualification réelle restante** : Home Assistant (simulateur seulement), CalDAV / Apple iCloud (simulateur seulement), Proxmox/TrueNAS/AdGuard
+   et une instance NPM réelle (le raccordement NPM n'est qualifié qu'avec un conteneur client sur le réseau du proxy). Fait en CI : agent Docker (conteneurs
+   fictifs), Grocy 4.7.1 / Mealie v2.8.0 officiels (épinglés par digest).
 2. Recette PO (PC + iPhone, HTTPS) : parcours critiques, sauvegarde/restauration sur copie, scanner caméra iPhone.
-3. Finances : transactions fractionnées, rapprochement, règles par montant ; sélecteur de foyer actif (UI) ; gestion graphique des
+3. Finances : transactions fractionnées, rapprochement, règles par montant ; gestion graphique des
    permissions par ressource Homelab (Proxmox/TrueNAS/HA).
 4. Alimentation : ratio de portions, import de recettes, nutrition/Open Food Facts, suggestions LLM optionnelles, planificateur équilibré.
 5. CalDAV écriture (après qualification de la lecture sur iCloud réel) ; rappels poussés des événements.
-6. UX : poursuivre la suppression des textes superflus et l'harmonisation des formulaires/fenêtres/filtres module par module (axe/débordement
-   balayés sur toutes les routes principales) ; LCP des pages lourdes ; WebKit + recette iPhone réelle.
+6. UX : revue graphique de tous les modules faite sur la galerie finale (textes explicatifs d'Administration/Foyer/Intégrations/Sauvegarde passés en InfoButton,
+   lignes qui se replient sur téléphone, cases uniformes) ; reste : LCP des pages lourdes, WebKit + recette iPhone réelle.
 7. Bêta restante : parcours alimentation complets sur images officielles Grocy/Mealie (job CI `food` : fait, vert),
    qualification Home Assistant / CalDAV iCloud réels (sans identifiants personnels : impossible sans instance), recette PC + iPhone (`docs/BETA.md`).
 
@@ -122,8 +123,8 @@ Aucun.
   structure `/api/history/period` de HA reste à vérifier sur une vraie instance). Pièces Maison déduites du nom d'entité (éditables).
 - Véhicules/Animaux/Immobilier : « Fait » conserve l'échéance dans l'historique et renouvelle (période optionnelle, idempotent, testé) ; la
   suppression d'un relevé déjà écrit dans Finances exige une confirmation explicite (la transaction reste) et montant/date ne sont plus
-  modifiables après écriture ; un plantage entre l'appel Finances et son marqueur laisse `finance:pending` à vérifier à la main (pas de
-  rapprochement automatique).
+  modifiables après écriture ; un plantage entre l'appel Finances et son marqueur laisse `finance:pending`, réconcilié automatiquement
+  (idempotent, droits actuels de l'auteur, abandon audité).
 - Les automatisations Homelab (service/hôte → action) restent dans leur moteur historique (périmètre technique complet uniquement).
 - Grocy/Mealie qualifiés sur images officielles (voir ci-dessus) ; un seul foyer peut lier l'instance Grocy/Mealie (409 sinon) ;
   disponibilité des ingrédients = présence en stock (pas de comparaison de quantités/unités).
@@ -152,3 +153,7 @@ Aucun.
 ## Derniers commits significatifs
 - `b9df4a8`/`b198521` L1-B ; `fix(L1-B)` états/automatisations ; `feat(L1-C)` coffre ; `feat(L1-D)` agent ;
   `feat` foyers + design system ; `feat(finance)` moteur Actual isolé (voir `git log`).
+
+## Beta 2.0.0-beta.1 — état de livraison
+Installation `--proxy-network` (NPM en conteneur), digests Grocy/Mealie épinglés, CHANGELOG.md (versions des composants), galerie finale (152 captures) régénérée et
+relue. Tag posé seulement après CI verte du commit final ; fusion dans `main` et déploiement : non faits (autorisation requise).
