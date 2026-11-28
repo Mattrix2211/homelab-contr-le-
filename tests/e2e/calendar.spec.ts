@@ -32,7 +32,7 @@ async function mockApi(page: Page, m: Mock) {
 const mk = (agenda: Mock['agenda'], prefs: Mock['prefs'] = { view: 'list', firstDay: 'monday', weekNumbers: false, engine: 'pro', sourceColors: {}, hidden: [] }): Mock => ({ agenda, prefs, ranges: [], me: { id: 'u1', displayName: 'Fictif' } });
 const card = (page: Page) => page.getByTestId('calendar-card-pro');
 
-test('shows events for real: simultaneous, multi-day and all-day, then the classic view stays available', async ({ page }) => {
+test('shows events for real: simultaneous, multi-day and all-day; no classic view is offered', async ({ page }) => {
  const d0 = iso(new Date()), d2 = iso(addDays(2)), d4 = iso(addDays(4));
  const at = (h: number, off = 0) => { const d = addDays(off); d.setHours(h, 0, 0, 0); return d.toISOString(); };
  const m = mk({ s1: [
@@ -47,9 +47,7 @@ test('shows events for real: simultaneous, multi-day and all-day, then the class
  await expect(card(page).getByText('Dentiste')).toBeVisible();      // same slot: both shown, none swallowed
  await expect(card(page).getByText('Vacances chez Camille').first()).toBeVisible(); // multi-day
  await expect(card(page).getByText('Loyer')).toBeVisible();
- await page.getByRole('button', { name: 'Vue classique' }).click();
- await expect(page.getByRole('grid')).toBeVisible();
- expect(m.prefs?.engine).toBe('classic');
+ await expect(page.getByRole('button', { name: 'Vue classique' })).toHaveCount(0);
 });
 
 test('switching space refetches that space only; no event of the previous space remains', async ({ page }) => {
