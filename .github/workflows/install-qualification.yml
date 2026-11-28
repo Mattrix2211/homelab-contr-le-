@@ -5,6 +5,9 @@ name: Installation qualification
 on:
   push:
     branches: [develop/master-dashboard]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   workflow_dispatch:
 
 concurrency:
@@ -130,7 +133,8 @@ jobs:
       - name: Create API credentials (default admin accounts of the fresh containers)
         run: |
           G=http://127.0.0.1:18081; J="$(mktemp)"
-          # first requests finish Grocy's database initialisation (HTTP 500 meanwhile): wait for a real login (302)
+          # Grocy only creates/migrates its database on the first ordinary page (the login page does not): trigger it, then log in
+          curl -sS -o /dev/null -w 'db init page -> %{http_code}\n' -L $G/stockoverview
           for i in $(seq 1 30); do
             code="$(curl -sS -c "$J" -o /dev/null -w '%{http_code}' -d 'username=admin&password=admin' $G/login)"
             echo "grocy login attempt $i -> $code"; [ "$code" = 302 ] && break; sleep 4
