@@ -34,7 +34,7 @@ p {
 }
 
 a {
-  color: var(--color-signal);
+  color: var(--accent-strong, var(--color-signal));
   text-decoration: none;
 }
 a:hover {
@@ -1026,3 +1026,18 @@ body { font-variant-numeric: tabular-nums; }
 .topbar__actions { flex-shrink: 0; }
 .topbar__search { max-width: 420px; }
 @media (max-width: 860px) { .topbar { padding: 0 var(--space-3); gap: var(--space-2); } .topbar__search { min-width: 0; flex: 1; } }
+
+/* ---------- Accessibility (WCAG 2.2 AA) ---------- */
+:root { --accent-strong: var(--accent); }
+:root[data-theme="light"] { --accent-strong: color-mix(in srgb, var(--accent) 60%, black); }
+.sidebar__group-title { color: var(--color-text-secondary); }
+.sidebar__link.active { color: var(--color-text-primary); font-weight: 600; }
+.bottom-nav__item.active { color: var(--accent-strong); }
+p a, .info-pop__content a, .text-secondary a { text-decoration: underline; text-underline-offset: 2px; }
+/* touch targets: >= 44px on phones (the visual icon can stay smaller) */
+@media (pointer: coarse), (max-width: 860px) {
+  .btn, .btn--sm, .seg button, .sidebar__link, .info-btn, .info-pop__close, select, input[type="text"], input[type="number"], input[type="date"], input[type="search"], input[type="password"], input[type="email"] { min-height: 44px; }
+  .info-btn, .info-pop__close { min-width: 44px; }
+  .info-btn svg { width: 20px; height: 20px; }
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
+}

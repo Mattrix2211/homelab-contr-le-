@@ -34,7 +34,9 @@ function onAccent(hex: string): string {
   if (!m) return "#ffffff";
   const ch = [0, 2, 4].map((i) => { const v = parseInt(m[1].slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
   const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
-  return L > 0.4 ? "#0b0f14" : "#ffffff";
+  // pick whichever of white / near-black gives the higher WCAG contrast ratio against the accent
+  const dark = 0.0045; // luminance of #0b0f14
+  return (L + 0.05) / (dark + 0.05) >= 1.05 / (L + 0.05) ? "#0b0f14" : "#ffffff";
 }
 
 export function applyAppearance(a: Appearance) {

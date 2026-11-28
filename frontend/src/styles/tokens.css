@@ -17,7 +17,7 @@
   --color-amber: #f5a524;
   --color-red: #ef4444;
   --color-mist: #a3adbb;
-  --color-fog: #737d8c;
+  --color-fog: #8b95a4;
 
   --color-text-primary: #eef2f7;
   --color-text-secondary: var(--color-mist);
@@ -70,13 +70,14 @@
   --color-border: #dde1e8;
   --color-hover: #eef0f4;
   --color-mist: #4b5565;
-  --color-fog: #6b7586;
+  --color-fog: #586374;
   --color-text-primary: #151a22;
   --color-green-tech: #168a42;
   --color-amber: #b86e00;
   --color-red: #d12c2c;
-  --color-wake: color-mix(in srgb, var(--accent) 80%, black);
-  --color-on-accent: #ffffff;
+  --color-wake: color-mix(in srgb, var(--accent) 55%, black);
+  --accent-strong: color-mix(in srgb, var(--accent) 60%, black);
+  --color-on-accent: #04141f;
   --color-overlay: rgba(246, 247, 249, 0.85);
   --color-scrim: rgba(20, 24, 32, 0.35);
   --shadow-card: 0 1px 2px rgba(20, 24, 32, 0.06), 0 6px 18px rgba(20, 24, 32, 0.06);
