@@ -72,7 +72,7 @@ export function CalendarCardPro(p: CalendarCardProProps) {
   const configKey = JSON.stringify(config);
 
   const shimKey = JSON.stringify([p.entities.map((e) => [e.entityId, e.calendarKey]), dark]);
-  const hass = useMemo(() => createHass({ entities: p.entities, fetchAgenda: p.fetchAgenda, dark, prefix: p.prefix } satisfies ShimOptions), [shimKey, p.fetchAgenda, p.prefix]); // eslint-disable-line
+  const hass = useMemo(() => createHass({ entities: p.entities, fetchAgenda: p.fetchAgenda, dark, prefix: p.prefix } satisfies ShimOptions), [shimKey, p.fetchAgenda, p.prefix]);  
 
   useEffect(() => {
     let cancelled = false;
@@ -84,7 +84,7 @@ export function CalendarCardPro(p: CalendarCardProProps) {
       card.hass = hass;
     }).catch(() => { if (!cancelled) { setFailed(true); p.onFailure?.(); } });
     return () => { cancelled = true; };
-  }, [configKey, hass]); // eslint-disable-line
+  }, [configKey, hass]);  
 
   useEffect(() => {
     purgeCardCache();
