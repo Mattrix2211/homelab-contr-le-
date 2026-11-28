@@ -28,7 +28,7 @@ function TaskRow({ spaceId, t, canWrite, projects }: { spaceId: string; t: OrgTa
         <span>
           {t.title}
           <div className="row__secondary">
-            {t.recurrence !== "none" ? `${REC[t.recurrence]} · ` : ""}{t.projectId && projects.get(t.projectId) ? `${projects.get(t.projectId)} · ` : ""}{t.priority === 2 ? "Priorité haute" : ""}
+            {[t.recurrence !== "none" ? REC[t.recurrence] : "", t.projectId ? projects.get(t.projectId) ?? "" : "", t.priority === 2 ? "Priorité haute" : ""].filter(Boolean).join(" · ")}
           </div>
         </span>
       </label>

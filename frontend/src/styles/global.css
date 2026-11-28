@@ -903,3 +903,7 @@ button {
   .stock-row__name { grid-column: 1 / -1; }
   .stock-row__qty { text-align: left; }
 }
+
+/* Never let a form control or grid child push the page wider than the viewport (iPhone) */
+.grid > * { min-width: 0; }
+.field input, .field select { min-width: 0; max-width: 100%; box-sizing: border-box; }
