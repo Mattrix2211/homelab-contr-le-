@@ -13,6 +13,7 @@ export interface UserRow {
   tech_scope: TechScope;
   created_at: string;
   last_login_at: string | null;
+  password_changed_at?: string | null;
 }
 
 export const usersRepo = {
@@ -25,6 +26,9 @@ export const usersRepo = {
     return db.prepare("SELECT * FROM users WHERE id = ?").get(id) as
       | UserRow
       | undefined;
+  },
+  setPassword(id: string, passwordHash: string) {
+    db.prepare("UPDATE users SET password_hash = ?, password_changed_at = datetime('now') WHERE id = ?").run(passwordHash, id);
   },
   touchLogin(id: string) {
     db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(id);
@@ -100,6 +104,9 @@ export const sessionsRepo = {
   },
   delete(id: string) {
     db.prepare("DELETE FROM sessions WHERE id = ?").run(id);
+  },
+  otherIds(userId: string, keepId: string): string[] {
+    return (db.prepare("SELECT id FROM sessions WHERE user_id = ? AND id <> ?").all(userId, keepId) as { id: string }[]).map((r) => r.id);
   },
   deleteByUser(userId: string): number {
     return db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId).changes;
@@ -344,6 +351,7 @@ export interface UserPreferencesRow {
   cockpit_layout: string | null;
   display_settings: string | null;
   notifications_last_seen_at: string | null;
+  setup_dismissed: number;
   updated_at: string;
 }
 
@@ -370,6 +378,12 @@ export const userPreferencesRepo = {
       `INSERT INTO user_preferences (user_id, appearance, updated_at) VALUES (?, ?, datetime('now'))
        ON CONFLICT(user_id) DO UPDATE SET appearance = excluded.appearance, updated_at = datetime('now')`
     ).run(userId, JSON.stringify(v));
+  },
+  setSetupDismissed(userId: string, dismissed: boolean) {
+    db.prepare(
+      `INSERT INTO user_preferences (user_id, setup_dismissed, updated_at) VALUES (?, ?, datetime('now'))
+       ON CONFLICT(user_id) DO UPDATE SET setup_dismissed = excluded.setup_dismissed, updated_at = datetime('now')`
+    ).run(userId, dismissed ? 1 : 0);
   },
   setCalendarPrefs(userId: string, v: unknown) {
     db.prepare(

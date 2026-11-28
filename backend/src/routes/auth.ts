@@ -71,6 +71,27 @@ authRouter.post("/login", loginLimiter, (req, res) => {
   });
 });
 
+const passwordLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: "too_many_attempts" } });
+const passwordSchema = z.object({ current: z.string().min(1), next: z.string().min(12).max(200) });
+
+// A signed-in user changes THEIR OWN password: needs the current one, ends every other session (a stolen session must not survive).
+authRouter.post("/password", requireAuth, passwordLimiter, (req, res) => {
+  const parsed = passwordSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "weak_password" });
+  const user = req.auth!.user;
+  const full = usersRepo.findById(user.id);
+  if (!full || !bcrypt.compareSync(parsed.data.current, full.password_hash)) {
+    auditRepo.record({ userId: user.id, userDisplayName: user.display_name, action: "auth.password", target: "self", result: "error", error: "wrong_current" });
+    return res.status(400).json({ error: "wrong_password" });
+  }
+  if (parsed.data.next === parsed.data.current) return res.status(400).json({ error: "same_password" });
+  usersRepo.setPassword(user.id, bcrypt.hashSync(parsed.data.next, 12));
+  const others = sessionsRepo.otherIds(user.id, req.auth!.session.id);
+  for (const id of others) { sessionsRepo.delete(id); emitRevocation({ sessionId: id }); }
+  auditRepo.record({ userId: user.id, userDisplayName: user.display_name, action: "auth.password", target: "self", params: { otherSessionsEnded: others.length }, result: "success" });
+  res.json({ ok: true, otherSessionsEnded: others.length });
+});
+
 authRouter.post("/logout", requireAuth, (req, res) => {
   if (req.auth) {
     sessionsRepo.delete(req.auth.session.id);

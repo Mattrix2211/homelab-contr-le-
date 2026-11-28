@@ -944,3 +944,19 @@ export function useOrgMutations(spaceId: string) {
     setMilestone: useMutation({ mutationFn: (v: { id: string; done: boolean }) => api.put(`/org/${spaceId}/milestones/${v.id}`, { done: v.done }), onSuccess: refresh }),
   };
 }
+
+export interface SetupItem { id: string; label: string; path: string; done: boolean }
+export function useSetupChecklist() {
+  return useQuery({ queryKey: ["setup", "checklist"], queryFn: () => api.get<{ items: SetupItem[]; complete: boolean; dismissed: boolean }>("/setup/checklist") });
+}
+export function useDismissSetup() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api.post("/setup/dismiss"), onSuccess: () => qc.invalidateQueries({ queryKey: ["setup"] }) });
+}
+export function useChangePassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { current: string; next: string }) => api.post<{ ok: boolean; otherSessionsEnded: number }>("/auth/password", v),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["setup"] }),
+  });
+}

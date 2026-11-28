@@ -1,7 +1,7 @@
 import { InfoButton } from "../components/InfoButton";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useCockpitLayout, useHosts, useServices, useSetCockpitLayout } from "../api/hooks";
+import { useChangePassword, useCockpitLayout, useHosts, useServices, useSetCockpitLayout } from "../api/hooks";
 import {
   DEFAULT_CRITICAL_SERVICE_IDS,
   DEFAULT_DISPLAY_SETTINGS,
@@ -49,6 +49,31 @@ function AppearancePanel() {
         </div>
         <div><button className="btn btn--sm btn--ghost" onClick={() => set.mutate({ ...DEFAULT_APPEARANCE, navHidden: a.navHidden, navOrder: a.navOrder })}>Rétablir l’apparence par défaut</button></div>
       </div>
+    </Panel>
+  );
+}
+
+function PasswordPanel() {
+  const change = useChangePassword();
+  const { push } = useToast();
+  const [f, setF] = useState({ current: "", next: "", confirm: "" });
+  const mismatch = f.confirm.length > 0 && f.next !== f.confirm;
+  const short = f.next.length > 0 && f.next.length < 12;
+  return (
+    <Panel title="Mot de passe">
+      <form style={{ display: "grid", gap: 10, maxWidth: 420 }} onSubmit={(e) => {
+        e.preventDefault();
+        change.mutate({ current: f.current, next: f.next }, {
+          onSuccess: (r) => { setF({ current: "", next: "", confirm: "" }); push("success", r.otherSessionsEnded ? `Mot de passe changé · ${r.otherSessionsEnded} autre(s) appareil(s) déconnecté(s)` : "Mot de passe changé"); },
+          onError: (err) => push("error", err instanceof Error ? err.message : "Échec du changement"),
+        });
+      }}>
+        <label className="field">Mot de passe actuel<input type="password" autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>
+        <label className="field">Nouveau mot de passe<input type="password" autoComplete="new-password" required minLength={12} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} aria-invalid={short} aria-describedby="pw-hint" /></label>
+        <div id="pw-hint" className="form-error" role="status" style={{ minHeight: 18, margin: 0 }}>{short ? "12 caractères minimum" : mismatch ? "Les deux mots de passe diffèrent" : ""}</div>
+        <label className="field">Confirmer<input type="password" autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} aria-invalid={mismatch} /></label>
+        <div><button className="btn btn--primary" type="submit" disabled={change.isPending || short || mismatch || !f.current || !f.next}>{change.isPending ? "Enregistrement…" : "Changer le mot de passe"}</button></div>
+      </form>
     </Panel>
   );
 }
@@ -298,6 +323,7 @@ export function Settings() {
 
       <PersonalChannels />
       <NavigationPanel />
+      <PasswordPanel />
     </div>
   );
 }

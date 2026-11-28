@@ -1098,3 +1098,11 @@ input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outl
 .widget { min-height: 168px; }
 @media (max-width: 860px) { .bottom-nav { min-height: calc(56px + env(safe-area-inset-bottom)); } }
 .page > .grid { min-height: 120px; }
+
+/* ---------- First steps ---------- */
+.setup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.setup-list li { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; }
+.setup-list li.is-done { color: var(--color-text-secondary); text-decoration: line-through; }
+.setup-check { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--color-border); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+.is-done .setup-check { background: var(--color-green-tech); border-color: var(--color-green-tech); color: var(--color-on-accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

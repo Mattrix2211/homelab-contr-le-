@@ -4,6 +4,7 @@ import ReactGridLayout, { useContainerWidth } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import { COLS, applyLayout, moveInOrder, movePhone, phoneOrder, readingOrder, resetLayout, toLayout } from "../lib/homeGrid";
+import { useDismissSetup, useSetupChecklist } from "../api/hooks";
 import { useCalendarPrefs, DEFAULT_CALENDAR_PREFS } from "../api/calendar";
 import { ProCalendar } from "../calendar/ProCalendar";
 import { useAlerts, useFinanceAccounts, useFinanceForecast, useFinanceSpaces, useFinanceStats, useHomeLayout, useHosts, useHouseholds, useServices, useSetHomeLayout, type HomeWidgetPref } from "../api/hooks";
@@ -191,6 +192,29 @@ export function reconcile(saved: HomeWidgetPref[] | undefined): HomeWidgetPref[]
   return out;
 }
 
+function SetupCard() {
+  const { data } = useSetupChecklist();
+  const dismiss = useDismissSetup();
+  if (!data || data.dismissed || data.complete) return null;
+  const done = data.items.filter((i) => i.done).length;
+  return (
+    <section className="card setup-card" aria-label="Premiers pas">
+      <div className="widget__head">
+        <div className="section-title">Premiers pas · {done}/{data.items.length}</div>
+        <button className="btn btn--sm btn--ghost" onClick={() => dismiss.mutate()}>Masquer</button>
+      </div>
+      <ul className="setup-list">
+        {data.items.map((i) => (
+          <li key={i.id} className={i.done ? "is-done" : ""}>
+            <span aria-hidden className="setup-check">{i.done ? "✓" : ""}</span>
+            {i.done ? <span>{i.label}<span className="sr-only"> (fait)</span></span> : <Link to={i.path}>{i.label}</Link>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function useNarrow(max = 700) {
   const q = `(max-width: ${max}px)`;
   const [n, setN] = useState(() => window.matchMedia(q).matches);
@@ -248,6 +272,7 @@ export function Home() {
           {hidden.map((w) => { const d = HOME_WIDGETS.find((x) => x.id === w.id)!; return <button key={w.id} className="btn btn--sm" onClick={() => patch(w.id, { visible: true, x: undefined, y: undefined })}>+ {d.label}</button>; })}
         </div>
       )}
+      <SetupCard />
       <div ref={containerRef as React.RefObject<HTMLDivElement>} className="widget-area">
         {!grid ? (
           <div className="widget-grid">
