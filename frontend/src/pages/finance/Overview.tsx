@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useFinanceForecast, useFinanceSchedules, useFinanceStats } from "../../api/hooks";
-import { formatEuro, monthKey, monthLabel, shiftMonth } from "../../lib/money";
+import { formatDay, formatEuro, monthKey, monthLabel, shiftMonth } from "../../lib/money";
 import { EmptyState } from "../../components/EmptyState";
 import { CategoryChart, ForecastChart, IncomeExpenseChart } from "./charts";
 
@@ -74,7 +74,7 @@ export function Overview({ spaceId }: { spaceId: string }) {
             <div className="row-list">
               {forecast.upcoming.slice(0, 7).map((u, i) => (
                 <div className="row" key={i}>
-                  <span className="mono" style={{ width: 92, fontSize: 12 }}>{u.date}</span>
+                  <span className="mono" style={{ width: 64, fontSize: 12 }}>{formatDay(u.date)}</span>
                   <span className="row__primary">{u.name}</span>
                   <span className="mono" style={{ color: u.amount < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(u.amount)}</span>
                 </div>

@@ -880,3 +880,6 @@ button {
   .budget-row__label { display: block; }
   .budget-row__cell { justify-items: start; }
 }
+.seg--scroll { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg--scroll::-webkit-scrollbar { display: none; }
+.seg--scroll button { white-space: nowrap; flex: 0 0 auto; }

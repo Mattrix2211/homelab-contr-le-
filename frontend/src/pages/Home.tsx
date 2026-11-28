@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useAlerts, useFinanceAccounts, useFinanceForecast, useFinanceSpaces, useFinanceStats, useHomeLayout, useHosts, useHouseholds, useServices, useSetHomeLayout, type HomeWidgetPref } from "../api/hooks";
-import { formatEuro, monthKey } from "../lib/money";
+import { formatDay, formatEuro, monthKey } from "../lib/money";
 import { useAuth } from "../store/auth";
 import { EmptyState } from "../components/EmptyState";
 import { NAV_ITEMS } from "../lib/nav";
@@ -120,7 +120,7 @@ function FinanceUpcoming() {
     <div className="row-list">
       {up.map((u, i) => (
         <div className="row" key={i}>
-          <span className="mono" style={{ width: 92, fontSize: 12 }}>{u.date}</span>
+          <span className="mono" style={{ width: 64, fontSize: 12 }}>{formatDay(u.date)}</span>
           <span className="row__primary">{u.name}</span>
           <span className="mono" style={{ color: u.amount < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(u.amount)}</span>
         </div>

@@ -32,6 +32,11 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
   const [group, setGroup] = useState("");
   const { data: st } = useFinanceStats(spaceId, 1, month);
   const cur = st?.months[0];
+  // Month-local indicators (Actual's own "to budget" also carries over every past overspend, which is misleading here).
+  const budgeted = Math.abs(data?.totalBudgeted ?? 0);
+  const spentInCategories = (data?.groups ?? []).flatMap((g) => g.categories).reduce((s, c) => s + Math.abs(c.spent), 0);
+  const remaining = budgeted - spentInCategories;
+  const unallocated = (cur?.income ?? 0) - budgeted;
   const [name, setName] = useState("");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const fail = (e: unknown) => push("error", e instanceof Error ? e.message : "Action impossible");
@@ -46,7 +51,7 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
           <div><div className="stat" style={{ color: "var(--color-green-tech)" }}>{formatEuro(cur.income)}</div><div className="stat__label">revenus du mois</div></div>
           <div><div className="stat">{formatEuro(Math.abs(data.totalBudgeted))}</div><div className="stat__label">budgété</div></div>
           <div><div className="stat" style={{ color: "var(--color-red)" }}>{formatEuro(cur.expenses)}</div><div className="stat__label">dépensé{cur.expensesUncategorized > 0 ? ` (dont ${formatEuro(cur.expensesUncategorized)} non catégorisé)` : ""}</div></div>
-          <div><div className="stat" style={{ color: tone(data.toBudget) }}>{formatEuro(data.toBudget)}</div><div className="stat__label">à budgéter</div></div>
+          <div><div className="stat" style={{ color: tone(remaining) }}>{formatEuro(remaining)}</div><div className="stat__label">reste du budget{unallocated !== 0 ? ` · ${unallocated > 0 ? "non affecté" : "sur-affecté"} ${formatEuro(Math.abs(unallocated))}` : ""}</div></div>
         </div>
       )}
       {data?.groups.map((g) => (
@@ -251,7 +256,7 @@ export function Finance() {
       )}
       {space && (
         <>
-          <div className="seg" role="tablist" aria-label="Sections">
+          <div className="seg seg--scroll" role="tablist" aria-label="Sections">
             {TABS.map(([id, label]) => <button key={id} role="tab" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
           </div>
           {!space.canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule dans cet espace.</div>}

@@ -5,7 +5,7 @@ import {
 } from "../../api/hooks";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { EmptyState } from "../../components/EmptyState";
-import { formatEuro, monthBounds, monthKey, monthLabel, parseEuro, shiftMonth } from "../../lib/money";
+import { formatDay, formatEuro, monthBounds, monthKey, monthLabel, parseEuro, shiftMonth } from "../../lib/money";
 import { useToast } from "../../store/toast";
 
 const tone = (c: number) => (c < 0 ? "var(--color-red)" : c > 0 ? "var(--color-green-tech)" : undefined);
@@ -51,7 +51,7 @@ function TxRow({ spaceId, tx, canWrite }: { spaceId: string; tx: FinanceTx; canW
   }
   return (
     <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-      <span className="mono" style={{ width: 92, fontSize: 12 }}>{tx.date}</span>
+      <span className="mono" style={{ width: 64, fontSize: 12 }}>{formatDay(tx.date)}</span>
       <span className="row__primary">
         {tx.starting ? "Solde initial" : tx.transfer ? `Virement · ${tx.payee || ""}` : tx.payee || "—"}
         {tx.notes && <div className="row__secondary">{tx.notes}</div>}
@@ -204,7 +204,7 @@ export function Recurring({ spaceId, canWrite }: { spaceId: string; canWrite: bo
           <div className="row-list">
             {list.map((s) => (
               <div className="row" key={s.id} style={{ flexWrap: "wrap", gap: 8 }}>
-                <span className="row__primary">{s.name}<div className="row__secondary">{KIND_LABEL[s.kind]} · tous les {s.interval > 1 ? `${s.interval} ` : ""}{FREQ[s.frequency]} · prochaine le {s.nextDate} · {s.account}</div></span>
+                <span className="row__primary">{s.name}<div className="row__secondary">{KIND_LABEL[s.kind]} · tous les {s.interval > 1 ? `${s.interval} ` : ""}{FREQ[s.frequency]} · prochaine le {formatDay(s.nextDate)} · {s.account}</div></span>
                 <span className="mono" style={{ color: tone(s.amount) }}>{formatEuro(s.amount)}</span>
                 {s.amount < 0 && <span className="text-tertiary mono" style={{ fontSize: 12 }}>{formatEuro(s.yearlyCostCents)} / an</span>}
                 {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Supprimer ${s.name}`} onClick={() => m.deleteSchedule.mutate(s.id, { onError: fail })}>Supprimer</button>}

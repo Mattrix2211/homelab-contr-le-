@@ -24,6 +24,7 @@ export const env = {
   adminEmail: process.env.ADMIN_EMAIL ?? "admin@homelab.local",
   adminPassword: process.env.ADMIN_PASSWORD ?? "changeme",
 
+  apiRateLimitPerMin: num(process.env.API_RATE_LIMIT_PER_MIN, 300),
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
 
   // Integrations - all optional, cockpit degrades gracefully when unset.

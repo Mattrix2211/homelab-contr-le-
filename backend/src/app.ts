@@ -46,7 +46,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(loadAuth);
 
-const apiLimiter = rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false });
+const apiLimiter = rateLimit({ windowMs: 60_000, limit: env.apiRateLimitPerMin, standardHeaders: true, legacyHeaders: false });
 app.use("/api", apiLimiter);
 
 app.get("/api/health", (_req, res) => {

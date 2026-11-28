@@ -7,7 +7,8 @@ const C = { income: "var(--color-green-tech)", expense: "var(--color-red)", acce
 const tip = { contentStyle: { background: "var(--color-surface)", border: "1px solid var(--color-border)", borderRadius: 8, color: "var(--color-text-primary)" }, labelStyle: { color: "var(--color-text-secondary)" } };
 const euro = (v: unknown) => formatEuro(Number(v));
 const short = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString("fr-FR", { month: "short" });
-const kEuro = (v: number) => `${Math.round(v / 100000) / 10}k`;
+// cents -> "2,5 k€" / "800 €"
+const kEuro = (v: number) => (Math.abs(v) >= 100000 ? `${(Math.round(v / 10000) / 10).toString().replace(".", ",")} k€` : `${Math.round(v / 100)} €`);
 
 export function IncomeExpenseChart({ months }: { months: MonthStats[] }) {
   const data = months.map((m) => ({ name: short(m.month), Revenus: m.income, Dépenses: m.expenses }));

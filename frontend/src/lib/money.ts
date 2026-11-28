@@ -8,6 +8,9 @@ export function parseEuro(input: string): number | null {
   return Math.round(parseFloat(s) * 100);
 }
 
+// "2026-12-02" -> "2 déc."
+export const formatDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+
 export const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 export function shiftMonth(key: string, delta: number): string {
   const [y, m] = key.split("-").map(Number);
