@@ -167,11 +167,13 @@ async function mealie() {
     return { ok: r.status === 201, note: `status ${r.status}; body ${JSON.stringify(r.data)}`, value: typeof r.data === "string" ? r.data : r.data?.slug };
   });
   if (!slug) return console.log("  (suite Mealie interrompue)");
-  await step("PATCH ingrédients (fictifs) sur la recette", async () => {
+  const mk = async (path, name) => (await me("POST", path, { name })).data;
+  const fFarine = await mk("/api/foods", `farine ${tag}`), fOeuf = await mk("/api/foods", `oeuf ${tag}`), uG = await mk("/api/units", `g${tag}`);
+  await step("PATCH ingrédients (fictifs, food/unit créés via /api/foods et /api/units : id requis, referenceId requis (500 sinon))", async () => {
     const r = await me("PATCH", `/api/recipes/${slug}`, { recipeIngredient: [
-      { quantity: 250, note: "", display: "250 g farine", food: { name: `farine ${tag}` }, unit: { name: "g" } },
-      { quantity: 3, display: "3 oeufs", food: { name: `oeuf ${tag}` } },
-      { note: "une pincée de sel", display: "une pincée de sel" },
+      { referenceId: crypto.randomUUID(), quantity: 250, food: { id: fFarine?.id, name: fFarine?.name }, unit: { id: uG?.id, name: uG?.name } },
+      { referenceId: crypto.randomUUID(), quantity: 3, food: { id: fOeuf?.id, name: fOeuf?.name } },
+      { referenceId: crypto.randomUUID(), note: "une pincée de sel" },
     ] });
     return { ok: r.status === 200, note: `status ${r.status}` };
   });
@@ -212,6 +214,7 @@ async function mealie() {
     return { ok: r.status === 200 || r.status === 204, note: `status ${r.status}` };
   });
   await me("DELETE", `/api/recipes/${slug}`);
+  for (const [p, o] of [["/api/foods", fFarine], ["/api/foods", fOeuf], ["/api/units", uG]]) if (o?.id) await me("DELETE", `${p}/${o.id}`);
 }
 
 if (!(G.url && G.key) && !(M.url && M.key)) { console.error("Définir GROCY_URL/GROCY_API_KEY et/ou MEALIE_URL/MEALIE_TOKEN"); process.exit(2); }

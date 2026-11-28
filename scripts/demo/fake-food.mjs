@@ -43,9 +43,9 @@ export function createFakeGrocy({ apiKey = "grocy-key", seed = true } = {}) {
     let m;
     if (p === "/api/system/info") return json(res, 200, { grocy_version: { Version: "4.2.0" } });
     if (req.method === "GET" && p === "/api/objects/products") return json(res, 200, s.products);
-    if (req.method === "POST" && p === "/api/objects/products") { const b = await readBody(req); const pr = { id: s.nextId++, location_id: 1, qu_id_stock: 1, min_stock_amount: 0, ...b }; s.products.push(pr); return json(res, 200, { created_object_id: pr.id }); }
+    if (req.method === "POST" && p === "/api/objects/products") { const b = await readBody(req); const pr = { id: s.nextId++, location_id: 1, qu_id_stock: 1, min_stock_amount: 0, ...b }; s.products.push(pr); return json(res, 200, { created_object_id: String(pr.id) }); }
     if (req.method === "GET" && p === "/api/objects/product_barcodes") return json(res, 200, s.barcodes);
-    if (req.method === "POST" && p === "/api/objects/product_barcodes") { const b = await readBody(req); const o = { id: s.nextId++, ...b }; s.barcodes.push(o); return json(res, 200, { created_object_id: o.id }); }
+    if (req.method === "POST" && p === "/api/objects/product_barcodes") { const b = await readBody(req); const o = { id: s.nextId++, ...b }; s.barcodes.push(o); return json(res, 200, { created_object_id: String(o.id) }); }
     if (req.method === "GET" && p === "/api/objects/locations") return json(res, 200, s.locations);
     if (req.method === "GET" && p === "/api/objects/quantity_units") return json(res, 200, s.units);
     if (req.method === "GET" && p === "/api/stock") {
@@ -87,10 +87,10 @@ export function createFakeGrocy({ apiKey = "grocy-key", seed = true } = {}) {
       const row = { id: s.nextId++, product_id: pr.id, amount: -b.amount, transaction_type: b.spoiled ? "stock-adjustment" : "consume" }; s.log.push(row); return json(res, 200, [row]);
     }
     if (req.method === "GET" && p === "/api/objects/shopping_list") return json(res, 200, s.shopping);
-    if (req.method === "POST" && p === "/api/objects/shopping_list") { const b = await readBody(req); const o = { id: s.nextId++, shopping_list_id: 1, done: 0, amount: 1, ...b }; s.shopping.push(o); return json(res, 200, { created_object_id: o.id }); }
+    if (req.method === "POST" && p === "/api/objects/shopping_list") { const b = await readBody(req); const o = { id: s.nextId++, shopping_list_id: 1, done: 0, amount: 1, ...b }; s.shopping.push(o); return json(res, 200, { created_object_id: String(o.id) }); }
     if ((m = p.match(/^\/api\/objects\/shopping_list\/(\d+)$/))) {
       const id = Number(m[1]);
-      if (req.method === "DELETE") { s.shopping = s.shopping.filter((x) => x.id !== id); return json(res, 204, {}); }
+      if (req.method === "DELETE") { if (!s.shopping.some((x) => x.id === id)) return json(res, 400, { error_message: "Object not found" }); /* real Grocy 4.2 */ s.shopping = s.shopping.filter((x) => x.id !== id); return json(res, 204, {}); }
       if (req.method === "PUT") { const b = await readBody(req); Object.assign(s.shopping.find((x) => x.id === id) ?? {}, b); return json(res, 204, {}); }
     }
     json(res, 404, { error_message: "not found" });

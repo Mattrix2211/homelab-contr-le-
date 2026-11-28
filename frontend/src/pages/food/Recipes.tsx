@@ -76,7 +76,7 @@ export function Recipes({ h, canWrite }: { h: string; canWrite: boolean }) {
                 {open.ingredients.map((i, k) => (
                   <div className="row" key={k}>
                     <span style={{ color: i.inStock ? "var(--color-green-tech)" : "var(--color-red)" }} aria-label={i.inStock ? "En stock" : "Manquant"}>{i.inStock ? "✓" : "✗"}</span>
-                    <span className="row__primary">{i.display}{i.dueSoon && <div className="row__secondary">À consommer bientôt</div>}</span>
+                    <span className="row__primary">{i.display}{i.dueSoon && <div className="row__secondary">À consommer bientôt</div>}{i.enough === "partial" && <div className="row__secondary" style={{ color: "var(--color-amber)" }}>Stock insuffisant : {i.have} sur {i.need}</div>}</span>
                     {!i.inStock && canWrite && <button className="btn btn--sm btn--ghost" onClick={() => m.addShopping.mutate(i.productId ? { productId: i.productId, amount: 1 } : { note: i.name, amount: 1 }, { onSuccess: (r) => push("success", r.alreadyListed ? "Déjà dans les courses" : "Ajouté aux courses"), onError: fail })}>+ Courses</button>}
                   </div>
                 ))}

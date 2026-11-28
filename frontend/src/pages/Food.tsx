@@ -8,9 +8,10 @@ import { Shopping } from "./food/Shopping";
 import { Recipes } from "./food/Recipes";
 import { Plan } from "./food/Plan";
 import { Scanner } from "./food/Scanner";
+import { Batch } from "./food/Batch";
 
-type Tab = "stock" | "shopping" | "recipes" | "plan" | "scan";
-const TABS: [Tab, string][] = [["stock", "Stock"], ["shopping", "Courses"], ["recipes", "Recettes"], ["plan", "Planning"], ["scan", "Scanner"]];
+type Tab = "stock" | "shopping" | "recipes" | "plan" | "batch" | "scan";
+const TABS: [Tab, string][] = [["stock", "Stock"], ["shopping", "Courses"], ["recipes", "Recettes"], ["plan", "Planning"], ["batch", "Batch cooking"], ["scan", "Scanner"]];
 
 export function Food() {
   const { householdId, canWrite, isLoading } = useFoodHousehold();
@@ -45,6 +46,7 @@ export function Food() {
           {tab === "shopping" && <Shopping h={householdId} canWrite={canWrite} />}
           {tab === "recipes" && <Recipes h={householdId} canWrite={canWrite} />}
           {tab === "plan" && <Plan h={householdId} canWrite={canWrite} />}
+          {tab === "batch" && <Batch h={householdId} canWrite={canWrite} />}
           {tab === "scan" && <Scanner h={householdId} canWrite={canWrite} />}
         </>
       )}

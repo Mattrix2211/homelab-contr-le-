@@ -9,6 +9,7 @@ import { homeSignals } from "./home.js";
 import { registerAgendaSource } from "./calendar.js";
 import { registerDueSource } from "./reminders.js";
 import { registerTrigger } from "./flows.js";
+import { expiryOf } from "./batch.js";
 
 const KIND_MODULE = { vehicle: "vehicles", pet: "pets", property: "property" } as const;
 const KIND_LINK = { vehicle: "/vehicules", pet: "/animaux", property: "/immobilier" } as const;
@@ -53,4 +54,10 @@ registerTrigger({
     const hit = params.op === "above" ? sig.value > t : sig.value < t;
     return hit ? [{ key: `e${sig.entityId}:${today}`, title: sig.label, vars: { name: sig.label, value: sig.value, unit: sig.unit } }] : [];
   },
+});
+
+// Batch cooking: expiry of prepared dishes (fridge/freezer) reminds the household members who can read the food module.
+registerDueSource(() => {
+  const rows = db.prepare("SELECT b.*, (SELECT id FROM spaces s WHERE s.household_id = b.household_id AND s.kind = 'common') AS space_id FROM food_batches b WHERE b.count > 0").all() as any[];
+  return rows.filter((r) => r.space_id).map((r) => ({ key: `batch:${r.id}`, spaceId: r.space_id, title: `Plat préparé « ${r.name} » (${r.location === "fridge" ? "frigo" : "congélateur"})`, dueDate: expiryOf(r), remindDays: r.location === "fridge" ? 1 : 7, link: "/alimentation", module: "food" }));
 });

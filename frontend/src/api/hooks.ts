@@ -851,7 +851,7 @@ export function useRemoveUserWithFinance() {
 // ---------- Food (Grocy stock + shopping, Mealie recipes + plan); household-scoped ----------
 export interface StockItem { productId: number; name: string; amount: number; unit: string; location: string; bestBefore: string | null; min: number; status: "ok" | "low" | "out" | "due_soon" | "overdue" }
 export interface ShoppingItem { id: number; productId: number | null; name: string; amount: number; unit: string; done: boolean; note: string }
-export interface FoodIngredient { name: string; display: string; productId: number | null; inStock: boolean; stockAmount: number; dueSoon: boolean }
+export interface FoodIngredient { name: string; display: string; productId: number | null; inStock: boolean; stockAmount: number; dueSoon: boolean; enough?: "enough" | "partial" | "missing" | "unknown"; need?: string | null; have?: string | null }
 export interface FoodRecipe { id: string; slug: string; name: string; totalTime: string | null; servings: number | null; ingredients: FoodIngredient[]; covered: number; total: number; missing: string[]; usesExpiring: number }
 export interface PlanEntry { id: number; date: string; entryType: string; recipeId: string | null; slug: string | null; name: string }
 export const idemKey = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());

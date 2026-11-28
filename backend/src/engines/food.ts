@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db/client.js";
 import { grocy } from "../integrations/grocy.js";
 import { mealie, mealieAvailable, mealPlanPath } from "../integrations/mealie.js";
+import { compare, formatQty, toQty, type Enough } from "./units.js";
 
 export const normalize = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
@@ -120,7 +121,7 @@ export async function addShopping(input: { productId?: number; note?: string; am
     if (ex) return { id: ex.id, alreadyListed: true };
   }
   const r = await grocy<any>("POST", "/api/objects/shopping_list", { shopping_list_id: 1, amount: input.amount, ...(input.productId ? { product_id: input.productId } : { note: input.note }) });
-  return { id: r.created_object_id as number, alreadyListed: false };
+  return { id: Number(r.created_object_id), alreadyListed: false }; // Grocy 4.2 returns the id as a STRING
 }
 
 export const setShoppingDone = (id: number, done: boolean) => grocy("PUT", `/api/objects/shopping_list/${id}`, { done: done ? 1 : 0 });
@@ -158,7 +159,7 @@ export async function receive(h: string, u: string | null, receiptId: string, li
         db.prepare("INSERT OR REPLACE INTO food_ops (key, household_id, user_id, state, result) VALUES (?, ?, ?, 'stocked', ?)").run(key, h, u, JSON.stringify({ productId: row.product_id, amount }));
         movement(h, u, "receive", row.product_id, products.find((p) => p.id === row.product_id)?.name ?? "?", amount, receiptId);
       }
-      await grocy("DELETE", `/api/objects/shopping_list/${l.itemId}`).catch((e) => { if (!String(e.message).includes("404")) throw e; });
+      await grocy("DELETE", `/api/objects/shopping_list/${l.itemId}`).catch((e) => { if (!/404|Object not found/.test(String(e.message))) throw e; }); // Grocy 4.2: already deleted -> 400 "Object not found"
       db.prepare("UPDATE food_ops SET state = 'done' WHERE key = ?").run(key);
       out.received++;
     } catch (e) {
@@ -184,8 +185,8 @@ export async function createProduct(input: { name: string; barcode?: string; loc
     name: input.name, location_id: input.locationId ?? 1, qu_id_stock: input.unitId ?? 1, qu_id_purchase: input.unitId ?? 1,
     qu_id_consume: input.unitId ?? 1, qu_id_price: input.unitId ?? 1, min_stock_amount: input.min ?? 0,
   });
-  if (input.barcode) await grocy("POST", "/api/objects/product_barcodes", { product_id: r.created_object_id, barcode: input.barcode });
-  return { productId: r.created_object_id as number };
+  if (input.barcode) await grocy("POST", "/api/objects/product_barcodes", { product_id: Number(r.created_object_id), barcode: input.barcode });
+  return { productId: Number(r.created_object_id) }; // Grocy 4.2 returns the id as a STRING
 }
 
 export async function lookups() {
@@ -195,7 +196,7 @@ export async function lookups() {
 
 // ---------- recipes, coverage, suggestions ----------
 export interface RecipeSummary { id: string; slug: string; name: string; totalTime: string | null; servings: number | null }
-export interface Ingredient { name: string; display: string; productId: number | null; inStock: boolean; stockAmount: number; dueSoon: boolean }
+export interface Ingredient { name: string; display: string; productId: number | null; inStock: boolean; stockAmount: number; dueSoon: boolean; /** quantity check: enough / partial / missing, or unknown when units cannot be compared (then presence decides) */ enough: Enough; need: string | null; have: string | null }
 export interface RecipeCoverage extends RecipeSummary { ingredients: Ingredient[]; covered: number; total: number; missing: string[]; usesExpiring: number }
 
 let recipeCache: { at: number; list: RecipeSummary[] } | null = null;
@@ -240,7 +241,14 @@ export async function coverage(h: string, summary: RecipeSummary, stock: StockIt
     const key = normalize(name);
     const productId = map.get(key) ?? byName.get(key) ?? null;
     const s = productId ? byId.get(productId) : undefined;
-    return { name, display: i.display ?? name, productId, inStock: !!s && s.amount > 0, stockAmount: s?.amount ?? 0, dueSoon: s?.status === "due_soon" };
+    // Quantities: compare what the recipe needs with the stock when the units are comparable (g/kg, ml/cl/l, same count unit);
+    // otherwise fall back to "is there any in stock".
+    const needQ = typeof i.quantity === "number" && i.quantity > 0 ? toQty(i.quantity, i.unit?.name ?? i.unit ?? null) : null;
+    const haveQ = s ? toQty(s.amount, s.unit) : null;
+    const cmp = s && needQ ? compare(needQ, haveQ) : { status: "unknown" as Enough, ratio: null };
+    const present = !!s && s.amount > 0;
+    const inStock = cmp.status === "enough" || (cmp.status === "unknown" && present);
+    return { name, display: i.display ?? name, productId, inStock, stockAmount: s?.amount ?? 0, dueSoon: s?.status === "due_soon", enough: s ? cmp.status : "missing", need: needQ ? formatQty(needQ) : null, have: haveQ ? formatQty(haveQ) : null };
   });
   const covered = ingredients.filter((i) => i.inStock).length;
   return { ...summary, ingredients, covered, total: ingredients.length, missing: ingredients.filter((i) => !i.inStock).map((i) => i.name), usesExpiring: ingredients.filter((i) => i.inStock && i.dueSoon).length };
