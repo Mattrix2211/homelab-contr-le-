@@ -98,7 +98,7 @@ function FlowCard({ f, triggers, actions }: { f: Flow; triggers: TriggerDef[]; a
         <strong>{f.name}<div className="row__secondary">{f.spaceKind === "private" ? "Personnel" : "Commun"}{f.mine ? " · créée par vous" : ""}</div></strong>
         <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={f.enabled} disabled={!f.editable} onChange={(e) => m.toggle.mutate({ id: f.id, enabled: e.target.checked }, { onError: fail })} /> Active</label>
       </div>
-      <div style={{ fontSize: 13 }}><span className="num" style={{ color: "var(--accent)" }}>SI</span> {t?.label ?? f.trigger.kind}{Object.keys(f.trigger.params).length ? ` (${Object.values(f.trigger.params).join(", ")})` : ""}<br /><span className="num" style={{ color: "var(--accent)" }}>ALORS</span> {a?.label ?? f.action.kind}</div>
+      <div style={{ fontSize: 13 }}><span className="num" style={{ color: "var(--accent-strong)" }}>SI</span> {t?.label ?? f.trigger.kind}{Object.keys(f.trigger.params).length ? ` (${Object.values(f.trigger.params).join(", ")})` : ""}<br /><span className="num" style={{ color: "var(--accent-strong)" }}>ALORS</span> {a?.label ?? f.action.kind}</div>
       {f.lastStatus && <div className="text-tertiary" style={{ fontSize: 12 }}>Dernière exécution : {f.lastStatus}</div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button className="btn btn--sm btn--ghost" disabled={m.simulate.isPending} onClick={() => m.simulate.mutate(f.id, { onSuccess: (r) => push("info", r.wouldRun ? `Simulation : ${r.wouldRun} exécution(s) (ex. ${r.sample.slice(0, 2).join(", ")}). Rien n’a été modifié.` : "Simulation : rien à faire pour l’instant."), onError: fail })}>Tester (sans effet)</button>

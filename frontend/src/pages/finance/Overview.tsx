@@ -9,7 +9,7 @@ function Kpi({ label, value, tone, hint }: { label: string; value: string; tone?
     <div>
       <div className="stat" style={{ color: tone }}>{value}</div>
       <div className="stat__label">{label}</div>
-      {hint && <div className="stat__label" style={{ opacity: 0.8 }}>{hint}</div>}
+      {hint && <div className="stat__label">{hint}</div>}
     </div>
   );
 }
