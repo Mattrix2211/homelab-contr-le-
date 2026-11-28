@@ -132,7 +132,7 @@ function FinanceUpcoming() {
 
 function TasksWidget() {
   const { data: sp, isLoading } = useOrgSpaces();
-  const space = (sp?.spaces ?? []).find((s) => s.kind === "common") ?? sp?.spaces[0];
+  const space = (sp?.spaces ?? []).find((s) => s.kind === "common") ?? sp?.spaces?.[0];
   const { data: ov } = useOrgOverview(space?.spaceId);
   const { data } = useOrgTasks(space?.spaceId);
   if (!space) return isLoading ? null : <div style={{ fontSize: 13 }} className="text-secondary">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
