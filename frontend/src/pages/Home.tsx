@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useAlerts, useHomeLayout, useHosts, useHouseholds, useServices, useSetHomeLayout, type HomeWidgetPref } from "../api/hooks";
+import { useAlerts, useFinanceAccounts, useFinanceForecast, useFinanceSpaces, useFinanceStats, useHomeLayout, useHosts, useHouseholds, useServices, useSetHomeLayout, type HomeWidgetPref } from "../api/hooks";
+import { formatEuro, monthKey } from "../lib/money";
 import { useAuth } from "../store/auth";
 import { EmptyState } from "../components/EmptyState";
 import { NAV_ITEMS } from "../lib/nav";
@@ -79,7 +80,58 @@ function Household() {
   );
 }
 
+// Finance widgets read the user's personal finance space (the first usable one).
+function useFinanceSpace() {
+  const { data, isLoading } = useFinanceSpaces();
+  const spaces = data?.spaces ?? [];
+  return { space: spaces.find((s) => s.kind === "private") ?? spaces[0], isLoading };
+}
+function FinanceCta() {
+  return <div style={{ fontSize: 13 }} className="text-secondary">Module Finances non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
+}
+
+function FinanceSummary() {
+  const { space, isLoading } = useFinanceSpace();
+  const id = space?.spaceId;
+  const { data: acc } = useFinanceAccounts(id);
+  const { data: st } = useFinanceStats(id, 1, monthKey(new Date()));
+  if (!space) return isLoading ? null : <FinanceCta />;
+  const total = (acc?.accounts ?? []).filter((a) => !a.offbudget).reduce((s, a) => s + a.balance, 0);
+  const cur = st?.months[0];
+  return (
+    <>
+      <div className="stat-row">
+        <div><div className="stat">{formatEuro(total)}</div><div className="stat__label">solde des comptes</div></div>
+        {cur && <div><div className="stat" style={{ color: cur.income - cur.expenses < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(cur.income - cur.expenses)}</div><div className="stat__label">solde du mois</div></div>}
+      </div>
+      {cur && <div className="text-tertiary" style={{ fontSize: 12, marginTop: 8 }}>Revenus {formatEuro(cur.income)} · dépenses {formatEuro(cur.expenses)}</div>}
+      <p style={{ marginTop: 10 }}><Link to="/finances">Ouvrir les finances →</Link></p>
+    </>
+  );
+}
+
+function FinanceUpcoming() {
+  const { space, isLoading } = useFinanceSpace();
+  const { data } = useFinanceForecast(space?.spaceId, 2);
+  if (!space) return isLoading ? null : <FinanceCta />;
+  const up = (data?.upcoming ?? []).slice(0, 5);
+  if (up.length === 0) return <div className="text-secondary" style={{ fontSize: 13 }}>Aucune échéance à venir. <Link to="/finances">Ajouter des récurrents</Link></div>;
+  return (
+    <div className="row-list">
+      {up.map((u, i) => (
+        <div className="row" key={i}>
+          <span className="mono" style={{ width: 92, fontSize: 12 }}>{u.date}</span>
+          <span className="row__primary">{u.name}</span>
+          <span className="mono" style={{ color: u.amount < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(u.amount)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export const HOME_WIDGETS: WidgetDef[] = [
+  { id: "finance", label: "Finances", defaultSize: "s", render: () => <FinanceSummary /> },
+  { id: "upcoming", label: "Échéances à venir", defaultSize: "m", render: () => <FinanceUpcoming /> },
   { id: "alerts", label: "Alertes", defaultSize: "m", render: () => <Alerts /> },
   { id: "homelab", label: "Homelab", defaultSize: "s", render: () => <HomelabSummary /> },
   { id: "household", label: "Foyer", defaultSize: "s", render: () => <Household /> },

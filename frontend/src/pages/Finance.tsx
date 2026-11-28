@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  useBudgetMonth, useFinanceAccounts, useFinanceCategories, useFinanceMutations, useFinanceSpaces, useFinanceTransactions,
+  useBudgetMonth, useFinanceAccounts, useFinanceMutations, useFinanceSpaces, useFinanceStats,
   type CsvMappingInput, type ImportPreview,
 } from "../api/hooks";
 import { EmptyState } from "../components/EmptyState";
 import { formatEuro, monthBounds, monthKey, monthLabel, parseEuro, shiftMonth } from "../lib/money";
 import { useToast } from "../store/toast";
+import { Overview } from "./finance/Overview";
+import { Goals, Recurring, Rules, Transactions } from "./finance/Manage";
 
-type Tab = "accounts" | "budget" | "import";
-const TABS: [Tab, string][] = [["accounts", "Comptes"], ["budget", "Budget"], ["import", "Import"]];
+type Tab = "overview" | "accounts" | "budget" | "recurring" | "goals" | "rules" | "import";
+const TABS: [Tab, string][] = [["overview", "Vue d’ensemble"], ["accounts", "Comptes"], ["budget", "Budget"], ["recurring", "Récurrents"], ["goals", "Crédits & épargne"], ["rules", "Règles"], ["import", "Import"]];
 const tone = (c: number) => (c < 0 ? "var(--color-red)" : c > 0 ? "var(--color-green-tech)" : undefined);
 
 function MonthNav({ month, onChange }: { month: string; onChange: (m: string) => void }) {
@@ -22,122 +24,14 @@ function MonthNav({ month, onChange }: { month: string; onChange: (m: string) =>
   );
 }
 
-function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean }) {
-  const { data: acc } = useFinanceAccounts(spaceId);
-  const { data: cats } = useFinanceCategories(spaceId);
-  const m = useFinanceMutations(spaceId);
-  const { push } = useToast();
-  const accounts = acc?.accounts ?? [];
-  const [selected, setSelected] = useState<string | undefined>();
-  const [month, setMonth] = useState(monthKey(new Date()));
-  const current = accounts.find((a) => a.id === selected) ?? accounts[0];
-  const { from, to } = monthBounds(month);
-  const { data: tx } = useFinanceTransactions(spaceId, current?.id, from, to);
-  const catName = useMemo(() => new Map((cats?.groups ?? []).flatMap((g) => g.categories.map((c) => [c.id, c.name] as const))), [cats]);
-  const fail = (e: unknown) => push("error", e instanceof Error ? e.message : "Action impossible");
-
-  const [name, setName] = useState("");
-  const [opening, setOpening] = useState("0");
-  const [form, setForm] = useState({ date: new Date().toISOString().slice(0, 10), payee: "", amount: "", kind: "expense", categoryId: "" });
-  const total = accounts.filter((a) => !a.offbudget).reduce((s, a) => s + a.balance, 0);
-
-  return (
-    <>
-      <div className="card">
-        <div className="page__header" style={{ marginBottom: 8 }}>
-          <div className="section-title">Comptes</div>
-          <div><span className="stat__label">Total budget </span><strong className="mono">{formatEuro(total)}</strong></div>
-        </div>
-        {accounts.length === 0 ? (
-          <EmptyState title="Aucun compte" description={canWrite ? "Ajoutez un compte ci-dessous, ou importez un relevé." : "Aucun compte dans cet espace."} />
-        ) : (
-          <div className="row-list">
-            {accounts.map((a) => (
-              <button key={a.id} className="row" style={{ textAlign: "left", cursor: "pointer", background: current?.id === a.id ? "var(--tint-signal)" : undefined }} onClick={() => setSelected(a.id)}>
-                <span className="row__primary">{a.name}{a.offbudget ? " (hors budget)" : ""}</span>
-                <span className="mono" style={{ color: tone(a.balance) }}>{formatEuro(a.balance)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {canWrite && (
-          <form
-            style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const cents = parseEuro(opening);
-              if (cents === null) return push("error", "Solde initial invalide");
-              m.createAccount.mutate({ name, openingBalance: cents }, { onSuccess: () => { setName(""); setOpening("0"); }, onError: fail });
-            }}
-          >
-            <label className="field" style={{ flex: 1, minWidth: 160 }}>Nouveau compte<input required value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
-            <label className="field" style={{ width: 140 }}>Solde initial (€)<input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} /></label>
-            <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Ajouter</button>
-          </form>
-        )}
-      </div>
-
-      {current && (
-        <div className="card">
-          <div className="page__header" style={{ marginBottom: 8 }}>
-            <div className="section-title">{current.name}</div>
-            <MonthNav month={month} onChange={setMonth} />
-          </div>
-          {canWrite && (
-            <form
-              style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const cents = parseEuro(form.amount);
-                if (cents === null || cents === 0) return push("error", "Montant invalide");
-                m.addTransaction.mutate(
-                  { accountId: current.id, date: form.date, amount: form.kind === "expense" ? -Math.abs(cents) : Math.abs(cents), payee: form.payee, categoryId: form.categoryId || null },
-                  { onSuccess: () => setForm((f) => ({ ...f, payee: "", amount: "" })), onError: fail }
-                );
-              }}
-            >
-              <label className="field">Date<input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
-              <label className="field" style={{ flex: 1, minWidth: 140 }}>Libellé<input value={form.payee} onChange={(e) => setForm({ ...form, payee: e.target.value })} maxLength={120} /></label>
-              <label className="field">Type
-                <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}><option value="expense">Dépense</option><option value="income">Revenu</option></select>
-              </label>
-              <label className="field" style={{ width: 110 }}>Montant (€)<input required inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
-              <label className="field">Catégorie
-                <select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
-                  <option value="">—</option>
-                  {(cats?.groups ?? []).filter((g) => !g.isIncome).map((g) => (
-                    <optgroup key={g.id} label={g.name}>{g.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
-                  ))}
-                </select>
-              </label>
-              <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Enregistrer</button>
-            </form>
-          )}
-          {(tx?.transactions ?? []).length === 0 ? (
-            <EmptyState title="Aucune transaction ce mois-ci" />
-          ) : (
-            <div className="row-list">
-              {[...(tx?.transactions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).map((t) => (
-                <div className="row" key={t.id}>
-                  <span className="mono" style={{ width: 92, fontSize: 12 }}>{t.date}</span>
-                  <span className="row__primary">{t.payee || "—"}<div className="row__secondary">{t.category ? catName.get(t.category) ?? "" : "Non catégorisée"}</div></span>
-                  <span className="mono" style={{ color: tone(t.amount) }}>{formatEuro(t.amount)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
 function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean }) {
   const [month, setMonth] = useState(monthKey(new Date()));
   const { data } = useBudgetMonth(spaceId, month);
   const m = useFinanceMutations(spaceId);
   const { push } = useToast();
   const [group, setGroup] = useState("");
+  const { data: st } = useFinanceStats(spaceId, 1, month);
+  const cur = st?.months[0];
   const [name, setName] = useState("");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const fail = (e: unknown) => push("error", e instanceof Error ? e.message : "Action impossible");
@@ -147,11 +41,11 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
         <div className="section-title">Budget</div>
         <MonthNav month={month} onChange={setMonth} />
       </div>
-      {data && (
+      {data && cur && (
         <div className="stat-row" style={{ marginBottom: 16 }}>
-          <div><div className="stat">{formatEuro(data.totalIncome)}</div><div className="stat__label">revenus</div></div>
+          <div><div className="stat" style={{ color: "var(--color-green-tech)" }}>{formatEuro(cur.income)}</div><div className="stat__label">revenus du mois</div></div>
           <div><div className="stat">{formatEuro(Math.abs(data.totalBudgeted))}</div><div className="stat__label">budgété</div></div>
-          <div><div className="stat">{formatEuro(Math.abs(data.totalSpent))}</div><div className="stat__label">dépensé</div></div>
+          <div><div className="stat" style={{ color: "var(--color-red)" }}>{formatEuro(cur.expenses)}</div><div className="stat__label">dépensé{cur.expensesUncategorized > 0 ? ` (dont ${formatEuro(cur.expensesUncategorized)} non catégorisé)` : ""}</div></div>
           <div><div className="stat" style={{ color: tone(data.toBudget) }}>{formatEuro(data.toBudget)}</div><div className="stat__label">à budgéter</div></div>
         </div>
       )}
@@ -187,7 +81,7 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
           </div>
         </div>
       ))}
-      <div className="text-tertiary" style={{ fontSize: 12 }}>Les dépenses non catégorisées ne sont pas comptées dans « dépensé ».</div>
+      <div className="text-tertiary" style={{ fontSize: 12 }}>« Dépensé » inclut les dépenses non catégorisées ; soldes initiaux et virements sont exclus.</div>
       {canWrite && (
         <form
           style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}
@@ -331,7 +225,7 @@ export function Finance() {
   const { data, isLoading } = useFinanceSpaces();
   const spaces = data?.spaces ?? [];
   const [spaceId, setSpaceId] = useState<string | undefined>();
-  const [tab, setTab] = useState<Tab>("accounts");
+  const [tab, setTab] = useState<Tab>("overview");
   const space = spaces.find((s) => s.spaceId === spaceId) ?? spaces.find((s) => s.kind === "private") ?? spaces[0];
 
   return (
@@ -361,7 +255,11 @@ export function Finance() {
             {TABS.map(([id, label]) => <button key={id} role="tab" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
           </div>
           {!space.canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule dans cet espace.</div>}
-          {tab === "accounts" && <Accounts key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}
+          {tab === "overview" && <Overview key={space.spaceId} spaceId={space.spaceId} />}
+          {tab === "accounts" && <Transactions key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}
+          {tab === "recurring" && <Recurring key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}
+          {tab === "goals" && <Goals key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}
+          {tab === "rules" && <Rules key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}
           {tab === "budget" && <BudgetView key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}
           {tab === "import" && <ImportView key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}
         </>

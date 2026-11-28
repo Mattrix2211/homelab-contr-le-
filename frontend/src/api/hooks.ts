@@ -722,7 +722,7 @@ export function useSetHomeLayout() {
 // ---------- Finance (per space; every call is authorised server-side) ----------
 export interface FinanceSpace { spaceId: string; householdId: string; household: string; kind: "common" | "private"; name: string; canWrite: boolean }
 export interface FinanceAccount { id: string; name: string; offbudget: boolean; balance: number }
-export interface FinanceTx { id: string; date: string; amount: number; payee: string; category: string | null; notes: string }
+export interface FinanceTx { id: string; date: string; amount: number; payee: string; category: string | null; notes: string; transfer: boolean; starting: boolean }
 export interface FinanceGroup { id: string; name: string; isIncome: boolean; categories: { id: string; name: string }[] }
 export interface BudgetMonth {
   month: string; toBudget: number; totalBudgeted: number; totalIncome: number; totalSpent: number;
@@ -733,6 +733,14 @@ export interface CsvMappingInput {
   amountCol?: number; debitCol?: number; creditCol?: number; labelCol: number; notesCol?: number;
   decimal: "," | "."; hasHeader: boolean;
 }
+export interface MonthStats { month: string; startingBalances: number; income: number; expenses: number; expensesUncategorized: number; savings: number; transfers: number }
+export interface FinanceStats { months: MonthStats[]; categories: { name: string; amount: number }[] }
+export interface Forecast { balance: number; series: { month: string; balance: number }[]; upcoming: { date: string; name: string; amount: number }[] }
+export type ScheduleKind = "subscription" | "contract" | "income" | "loan" | "other";
+export interface FinanceSchedule { id: string; name: string; accountId: string; account: string; amount: number; nextDate: string; frequency: "weekly" | "monthly" | "yearly"; interval: number; kind: ScheduleKind; yearlyCostCents: number }
+export interface FinanceRule { id: string; field: string; op: string; value: string; categoryId: string }
+export interface SavingsGoal { id: string; kind: "savings"; name: string; targetCents: number; accountId: string; deadline: string | null; currentCents: number; pct: number; missingCents: number; monthlyNeededCents: number | null }
+export interface LoanGoal { id: string; kind: "loan"; name: string; principalCents: number; annualRatePct: number; months: number; startDate: string; monthlyPaymentCents: number; totalInterestCents: number; totalCostCents: number; paymentsDone: number; remainingCents: number; endDate: string }
 export interface ImportPreview {
   header: string[]; sample: string[][]; rowCount: number;
   parsed: { ok: number; errorCount: number; errors: { line: number; reason: string }[]; rows: { date: string; amount: number; payee: string }[] } | null;
@@ -760,7 +768,7 @@ export function useFinanceMutations(spaceId: string) {
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["finance", spaceId] });
   return {
-    createAccount: useMutation({ mutationFn: (v: { name: string; openingBalance: number }) => api.post(`/finance/${spaceId}/accounts`, v), onSuccess: refresh }),
+    createAccount: useMutation({ mutationFn: (v: { name: string; openingBalance: number; offbudget?: boolean }) => api.post(`/finance/${spaceId}/accounts`, v), onSuccess: refresh }),
     createCategory: useMutation({ mutationFn: (v: { group: string; name: string }) => api.post(`/finance/${spaceId}/categories`, v), onSuccess: refresh }),
     addTransaction: useMutation({
       mutationFn: (v: { accountId: string; date: string; amount: number; payee: string; categoryId: string | null }) => api.post(`/finance/${spaceId}/transactions`, v),
@@ -773,4 +781,69 @@ export function useFinanceMutations(spaceId: string) {
       onSuccess: refresh,
     }),
   };
+}
+
+export function useFinanceStats(spaceId: string | undefined, months: number, endMonth: string) {
+  return useQuery({ queryKey: ["finance", spaceId, "stats", months, endMonth], enabled: !!spaceId, queryFn: () => api.get<FinanceStats>(`/finance/${spaceId}/stats?months=${months}&endMonth=${endMonth}`) });
+}
+export function useFinanceForecast(spaceId: string | undefined, months: number) {
+  return useQuery({ queryKey: ["finance", spaceId, "forecast", months], enabled: !!spaceId, queryFn: () => api.get<Forecast>(`/finance/${spaceId}/forecast?months=${months}`) });
+}
+export function useFinanceSchedules(spaceId: string | undefined) {
+  return useQuery({ queryKey: ["finance", spaceId, "schedules"], enabled: !!spaceId, queryFn: () => api.get<{ schedules: FinanceSchedule[]; monthlyCommitmentsCents: number }>(`/finance/${spaceId}/schedules`) });
+}
+export function useFinanceRules(spaceId: string | undefined) {
+  return useQuery({ queryKey: ["finance", spaceId, "rules"], enabled: !!spaceId, queryFn: () => api.get<{ rules: FinanceRule[] }>(`/finance/${spaceId}/rules`) });
+}
+export function useFinanceGoals(spaceId: string | undefined) {
+  return useQuery({ queryKey: ["finance", spaceId, "goals"], enabled: !!spaceId, queryFn: () => api.get<{ goals: (SavingsGoal | LoanGoal)[] }>(`/finance/${spaceId}/goals`) });
+}
+export function useFinanceMutations2(spaceId: string) {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["finance", spaceId] });
+  return {
+    updateTx: useMutation({ mutationFn: (v: { id: string; patch: { categoryId?: string | null; payee?: string; notes?: string; date?: string; amount?: number } }) => api.patch(`/finance/${spaceId}/transactions/${v.id}`, v.patch), onSuccess: refresh }),
+    deleteTx: useMutation({ mutationFn: (id: string) => api.delete(`/finance/${spaceId}/transactions/${id}`), onSuccess: refresh }),
+    transfer: useMutation({ mutationFn: (v: { fromAccountId: string; toAccountId: string; date: string; amount: number }) => api.post(`/finance/${spaceId}/transfers`, v), onSuccess: refresh }),
+    createRule: useMutation({ mutationFn: (v: { contains: string; categoryId: string }) => api.post(`/finance/${spaceId}/rules`, v), onSuccess: refresh }),
+    deleteRule: useMutation({ mutationFn: (id: string) => api.delete(`/finance/${spaceId}/rules/${id}`), onSuccess: refresh }),
+    applyRules: useMutation({ mutationFn: () => api.post<{ updated: number }>(`/finance/${spaceId}/rules/apply`), onSuccess: refresh }),
+    createSchedule: useMutation({ mutationFn: (v: { name: string; accountId: string; amount: number; start: string; frequency: string; interval: number; kind: ScheduleKind }) => api.post(`/finance/${spaceId}/schedules`, v), onSuccess: refresh }),
+    deleteSchedule: useMutation({ mutationFn: (id: string) => api.delete(`/finance/${spaceId}/schedules/${id}`), onSuccess: refresh }),
+    createGoal: useMutation({ mutationFn: (v: Record<string, unknown>) => api.post(`/finance/${spaceId}/goals`, v), onSuccess: refresh }),
+    deleteGoal: useMutation({ mutationFn: (id: string) => api.delete(`/finance/${spaceId}/goals/${id}`), onSuccess: refresh }),
+  };
+}
+
+// ---------- system backups & finance archives (admin) ----------
+export interface SystemBackupInfo { name: string; size: number; createdAt: string }
+export interface BackupSchedule { enabled: boolean; everyHours: number; keep: number; passphraseSet: boolean }
+export function useSystemBackups() {
+  return useQuery({ queryKey: ["system-backups"], queryFn: () => api.get<{ backups: SystemBackupInfo[]; schedule: BackupSchedule; pendingRestore: boolean }>("/system-backups") });
+}
+export function useSystemBackupMutations() {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["system-backups"] });
+  return {
+    create: useMutation({ mutationFn: (passphrase: string) => api.post<{ name: string }>("/system-backups", { passphrase }), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (name: string) => api.delete(`/system-backups/${name}`), onSuccess: refresh }),
+    stage: useMutation({ mutationFn: (v: { name: string; passphrase: string }) => api.post<{ createdAt: string; spaces: number }>(`/system-backups/${v.name}/stage-restore`, { passphrase: v.passphrase }), onSuccess: refresh }),
+    cancel: useMutation({ mutationFn: () => api.delete("/system-backups/restore/pending"), onSuccess: refresh }),
+    restart: useMutation({ mutationFn: () => api.post("/system-backups/restart") }),
+    schedule: useMutation({ mutationFn: (v: { enabled: boolean; everyHours: number; keep: number; passphrase?: string }) => api.put("/system-backups/schedule", v), onSuccess: refresh }),
+  };
+}
+export function useFinanceArchives() {
+  return useQuery({ queryKey: ["finance-archives"], queryFn: () => api.get<{ archives: { id: string; formerOwner: string; reason: string; archivedAt: string; purgedAt: string | null }[] }>("/config/finance-archives") });
+}
+export function usePurgeArchive() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/config/finance-archives/${id}?confirm=PURGE`), onSuccess: () => qc.invalidateQueries({ queryKey: ["finance-archives"] }) });
+}
+export function useRemoveUserWithFinance() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; finance?: "archive" | "purge" }) => api.delete(`/config/users/${v.id}${v.finance ? `?finance=${v.finance}` : ""}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["config", "users"] }); qc.invalidateQueries({ queryKey: ["finance-archives"] }); },
+  });
 }

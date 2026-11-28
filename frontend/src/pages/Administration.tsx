@@ -1,5 +1,6 @@
 import { Fragment, useState, type CSSProperties } from "react";
 import { useAuth } from "../store/auth";
+import { ApiError } from "../api/client";
 import {
   useUsersList,
   useCreateUser,
@@ -8,7 +9,7 @@ import {
   useRevokeUserSessions,
   useHosts,
   useServices,
-  useRemoveUser,
+  useRemoveUserWithFinance,
   useQuickActionsList,
   useRemoveQuickAction,
   useCreateQuickAction,
@@ -27,6 +28,8 @@ import {
 import type { Role, ManagedUser, ResourceGrant, GrantLevel, TechScope } from "../api/types";
 import { StatusBadge } from "../components/StatusBadge";
 import { IntegrationsPanel } from "../components/IntegrationsPanel";
+import { BackupPanel } from "../components/BackupPanel";
+import { ConfirmModal } from "../components/ConfirmModal";
 import { EmptyState } from "../components/EmptyState";
 import { useToast } from "../store/toast";
 import type { TriggerKind, NotificationKind } from "../api/types";
@@ -373,7 +376,8 @@ function UsersPanel() {
   const { data } = useUsersList(true);
   const createUser = useCreateUser();
   const setRole = useSetUserRole();
-  const removeUser = useRemoveUser();
+  const removeUser = useRemoveUserWithFinance();
+  const [financeChoice, setFinanceChoice] = useState<string | null>(null);
   const revoke = useRevokeUserSessions();
   const [editing, setEditing] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -408,11 +412,14 @@ function UsersPanel() {
     }
   }
 
-  async function handleRemove(id: string) {
+  async function handleRemove(id: string, finance?: "archive" | "purge") {
     try {
-      await removeUser.mutateAsync(id);
+      await removeUser.mutateAsync({ id, finance });
+      setFinanceChoice(null);
     } catch (err) {
-      push("error", err instanceof Error ? err.message : "Impossible de supprimer l’utilisateur");
+      // The server refuses to drop private finance data silently: ask what to do with it.
+      if (err instanceof ApiError && err.status === 409) setFinanceChoice(id);
+      else push("error", err instanceof Error ? err.message : "Impossible de supprimer l’utilisateur");
     }
   }
 
@@ -460,6 +467,15 @@ function UsersPanel() {
         Les nouveaux comptes non administrateurs démarrent sans accès : ouvrez « Accès » pour leur donner des machines ou services.
       </p>
 
+      {financeChoice && (
+        <ConfirmModal
+          title="Ce compte possède des données financières privées"
+          body="Archiver les conserve sur le serveur (récupérables par un administrateur, supprimables ensuite explicitement). Les supprimer les détruit immédiatement. Cliquez sur « Archiver » pour continuer sans perte."
+          confirmLabel="Archiver"
+          onCancel={() => setFinanceChoice(null)}
+          onConfirm={() => handleRemove(financeChoice, "archive")}
+        />
+      )}
       <div className="row-list">
         {users.map((u) => (
           <Fragment key={u.id}>
@@ -614,6 +630,7 @@ export function Administration() {
       ) : (
         <>
           <IntegrationsPanel />
+          <BackupPanel />
 
           <UsersPanel />
 
