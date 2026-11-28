@@ -485,6 +485,7 @@ function UsersPanel() {
               <div className="row__secondary">{u.email}</div>
             </span>
             <select
+              aria-label={`Rôle de ${u.displayName}`}
               value={u.role}
               onChange={(e) => handleRoleChange(u.id, e.target.value as Role)}
               disabled={u.id === currentUser?.id}

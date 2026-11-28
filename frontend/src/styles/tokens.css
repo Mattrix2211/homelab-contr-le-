@@ -72,9 +72,9 @@
   --color-mist: #4b5565;
   --color-fog: #586374;
   --color-text-primary: #151a22;
-  --color-green-tech: #168a42;
-  --color-amber: #b86e00;
-  --color-red: #d12c2c;
+  --color-green-tech: #0f7a37;
+  --color-amber: #8f5400;
+  --color-red: #c42424;
   --color-wake: color-mix(in srgb, var(--accent) 55%, black);
   --accent-strong: color-mix(in srgb, var(--accent) 60%, black);
   --color-on-accent: #04141f;

@@ -27,7 +27,7 @@ export function purgeCardCache() {
 
 // Adaptation applied INSIDE the component's shadow root (no fork): the upstream dims days of other months to 45 % opacity, which
 // drops them to ~2.9:1 while they stay clickable (WCAG 1.4.3 exempts only inactive elements). 0.62 keeps the cue and reaches >= 4.5:1.
-const SHADOW_FIXES = ".month-narrow .month-day.other-month > *, .month-day.other-month + .month-date { opacity: 0.62 !important; } .month-day.other-month + .month-date .day, .month-day.other-month + .month-date .month-date-month { color: var(--primary-text-color) !important; }";
+const SHADOW_FIXES = ".month-narrow .month-day.other-month > *, .month-day.other-month + .month-date, .month-day.other-month > .month-date { opacity: 0.62 !important; } .month-day.other-month + .month-date .day, .month-day.other-month + .month-date .month-date-month, .month-day.other-month > .month-date .day, .month-day.other-month > .month-date .month-date-month { color: var(--primary-text-color) !important; }";
 function patchShadow(host: HTMLElement) {
   const root = host.shadowRoot;
   if (root && !root.querySelector("style[data-md-fixes]")) {
@@ -59,6 +59,7 @@ const THEME_VARS: Record<string, string> = {
   "--error-color": "var(--color-red)", "--ha-card-border-radius": "var(--radius-lg)", "--ha-card-box-shadow": "none",
   "--calendar-card-color-day": "var(--color-text-secondary)", "--calendar-card-color-weekday": "var(--color-text-secondary)", "--calendar-card-color-month": "var(--color-text-secondary)",
   "--calendar-card-past-event-opacity": "0.8",
+  "--calendar-card-color-event": "var(--color-text-primary)",
   "--ha-font-weight-normal": "400", "--ha-font-weight-medium": "600", "--ha-font-weight-bold": "700",
   "--paper-font-body1_-_font-family": "var(--font-body)", fontFamily: "var(--font-body)",
 };

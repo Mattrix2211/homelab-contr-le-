@@ -56,7 +56,7 @@ export function Infrastructure() {
       </div>
 
       {view === "topology" ? (
-        <div className="card" style={{ overflowX: "auto" }}>
+        <div className="card" style={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="Machines (défilement horizontal)">
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24, minWidth: 560, padding: "16px 0" }}>
             <TopologyNode label="INTERNET" />
             <div className="text-tertiary mono">│</div>

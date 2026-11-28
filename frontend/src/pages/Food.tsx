@@ -39,7 +39,7 @@ export function Food() {
         <>
           {!canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule.</div>}
           <div className="seg seg--scroll" role="tablist" aria-label="Sections">
-            {TABS.map(([id, label]) => <button key={id} role="tab" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+            {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
           </div>
           {tab === "stock" && <Stock h={householdId} canWrite={canWrite} />}
           {tab === "shopping" && <Shopping h={householdId} canWrite={canWrite} />}

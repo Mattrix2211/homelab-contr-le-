@@ -65,6 +65,7 @@ export function Events() {
       {tab !== "audit" && (
         <div className="card" style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <select
+            aria-label="Gravité"
             value={severity}
             onChange={(e) => setSeverity(e.target.value as Severity)}
             style={{ background: "var(--color-background)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-sm)", color: "var(--color-text-primary)", padding: "6px 10px" }}

@@ -250,7 +250,7 @@ export function Finance() {
       {space && (
         <>
           <div className="seg seg--scroll" role="tablist" aria-label="Sections">
-            {TABS.map(([id, label]) => <button key={id} role="tab" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+            {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
           </div>
           {!space.canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule dans cet espace.</div>}
           {tab === "overview" && <Overview key={space.spaceId} spaceId={space.spaceId} />}

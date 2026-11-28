@@ -37,7 +37,7 @@ export function HomeEnergy() {
         <>
           {!canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule : vous pouvez consulter mais pas commander ni configurer.</div>}
           <div className="seg seg--scroll" role="tablist" aria-label="Sections">
-            {tabs.map(([id, label]) => <button key={id} role="tab" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+            {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
           </div>
           {tab === "home" && <Dashboard h={householdId} canWrite={canWrite} canConfigure={canWrite} onConfigure={() => setTab("entities")} />}
           {tab === "energy" && <Energy h={householdId} canWrite={canWrite} />}

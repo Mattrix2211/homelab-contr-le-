@@ -843,7 +843,7 @@ button {
   padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px;
 }
 .seg button + button { border-left: 1px solid var(--color-border); }
-.seg button[aria-pressed="true"] { background: var(--tint-signal); color: var(--color-text-primary); font-weight: 600; }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--tint-signal); color: var(--color-text-primary); font-weight: 600; }
 .seg button:focus-visible, .swatch:focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; }
 .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
 .swatch[aria-pressed="true"] { border-color: var(--color-text-primary); }
@@ -986,7 +986,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .seg { border: 0; background: var(--color-hover); border-radius: 999px; padding: 3px; gap: 2px; }
 .seg button { border-radius: 999px; }
 .seg button + button { border-left: 0; }
-.seg button[aria-pressed="true"] { background: var(--color-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.18); }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--color-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.18); }
 .topbar__search { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px), (hover: none) { .topbar__search kbd { display: none; } .topbar__search { min-width: 0; flex: 1; } }
 
@@ -1076,3 +1076,10 @@ p a, .info-pop__content a, .text-secondary a { text-decoration: underline; text-
 /* fields laid out in a flex row sit on the same baseline as their buttons (no stray bottom margin) */
 [style*="display: flex"] > .field, .page__header > .field, form[style*="flex"] > .field { margin-bottom: 0; }
 .topbar .btn--ghost, .topbar .btn--ghost:hover { border-color: transparent; }
+
+/* ---------- Small screens: rows wrap instead of widening the page ---------- */
+@media (max-width: 1024px) { .grid--two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .row { flex-wrap: wrap; }
+  .row__primary { min-width: 0; overflow-wrap: anywhere; }
+}

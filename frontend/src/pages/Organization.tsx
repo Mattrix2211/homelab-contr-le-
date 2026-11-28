@@ -150,7 +150,7 @@ export function Organization() {
       {space && (
         <>
           <div className="seg seg--scroll" role="tablist" aria-label="Sections">
-            {([["tasks", "Tâches"], ["projects", "Projets"]] as const).map(([id, l]) => <button key={id} role="tab" aria-pressed={tab === id} onClick={() => setTab(id)}>{l}</button>)}
+            {([["tasks", "Tâches"], ["projects", "Projets"]] as const).map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{l}</button>)}
           </div>
           {!space.canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule dans cet espace.</div>}
           {tab === "tasks" ? <Tasks key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} /> : <Projects key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}

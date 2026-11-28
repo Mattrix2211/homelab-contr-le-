@@ -246,7 +246,7 @@ export function Recurring({ spaceId, canWrite }: { spaceId: string; canWrite: bo
 }
 
 function Bar({ pct }: { pct: number }) {
-  return <div style={{ height: 8, background: "var(--color-border)", borderRadius: 4, overflow: "hidden" }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%`, height: "100%", background: "var(--accent)" }} /></div>;
+  return <div style={{ height: 8, background: "var(--color-border)", borderRadius: 4, overflow: "hidden" }} role="progressbar" aria-label="Progression" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%`, height: "100%", background: "var(--accent)" }} /></div>;
 }
 
 export function Goals({ spaceId, canWrite }: { spaceId: string; canWrite: boolean }) {
