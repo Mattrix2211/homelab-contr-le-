@@ -9,6 +9,7 @@ export type OverallKind =
   | "degraded"       // warning / degraded resource
   | "incomplete"     // some resources have unknown / unavailable state
   | "stale"          // data older than the freshness window
+  | "error"          // the collection API itself failed: unknown, never "empty"
   | "unauthorized"   // restricted technical scope with nothing granted
   | "empty";         // nothing configured / reported
 
@@ -24,6 +25,7 @@ export interface HealthInput {
   services: { status: Status }[];
   criticalAlerts: number;
   warnings: number;
+  fetchError?: boolean;          // hosts/services/containers request failed
   restrictedScope: boolean;      // user.techScope === "restricted" (not a full technical user)
   generatedAt?: string | null;   // when the snapshot was collected
   now?: number;
@@ -31,6 +33,9 @@ export interface HealthInput {
 }
 
 export function overallHealth(i: HealthInput): OverallHealth {
+  if (i.fetchError) {
+    return { kind: "error", status: "unknown", label: "COLLECTE EN ERREUR", reason: "Les données n’ont pas pu être récupérées auprès du serveur : l’état réel est inconnu." };
+  }
   const all = [...i.hosts, ...i.services];
   const now = i.now ?? Date.now();
   const staleAfter = i.staleAfterMs ?? 90_000;

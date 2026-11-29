@@ -6,7 +6,7 @@ import { ServiceCard } from "../components/ServiceCard";
 import { MetricCard } from "../components/MetricCard";
 import { AlertCard } from "../components/AlertCard";
 import { EventRow } from "../components/EventRow";
-import { EmptyState } from "../components/EmptyState";
+import { EmptyState, ErrorState } from "../components/EmptyState";
 import { SkeletonGrid } from "../components/Skeleton";
 import { ResourceDrawer, DrawerMetricRow } from "../components/ResourceDrawer";
 import { formatPercent, formatUptime } from "../lib/format";
@@ -43,8 +43,8 @@ function SummaryStat({ label, value, total, tone }: { label: string; value: numb
 }
 
 export function Cockpit() {
-  const { data: hostsData, isLoading: hostsLoading } = useHosts();
-  const { data: servicesData, isLoading: servicesLoading } = useServices();
+  const { data: hostsData, isLoading: hostsLoading, isError: hostsError, refetch: refetchHosts } = useHosts();
+  const { data: servicesData, isLoading: servicesLoading, isError: servicesError, refetch: refetchServices } = useServices();
   const { data: containersData } = useContainers();
   const { data: alertsData } = useAlerts();
   const { data: eventsData } = useEvents(12);
@@ -65,7 +65,7 @@ export function Cockpit() {
 
   const { user } = useAuth();
   const overall = overallHealth({
-    hosts, services, criticalAlerts, warnings,
+    hosts, services, criticalAlerts, warnings, fetchError: hostsError || servicesError,
     restrictedScope: user?.techScope === "restricted" && user.role !== "admin",
     generatedAt: containersData?.generatedAt ?? null,
   });
@@ -90,7 +90,9 @@ export function Cockpit() {
     machines: (
       <div>
         <div className="section-title" style={{ marginBottom: 12 }}>Machines</div>
-        {hostsLoading ? (
+        {hostsError ? (
+          <ErrorState title="Machines indisponibles" onRetry={() => refetchHosts()} />
+        ) : hostsLoading ? (
           <SkeletonGrid />
         ) : visibleHosts.length === 0 ? (
           <EmptyState title={user?.techScope === "restricted" && user.role !== "admin" ? "Aucune machine accordée à votre profil" : "Aucune machine remontée"} />
@@ -106,7 +108,9 @@ export function Cockpit() {
     services: (
       <div>
         <div className="section-title" style={{ marginBottom: 12 }}>Services critiques</div>
-        {servicesLoading ? (
+        {servicesError ? (
+          <ErrorState title="Services indisponibles" onRetry={() => refetchServices()} />
+        ) : servicesLoading ? (
           <SkeletonGrid count={4} height={130} />
         ) : (
           <div className="grid grid--services">

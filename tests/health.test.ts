@@ -6,6 +6,11 @@ const on = { status: 'online' as const }; const off = { status: 'offline' as con
 const unk = { status: 'unknown' as const }; const deg = { status: 'degraded' as const };
 
 describe('Cockpit overall health never reports success without data', () => {
+  it('a failed collection is an error state, never an empty or healthy one (regression: 502 showed "aucune machine")', () => {
+    const r = overallHealth({ ...base, fetchError: true, hosts: [], services: [] });
+    expect(r.kind).toBe('error'); expect(r.label).toBe('COLLECTE EN ERREUR'); expect(r.status).toBe('unknown');
+    expect(overallHealth({ ...base, fetchError: true, hosts: [on], services: [on] }).kind).toBe('error'); // stale cache must not look healthy either
+  });
   it('0 machines / 0 services is never "TOUT VA BIEN" (regression: 0 === 0)', () => {
     const r = overallHealth({ ...base, hosts: [], services: [] });
     expect(r.kind).toBe('empty'); expect(r.label).not.toBe('TOUT VA BIEN'); expect(r.status).toBe('unknown'); expect(r.reason).toBeTruthy();

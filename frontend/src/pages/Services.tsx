@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useContainers, useContainerLogs, useFrigateStatus, useUpdates } from "../api/hooks";
 import { ContainerRow } from "../components/ContainerRow";
 import { ResourceDrawer } from "../components/ResourceDrawer";
-import { EmptyState } from "../components/EmptyState";
+import { EmptyState, ErrorState } from "../components/EmptyState";
 import { Skeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../store/auth";
@@ -68,7 +68,7 @@ function FrigatePanel() {
 }
 
 export function Services() {
-  const { data, isLoading } = useContainers();
+  const { data, isLoading, isError, refetch } = useContainers();
   const { user } = useAuth();
   const restricted = user?.techScope === "restricted" && user.role !== "admin";
   const { data: updatesData } = useUpdates();
@@ -136,6 +136,8 @@ export function Services() {
               <Skeleton key={i} height={40} />
             ))}
           </div>
+        ) : isError ? (
+          <ErrorState title="Conteneurs indisponibles" onRetry={() => refetch()} />
         ) : (data?.containers.length ?? 0) === 0 ? (
           restricted
             ? <EmptyState title="Aucun conteneur accordé à votre profil" description="Un administrateur doit vous accorder l’accès à des machines, services ou conteneurs." />
