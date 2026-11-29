@@ -105,13 +105,8 @@ button {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
-  background: linear-gradient(135deg, var(--color-signal), var(--color-wake));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-background);
-  font-weight: 700;
   flex-shrink: 0;
+  object-fit: cover;
 }
 
 .sidebar__nav {

@@ -26,7 +26,7 @@ export function Login() {
     <div className="login-screen">
       <form className="login-card" onSubmit={handleSubmit}>
         <div className="login-card__brand">
-          <span className="sidebar__brand-mark">MK</span>
+          <img className="sidebar__brand-mark" src="/icons/icon-192.png" alt="" width={36} height={36} style={{ width: 36, height: 36 }} />
           <div>
             <div style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}>Master Dashboard</div>
             <div className="text-tertiary" style={{ fontSize: 11 }}>Surveiller · Comprendre · Agir</div>
