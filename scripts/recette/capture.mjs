@@ -56,14 +56,16 @@ async function session(p) {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] });
+// One API login per profile (the login rate limiter would block dozens of UI logins); the session cookie is reused by every context.
+const sessions = {};
 async function open(profile, dev, theme) {
+  sessions[profile] ??= await session(PROFILES[profile]);
   const ctx = await browser.newContext({ ...DEVICES[dev], colorScheme: theme, locale: "fr-FR" });
+  const [name, ...rest] = sessions[profile].cookie.split("=");
+  await ctx.addCookies([{ name, value: rest.join("="), url: BASE }]);
   const page = await ctx.newPage();
   await page.goto(BASE + "/");
-  await page.getByLabel("E-mail").fill(PROFILES[profile].email);
-  await page.getByLabel("Mot de passe").fill(PROFILES[profile].password);
-  await page.getByRole("button", { name: "Se connecter" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.waitForSelector(".sidebar, .bottom-nav", { timeout: 20000 });
   await page.evaluate(async (t) => {
     const me = await (await fetch("/api/auth/me")).json();
     await fetch("/api/preferences/appearance", { method: "PUT", headers: { "content-type": "application/json", "x-csrf-token": me.csrfToken }, body: JSON.stringify({ theme: t, accent: "#00b4d8", density: "comfortable", navHidden: [], navOrder: [] }) });
