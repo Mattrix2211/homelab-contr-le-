@@ -1,4 +1,4 @@
-# Master Dashboard — modèle de menace
+# Squale — modèle de menace
 
 Actifs : finances privées, secrets, accès hôte, données alimentaires, sauvegardes, journal. Frontières : navigateur/API, API/SQLite/coffre, API/agent, connecteurs/services, sauvegarde/stockage. Attaquants envisagés : visiteur, compte foyer compromis, opérateur technique hors périmètre métier, service tiers compromis. Ce modèle n'affirme aucune intrusion observée.
 

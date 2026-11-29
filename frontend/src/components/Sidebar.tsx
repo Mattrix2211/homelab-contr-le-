@@ -26,7 +26,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () =
     <aside className={`sidebar ${open ? "open" : ""}`}>
       <div className="sidebar__brand">
         <img className="sidebar__brand-mark" src="/icons/icon-192.png" alt="" width={28} height={28} />
-        <span>Master Dashboard</span>
+        <span>Squale</span>
       </div>
       <HouseholdSwitch />
       <nav className="sidebar__nav" aria-label="Navigation principale">

@@ -1,4 +1,4 @@
-# Master Dashboard — registre des décisions
+# Squale — registre des décisions
 
 Source normative unique des arbitrages PO. État au 26 novembre 2026.
 
@@ -12,7 +12,7 @@ Source normative unique des arbitrages PO. État au 26 novembre 2026.
 | ADR-06 | Validé | Agent Docker isolé ; catalogue de connexion avant toute installation graphique de services |
 | ADR-07 | Validé | MK Design System partagé ; reprendre logique et tests, adapter les vues ; aucun thème/navigation/configuration externe autonome |
 | ADR-08 | Validé | Secrets chiffrés, rotation de clés, sauvegarde et restauration ; détail opérationnel à qualifier |
-| ADR-09 | Validé, exécution différée | Nom officiel Master Dashboard ; dépôt prévu `Mattrix2211/master-dashboard`, sans perte d'historique ; branche future `develop/master-dashboard`. Aucun renommage/création exécuté |
+| ADR-09 | Validé, exécution différée | Nom officiel Squale ; dépôt prévu `Mattrix2211/squale`, sans perte d'historique ; branche future `develop/master-dashboard`. Aucun renommage/création exécuté |
 | ADR-10 | Validé | Espaces personnel, foyer, technique ; autorisations techniques indépendantes du métier ; limites administrateur physique explicitées dans 13-Menaces |
 
 ## Arbitrages encore nécessaires

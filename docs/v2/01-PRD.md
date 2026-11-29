@@ -1,7 +1,7 @@
 # 01 — PRD : Product Requirements Document
 
 ## Vision
-Master Dashboard est le cockpit auto-hébergé du foyer. Il permet de surveiller, comprendre, organiser et agir depuis une interface unique, sans connaissances techniques pour l'usage quotidien. Il reprend HomeLab Control Center sans perdre ses capacités existantes. Les outils spécialisés restent invisibles lors des parcours courants et accessibles directement aux administrateurs pour les opérations avancées.
+Squale est le cockpit auto-hébergé du foyer. Il permet de surveiller, comprendre, organiser et agir depuis une interface unique, sans connaissances techniques pour l'usage quotidien. Il reprend HomeLab Control Center sans perdre ses capacités existantes. Les outils spécialisés restent invisibles lors des parcours courants et accessibles directement aux administrateurs pour les opérations avancées.
 
 ## Utilisateurs
 - Membre du foyer : finances autorisées, alimentation, agenda, projets, tâches, maison, animaux et véhicules.

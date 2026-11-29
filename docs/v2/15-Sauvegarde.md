@@ -1,4 +1,4 @@
-# Master Dashboard — sauvegarde et restauration
+# Squale — sauvegarde et restauration
 
 Source opérationnelle CORE-07/NFR-05/07. L'essai L0-B porte sur une base SQLite fictive seulement ; aucun dispositif complet n'est livré.
 

@@ -28,7 +28,7 @@ export function Login() {
         <div className="login-card__brand">
           <img className="sidebar__brand-mark" src="/icons/icon-192.png" alt="" width={36} height={36} style={{ width: 36, height: 36 }} />
           <div>
-            <div style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}>Master Dashboard</div>
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}>Squale</div>
             <div className="text-tertiary" style={{ fontSize: 11 }}>Surveiller · Comprendre · Agir</div>
           </div>
         </div>

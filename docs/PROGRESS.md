@@ -1,4 +1,4 @@
-# Master Dashboard — suivi d'avancement
+# Squale — suivi d'avancement
 
 Unique fichier de suivi (état réel, pas d'estimation en %). Dernière mise à jour : 2026-11-28.
 Distinction utilisée : **implémenté** (code), **testé** (tests automatisés exécutés), **qualifié réel** (validé sur

@@ -9,7 +9,7 @@ envget() { [ -f "$ENVF" ] && grep -E "^$1=" "$ENVF" | tail -1 | cut -d= -f2- || 
 # Resolve project/profiles from the env file, then expose dc() = docker compose bound to THIS installation.
 init_compose() {
   [ -f "$ENVF" ] || die "$ENVF not found (run scripts/install.sh first)"
-  PROJECT="$(envget COMPOSE_PROJECT_NAME)"; PROJECT="${PROJECT:-master-dashboard}"
+  PROJECT="$(envget COMPOSE_PROJECT_NAME)"; PROJECT="${PROJECT:-squale}"
   PROFILE_ARGS=""; FILE_ARGS=""
   # Optional overlay: attach the web container to the network of an existing reverse proxy (NPM in Docker)
   [ -z "$(envget PROXY_NETWORK)" ] || FILE_ARGS="-f docker-compose.yml -f docker-compose.proxy-network.yml"

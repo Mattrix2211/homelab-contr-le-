@@ -113,13 +113,13 @@ jobs:
       - name: Logs
         if: always()
         run: |
-          for pair in master-dashboard-demo:.env.demo mdci-https:.env.https mdci-proxy:.env.proxy mdci-agent:.env.agent; do
+          for pair in squale-demo:.env.demo mdci-https:.env.https mdci-proxy:.env.proxy mdci-agent:.env.agent; do
             p="${pair%%:*}"; f="${pair#*:}"; echo "=== $p"; [ -f "$f" ] && docker compose --env-file "$f" -p "$p" $( [ "$p" = mdci-https ] && echo --profile https ) $( [ "$p" = mdci-agent ] && echo --profile docker-agent ) logs --no-color --tail=40 2>&1 || true
           done
       - name: Cleanup
         if: always()
         run: |
-          for pr in master-dashboard-demo mdci-https mdci-proxy mdci-npm mdci-agent; do
+          for pr in squale-demo mdci-https mdci-proxy mdci-npm mdci-agent; do
             docker ps -aq --filter "label=com.docker.compose.project=$pr" | xargs -r docker rm -f
             docker volume ls -q --filter "label=com.docker.compose.project=$pr" | xargs -r docker volume rm
           done
@@ -188,13 +188,13 @@ jobs:
       - name: Contract script against the official images (API level)
         run: GROCY_URL=http://127.0.0.1:18081 GROCY_API_KEY="$GKEY" MEALIE_URL=http://127.0.0.1:19000 MEALIE_TOKEN="$MKEY" node scripts/qualify/food-real.mjs
 
-      - name: Install Master Dashboard (isolated project) and attach it to the food network
+      - name: Install Squale (isolated project) and attach it to the food network
         run: |
           scripts/install.sh --project mdci-food --port 18090 --env-file .env.food
           docker network connect mdci-food_hcc-net grocy
           docker network connect mdci-food_hcc-net mealie
 
-      - name: Complete food journeys through Master Dashboard
+      - name: Complete food journeys through Squale
         run: |
           MD_URL=http://127.0.0.1:18090 MD_EMAIL="$(grep ^ADMIN_EMAIL= .env.food | cut -d= -f2-)" MD_PASSWORD="$(grep ^ADMIN_PASSWORD= .env.food | cut -d= -f2-)" \
           GROCY_INTERNAL=http://grocy:80 GROCY_KEY="$GKEY" MEALIE_INTERNAL=http://mealie:9000 MEALIE_HOST=http://127.0.0.1:19000 MEALIE_TOKEN="$MKEY" \

@@ -7,7 +7,7 @@ services:
       hcc-net: {}
       proxy-net:
         aliases:
-          - ${COMPOSE_PROJECT_NAME:-master-dashboard}-web
+          - ${COMPOSE_PROJECT_NAME:-squale}-web
 
 networks:
   proxy-net:

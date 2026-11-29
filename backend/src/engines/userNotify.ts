@@ -50,7 +50,7 @@ export async function testChannel(userId: string, kind: ChannelKind) {
   const row = db.prepare("SELECT target FROM user_channels WHERE user_id = ? AND kind = ?").get(userId, kind) as { target: string } | undefined;
   if (!row) throw new Error("not_found");
   let ok = true, error: string | undefined;
-  try { await send(kind, decryptSecret(row.target), "Master Dashboard", "Notification de test : tout fonctionne."); }
+  try { await send(kind, decryptSecret(row.target), "Squale", "Notification de test : tout fonctionne."); }
   catch (e) { ok = false; error = e instanceof Error ? e.message : "failed"; }
   db.prepare("UPDATE user_channels SET last_test_at = datetime('now'), last_test_ok = ? WHERE user_id = ? AND kind = ?").run(ok ? 1 : 0, userId, kind);
   return { ok, error };

@@ -13,7 +13,7 @@ while [ $# -gt 0 ]; do case "$1" in
 [ -n "$ARCHIVE" ] || die "usage: scripts/rollback.sh [--env-file F] [--yes] backups/md-....mdbak"
 [ -f "$ARCHIVE" ] || die "not found: $ARCHIVE"
 need docker; init_compose; ensure_passphrase
-umask 077; NAME="$(basename "$ARCHIVE")"; case "$NAME" in md-*.mdbak) ;; *) die "not a Master Dashboard archive: $NAME" ;; esac
+umask 077; NAME="$(basename "$ARCHIVE")"; case "$NAME" in md-*.mdbak) ;; *) die "not a Squale archive: $NAME" ;; esac
 REVFILE="${ARCHIVE%.mdbak}.mdbak.rev"; [ -f "$REVFILE" ] || REVFILE="$ARCHIVE.rev"
 CID="$(dc ps -q backend)"; [ -n "$CID" ] || die "the backend container is not running (start the stack first)"
 

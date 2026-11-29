@@ -60,7 +60,7 @@ const apiLimiter = rateLimit({ windowMs: 60_000, limit: env.apiRateLimitPerMin, 
 app.use("/api", apiLimiter);
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "homelab-control-center-backend", version: VERSION, time: new Date().toISOString() });
+  res.json({ ok: true, service: "squale-backend", version: VERSION, time: new Date().toISOString() });
 });
 
 app.use("/api/auth", authRouter);

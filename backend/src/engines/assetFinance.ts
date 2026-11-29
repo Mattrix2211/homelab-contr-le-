@@ -20,7 +20,7 @@ async function send(spaceId: string, a: Pick<AssetRow, "name">, r: RecordRow, t:
   const cents = r.amount_cents ?? 0;
   await financeEngine().call(spaceId, "importTransactions", {
     accountId: t.accountId,
-    rows: [{ date: r.date, amount: r.kind === "rent" ? cents : -cents, payee: (r.note || a.name).slice(0, 120), importedId: importedId(r.id), notes: `Master Dashboard · ${a.name}`, categoryId: t.categoryId ?? null }],
+    rows: [{ date: r.date, amount: r.kind === "rent" ? cents : -cents, payee: (r.note || a.name).slice(0, 120), importedId: importedId(r.id), notes: `Squale · ${a.name}`, categoryId: t.categoryId ?? null }],
   });
 }
 

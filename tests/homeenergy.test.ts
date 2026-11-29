@@ -161,7 +161,7 @@ describe('commands: closed allowlist', () => {
     expect(() => home.resolveCommand('script.x', 'turn_on')).toThrow('command_not_allowed');
   });
   it('reports a Home Assistant refusal as an audited error, not a success', async () => {
-    fake.set('climate.thermostat_salon', 'heat', { min_temp: 16 }); // simulator now refuses 15 although Master Dashboard allows it
+    fake.set('climate.thermostat_salon', 'heat', { min_temp: 16 }); // simulator now refuses 15 although Squale allows it
     const err = auditCount('home.command', 'error');
     expect((await cmd({ entityId: 'climate.thermostat_salon', command: 'set_temperature', temperature: 15 })).status).toBe(502);
     expect(auditCount('home.command', 'error')).toBe(err + 1);

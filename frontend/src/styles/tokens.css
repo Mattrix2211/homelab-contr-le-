@@ -1,4 +1,4 @@
-/* MK Design System v2.0 - Master Dashboard. Dark is the base; [data-theme="light"]
+/* MK Design System v2.0 - Squale. Dark is the base; [data-theme="light"]
    overrides the surface/text tokens. Accent and density are set at runtime
    (lib/appearance.ts) through --accent and [data-density]. */
 :root {

@@ -8,10 +8,10 @@ Monolithe modulaire : conserver React, Express et SQLite selon ADR-01. Chaque do
 
 ```mermaid
 flowchart TD
-  UI[Master Dashboard React / PWA] --> API[API Express / BFF]
+  UI[Squale React / PWA] --> API[API Express / BFF]
   API --> CORE[Noyau : identité, droits, configuration, événements]
   API --> MOD[Modules métier]
-  CORE --> DB[(SQLite Master Dashboard)]
+  CORE --> DB[(SQLite Squale)]
   MOD --> DB
   MOD --> ADAPT[Adaptateurs typés]
   ADAPT --> ACT[Actual Budget]
@@ -44,7 +44,7 @@ Le protocole et les états proposés, à qualifier avant implémentation, sont d
 - Cookie sécurisé, CSRF, expiration/révocation sessions, limitation de débit ; HTTPS et politique réseau.
 - Socket Docker = privilèges élevés : isoler les opérations dans un agent technique à accès restreint, API allowlist, séparation réseau et identité. Aucun endpoint de commande arbitraire, montage ou image libre depuis le portail.
 - Les utilisateurs du foyer ne reçoivent pas automatiquement des droits techniques. Les canaux WebSocket filtrent également les données par autorisation.
-- Sauvegardes chiffrées, contrôle d'intégrité et restauration testée ; distinguer sauvegarde Master Dashboard et sauvegardes des moteurs externes.
+- Sauvegardes chiffrées, contrôle d'intégrité et restauration testée ; distinguer sauvegarde Squale et sauvegardes des moteurs externes.
 
 ## Réutilisation
 Actual Budget SDK, Grocy API, Mealie API, Home Assistant API, CalDAV et connecteurs existants : effectuer POC sur versions installées. BonApp : auditer branche, licence, composants, routes, connecteur et tests ; extraire progressivement les briques utilisables sans fork permanent. Bibliothèques React envisageables : composants accessibles, TanStack Table, Recharts, formulaires typés et scanner web ; décider après audit des dépendances et licences. Ne pas introduire une deuxième bibliothèque UI complète sans besoin démontré.

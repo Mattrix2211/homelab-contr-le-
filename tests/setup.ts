@@ -5,7 +5,7 @@ import { afterAll, vi } from 'vitest';
 import nock from 'nock';
 nock.disableNetConnect();
 nock.enableNetConnect(/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/);
-const dir = mkdtempSync(join(tmpdir(), 'master-dashboard-test-'));
+const dir = mkdtempSync(join(tmpdir(), 'squale-test-'));
 process.env.DB_PATH = join(dir, 'fixture.db');
 process.env.DOTENV_CONFIG_PATH = join(dir, 'no-env-file');
 process.env.JWT_SECRET = 'fictional-test-key-not-a-production-secret';

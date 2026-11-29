@@ -1,4 +1,4 @@
-// SIMULATORS of the documented Grocy and Mealie REST APIs (subset used by Master Dashboard).
+// SIMULATORS of the documented Grocy and Mealie REST APIs (subset used by Squale).
 // Used (a) as the contract-test server in CI and (b) for demo screenshots when no real
 // instance is available. They are NOT the real applications: passing against them does not
 // qualify the integration on a real Grocy/Mealie.

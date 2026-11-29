@@ -830,7 +830,7 @@ button {
   }
 }
 
-/* ---------- Navigation groups, segmented control, widgets (Master Dashboard) ---------- */
+/* ---------- Navigation groups, segmented control, widgets (Squale) ---------- */
 .sidebar__group { display: grid; gap: 2px; margin-bottom: var(--space-3); }
 .sidebar__group-title {
   font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;

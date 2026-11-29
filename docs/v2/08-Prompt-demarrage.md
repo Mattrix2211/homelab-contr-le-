@@ -1,6 +1,6 @@
 > Mise à jour PO : la validation L0-B et le lancement L1-A ont été accordés. La consigne ci-dessous est la photographie de clôture L0-B ; pour la reprise courante, lire ../L1-A.md. L1-B nécessite une nouvelle revue.
 
-# Master Dashboard — consigne de reprise après L0-B
+# Squale — consigne de reprise après L0-B
 
 Lire README, 07-Decisions, RAPPORT-L0-B, 20-Baseline-Branches et 17-Backlog-L1, puis les exigences et annexes référencées.
 

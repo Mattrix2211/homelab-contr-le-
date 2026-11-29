@@ -1,5 +1,5 @@
 // Decouples Calendar Card Pro from Home Assistant: a minimal `hass` object whose calendar REST endpoint
-// (`calendars/<entity>?start=&end=`) is served from Master Dashboard's OWN agenda API. Permissions, spaces,
+// (`calendars/<entity>?start=&end=`) is served from Squale's OWN agenda API. Permissions, spaces,
 // recurrence expansion and module filtering stay server-side: the component only ever sees what the API returned.
 import type { AgendaItem } from "../api/calendar";
 
@@ -51,7 +51,7 @@ export function createHass(o: ShimOptions) {
     locale: { language: o.language ?? "fr", time_format: "24", first_weekday: "language" },
     config: { time_zone: o.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, country: "FR" },
     themes: { darkMode: o.dark },
-    user: { id: "master-dashboard", name: "Moi", is_admin: false },
+    user: { id: "squale", name: "Moi", is_admin: false },
     callService: () => undefined,
     callApi: async (method: string, path: string) => {
       const m = /^calendars\/([^?]+)\?(.*)$/.exec(path);

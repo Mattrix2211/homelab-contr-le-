@@ -1,6 +1,6 @@
 {
-  "name": "Master Dashboard",
-  "short_name": "Master",
+  "name": "Squale",
+  "short_name": "Squale",
   "description": "La gestion globale du foyer : finances, alimentation, organisation, maison et homelab.",
   "lang": "fr",
   "start_url": "/",

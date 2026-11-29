@@ -1,4 +1,4 @@
-# Master Dashboard — matrice de permissions cible
+# Squale — matrice de permissions cible
 
 Référence de politique détaillée pour CORE-01, LAB-02, NFR-03/04. Proposition d'attribution, modèle de séparation validé. Refus par défaut. Un utilisateur peut cumuler plusieurs rôles explicitement ; aucun héritage technique vers métier.
 

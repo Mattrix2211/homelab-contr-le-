@@ -1,4 +1,4 @@
-// SIMULATOR of the documented Home Assistant REST API (subset used by Master Dashboard: /api/, /api/config,
+// SIMULATOR of the documented Home Assistant REST API (subset used by Squale: /api/, /api/config,
 // /api/states, /api/services/<domain>/<service>, /api/history/period/<iso>). All entities are FICTIONAL.
 // Used (a) as the contract-test server in CI and (b) for demo screenshots when no real instance is available.
 // It is NOT Home Assistant: passing against it does NOT qualify the integration on a real Home Assistant.
@@ -90,7 +90,7 @@ export function createFakeHa({ token = "ha-token", seed = true } = {}) {
         if (!Number.isFinite(t) || t < e.attributes.min_temp || t > e.attributes.max_temp) return json(res, 400, { message: "temperature out of range" });
         e.attributes.temperature = t; touch(); return json(res, 200, [view(e)]);
       }
-      // everything else is accepted by a real HA (e.g. lock.unlock, script.turn_on): the simulator records it so tests can prove Master Dashboard never sent it
+      // everything else is accepted by a real HA (e.g. lock.unlock, script.turn_on): the simulator records it so tests can prove Squale never sent it
       return json(res, 200, []);
     }
     if (req.method === "GET" && (m = p.match(/^\/api\/history\/period\/(.+)$/))) {

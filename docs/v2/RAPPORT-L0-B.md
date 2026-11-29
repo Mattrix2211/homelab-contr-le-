@@ -1,4 +1,4 @@
-# Master Dashboard — rapport final L0-B
+# Squale — rapport final L0-B
 
 **26 novembre 2026 — clôture documentaire et qualification partielle, soumises au PO.** Le socle React/Express/SQLite reste viable sans migration technologique justifiée. Onze contrôles SQLite ont réussi sous Node 22 sur Windows. Le passage en usage familial reste conditionné à l'isolation technique, aux permissions par ressource, aux secrets protégés et à une restauration complète qualifiée sous Linux.
 
@@ -12,11 +12,11 @@ Docker non disponible dans les chemins testés ; WSL refusé au processus. Linux
 
 ## 3. Consolidation des branches
 
-main e748195 et développement a1a9ae8 : six commits d'amélioration à préserver ; arbres main/ancêtre identiques malgré divergence d'historique. Consolidation analysée et préparée, **aucune fusion effectuée**. La version déployée reste à identifier. Renommage prévu du dépôt existant en master-dashboard et future branche develop/master-dashboard après validation PO, sans recréation ni perte d'historique. Voir [plan](14-Migration.md) et [baseline](20-Baseline-Branches.md).
+main e748195 et développement a1a9ae8 : six commits d'amélioration à préserver ; arbres main/ancêtre identiques malgré divergence d'historique. Consolidation analysée et préparée, **aucune fusion effectuée**. La version déployée reste à identifier. Renommage prévu du dépôt existant en squale et future branche develop/master-dashboard après validation PO, sans recréation ni perte d'historique. Voir [plan](14-Migration.md) et [baseline](20-Baseline-Branches.md).
 
 ## 4. Architecture cible retenue
 
-Master Dashboard conserve React, Express et SQLite, modules facultatifs et interface commune ; Homelab Control Center demeure son module technique. Agent Docker séparé justifié par l'isolation ; pas de prolifération de services. Alimentation B validée : Grocy stocks, Mealie recettes/menus, absorption progressive de BonApp. A autorisée transitoirement ; C reportée. Autorité liste de courses encore ouverte. Identité visuelle unique, configuration graphique après bootstrap et aucune iframe métier restent des conditions d'acceptation. Décisions dans [07](07-Decisions.md).
+Squale conserve React, Express et SQLite, modules facultatifs et interface commune ; Homelab Control Center demeure son module technique. Agent Docker séparé justifié par l'isolation ; pas de prolifération de services. Alimentation B validée : Grocy stocks, Mealie recettes/menus, absorption progressive de BonApp. A autorisée transitoirement ; C reportée. Autorité liste de courses encore ouverte. Identité visuelle unique, configuration graphique après bootstrap et aucune iframe métier restent des conditions d'acceptation. Décisions dans [07](07-Decisions.md).
 
 ## 5. Réutilisation open source
 
@@ -42,6 +42,6 @@ Les sept sous-lots de [17](17-Backlog-L1.md) précisent objectifs, exigences, p�
 
 ## 10. Arbitrages PO restants
 
-La liste de référence exhaustive est [07, PO-01 à PO-12](07-Decisions.md) : validation rapport/périmètre L1 ; baseline déployée ; calendrier du renommage ; moteur liste ; validation Actual ; périmètre Apple/écriture ; attribution des droits ; environnement cible ; politique de sauvegarde/clés/RPO/RTO ; parité BonApp ; références du code personnalisé ; autorisations de bascule/retrait. Distinguer informations manquantes et nouveaux choix : le nom Master Dashboard, la cible alimentaire B et la stack sont déjà décidés.
+La liste de référence exhaustive est [07, PO-01 à PO-12](07-Decisions.md) : validation rapport/périmètre L1 ; baseline déployée ; calendrier du renommage ; moteur liste ; validation Actual ; périmètre Apple/écriture ; attribution des droits ; environnement cible ; politique de sauvegarde/clés/RPO/RTO ; parité BonApp ; références du code personnalisé ; autorisations de bascule/retrait. Distinguer informations manquantes et nouveaux choix : le nom Squale, la cible alimentaire B et la stack sont déjà décidés.
 
 **Arrêt au livrable L0-B.** Aucun lancement L1, merge main, renommage distant, suppression de service ou changement de production effectué. Le rapport peut être validé avec réserves explicites de qualification cible ; il ne constitue pas une autorisation de mise en production.

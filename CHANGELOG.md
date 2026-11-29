@@ -2,7 +2,10 @@
 
 ## 2.0.0-beta.1 — bêta pour recette utilisateur
 
-Master Dashboard (ex-« HomeLab Control Center ») : gestion globale du foyer ; le homelab devient un module.
+Squale (ex-« HomeLab Control Center ») : gestion globale du foyer ; le homelab devient un module.
+
+**Nom et identité** : le produit s'appelle **Squale** (icône : requin-marteau). Les installations créées par `scripts/install.sh` gardent le nom de projet Compose inscrit dans leur fichier
+d'environnement ; seules les nouvelles installations prennent `squale` par défaut (images `squale-*:local`). Identifiants internes inchangés : format des archives `.mdbak`, clés de stockage.
 
 ### Modules
 Accueil à widgets (grille personnalisable, ordre mobile distinct) · Finances (Actual Budget, un processus isolé par espace) · Alimentation (Grocy + Mealie,
@@ -25,7 +28,7 @@ Limites résiduelles : `docs/BETA.md`.
 ### Composants et versions
 | Composant | Version |
 |---|---|
-| Master Dashboard (backend, frontend, agent, finance-worker) | 2.0.0-beta.1 |
+| Squale (backend, frontend, agent, finance-worker) | 2.0.0-beta.1 |
 | Node.js (images et CI) | 22.23.5 |
 | Nginx (frontend) | 1.27-alpine |
 | Caddy (profil `https`, facultatif) | 2.8.4-alpine |

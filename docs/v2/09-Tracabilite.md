@@ -1,4 +1,4 @@
-# Master Dashboard — traçabilité
+# Squale — traçabilité
 
 Périmètre des statuts : dépôt Homelab au commit fixé dans 20. « Absent » signifie absent de ce périmètre inspecté, pas inexistant dans un service familial. « Partiel » ne signifie pas qualifié. Aucun besoin complet n'est déclaré livré par le seul audit statique. Les critères normatifs restent exclusivement dans [02](02-Exigences.md). Sources externes et parité : [18](18-Reutilisation.md).
 

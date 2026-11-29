@@ -8,7 +8,7 @@ Références distantes revérifiées : main e748195bc9c2ead2a0041ed8457d94668df9
 
 Intégralité du dossier L0-B dans docs/v2 ; les décisions nouvelles sont contextualisées sans effacer les preuves passées. Roadmap unique L0–L8 ; anciens documents désignés historiques. Inventaire : L1-A-INVENTAIRE.md.
 
-Renommage différé : identité dépôt 1377071385, zéro webhook et zéro workflow préexistant relevés ; images Compose locales sans chemin GitHub. Les consommateurs externes et la version déployée ne sont pas identifiables depuis ce checkout ; ne pas prétendre avoir vérifié leurs URLs. Continuer sur homelab-contr-le- comme autorisé. Le nom produit Master Dashboard est adopté ; nom module conservé.
+Renommage différé : identité dépôt 1377071385, zéro webhook et zéro workflow préexistant relevés ; images Compose locales sans chemin GitHub. Les consommateurs externes et la version déployée ne sont pas identifiables depuis ce checkout ; ne pas prétendre avoir vérifié leurs URLs. Continuer sur homelab-contr-le- comme autorisé. Le nom produit Squale est adopté ; nom module conservé.
 
 ## Implémentation
 

@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-## Règles permanentes — Master Dashboard (reprise 2026-11)
+## Règles permanentes — Squale (reprise 2026-11)
 
-Le projet évolue de « HomeLab Control Center » vers **Master Dashboard** (gestion globale du foyer :
+Le projet évolue de « HomeLab Control Center » vers **Squale** (gestion globale du foyer :
 finances, alimentation, organisation, maison/énergie, immobilier, véhicules, animaux, contrats ;
 Homelab devient un module). Même dépôt, historique conservé, branche de travail `develop/master-dashboard`.
 
@@ -42,7 +42,7 @@ Homelab devient un module). Même dépôt, historique conservé, branche de trav
   exigences majeures (critère d'acceptation), pas des finitions. Préserver cohérence produit, sécurité, performances et
   configuration sans code.
 
-- **Politique UX — aide contextuelle (critère d'acceptation permanent)** : Master Dashboard est une application, pas un
+- **Politique UX — aide contextuelle (critère d'acceptation permanent)** : Squale est une application, pas un
   manuel. Pas de paragraphe sous les titres de page, pas de descriptions redondantes sous cartes/widgets/sections, pas
   de texte expliquant l'évident ; intitulés courts, icônes compréhensibles, actions explicites ; jamais de texte pour
   remplir un vide. Les explications, exemples et méthodes de calcul utiles vont dans le composant partagé
@@ -61,7 +61,7 @@ Homelab devient un module). Même dépôt, historique conservé, branche de trav
   (`integrations/catalog.ts` + `settings.ts`), secrets en écriture seule. Ajouter une intégration = l'ajouter au catalogue.
 - **Automatisations** : s'exécutent avec les droits *actuels* de leur auteur (rôle + périmètre sur la cible), refus =
   audit + règle désactivée. Aucune panne n'est « confirmée » avant 3 sondages en échec (`confirmHostStatuses`).
-- **Alimentation** : Grocy (stock + courses) et Mealie (recettes + planning) sont les moteurs ; Master Dashboard ne copie jamais
+- **Alimentation** : Grocy (stock + courses) et Mealie (recettes + planning) sont les moteurs ; Squale ne copie jamais
   la liste de courses. Toute mutation de stock passe par `engines/food.ts` (Idempotency-Key, journal `food_movements`,
   réception en deux temps reprenable). Simulateurs : `scripts/demo/fake-food.mjs` (≠ qualification réelle).
 - **Démo** : `scripts/demo/seed.mjs` + `scripts/demo/shots.mjs` régénèrent `docs/demo/` ; chaque nouveau module y ajoute ses captures.
@@ -74,7 +74,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-MK HomeLab Control Center: a personal cockpit for a home lab (Proxmox host,
+Squale (formerly MK HomeLab Control Center): a personal cockpit for a home lab (Proxmox host,
 TrueNAS NAS, Raspberry Pi running Home Assistant, and a Docker LXC running
 Portainer/AdGuard/Frigate/Prometheus/Grafana/etc.). It aggregates state from
 these systems into one dark, keyboard-first UI — it does not replace

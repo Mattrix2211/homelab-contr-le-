@@ -1,4 +1,4 @@
-# Master Dashboard — réutilisation et composants UI
+# Squale — réutilisation et composants UI
 
 BonApp amont audité : `AymericLeFeyer/bonap`, branche main, commit `032600dde420852f6cc3be4b06d7787a05a96842`, MIT. Il ne faut pas assimiler cet amont au déploiement personnalisé familial. Chaque ligne ci-dessous est MIT pour le code BonApp observé, sous réserve des dépendances recensées en 16. Tests disponibles ≠ tests exécutés : aucune suite BonApp n'a été exécutée.
 
@@ -15,7 +15,7 @@ BonApp amont audité : `AymericLeFeyer/bonap`, branche main, commit `032600dde42
 | Nutrition et IA optionnelle | [src/presentation/pages/NutritionMappingPage.tsx](https://github.com/AymericLeFeyer/bonap/blob/032600dde420852f6cc3be4b06d7787a05a96842/src/presentation/pages/NutritionMappingPage.tsx) | Services nutrition/LLM, BFF selon configuration | Mapping à qualifier ; ne pas reprendre clés navigateur/localStorage | NutritionBulkPage/MappingPage adaptées si retenues | Couverture de parcours à compléter, exécution non faite | 3–6 | Sources/estimations visibles, opt-in et absence de clé côté client |
 | Mode cuisine/kiosque | [src/presentation/pages/KioskPage.tsx](https://github.com/AymericLeFeyer/bonap/blob/032600dde420852f6cc3be4b06d7787a05a96842/src/presentation/pages/KioskPage.tsx) | Recettes/menus ; authentification MK | Affichage simplifié ; verrouillage et droits à conserver | CookingMode, KioskPage sous shell commun | kiosk e2e ; CookingMode tests | 2–4 | Parcours tactile utile et accès révocable sans compte technique partagé |
 
-Les efforts sont des ordres de grandeur par fonction incluant adaptation et tests, avec dépendances communes ; ils ne sont pas à additionner mécaniquement. Adapter les interfaces de repository aux API typées Master Dashboard, à l'autorisation serveur et à la gestion commune des erreurs. Ne pas importer le routeur, Tailwind/Radix ou le thème BonApp en bloc.
+Les efforts sont des ordres de grandeur par fonction incluant adaptation et tests, avec dépendances communes ; ils ne sont pas à additionner mécaniquement. Adapter les interfaces de repository aux API typées Squale, à l'autorisation serveur et à la gestion commune des erreurs. Ne pas importer le routeur, Tailwind/Radix ou le thème BonApp en bloc.
 
 ## Constats déterminants
 
@@ -35,7 +35,7 @@ Tous les chemins suivants sont sous [frontend/src](https://github.com/Mattrix221
 | Composants | À conserver | Adaptation / test attendu |
 |---|---|---|
 | styles/tokens.css, styles/global.css | Palette, espacements, thèmes | Tokens sémantiques communs ; contraste et responsive |
-| AppShell, Sidebar, TopBar | Structure/navigation | Modules facultatifs, permissions, identité Master Dashboard/Homelab |
+| AppShell, Sidebar, TopBar | Structure/navigation | Modules facultatifs, permissions, identité Squale/Homelab |
 | ActionButton, ConfirmModal, ResourceDrawer | Interactions communes | Focus, clavier, confirmation serveur pour actions sensibles |
 | EmptyState, ErrorState, Skeleton, StatusBadge | États visuels | Ajouter ancien/non configuré/indisponible distincts |
 | MetricCard, MetricChart, HostCard, DiskCard, StorageCard | Affichage technique | Garder métriques/fraîcheur ; jamais détourner estimation en donnée réelle |

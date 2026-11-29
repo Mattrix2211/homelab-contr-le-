@@ -1,4 +1,4 @@
-# Master Dashboard — catalogue des intégrations
+# Squale — catalogue des intégrations
 
 Contrat cible unique : validateConfig, testConnection, capabilities, getHealth, sync(cursor), execute(action,idempotencyKey). Version, modes lecture/écriture, dernière réussite et erreurs visibles. Secret jamais retourné ; validation SSRF commune ; délais/concurrence bornés. Écriture seulement si capacité prouvée. Aucun connecteur ci-dessous n'est qualifié sur une instance réelle par L0-B.
 

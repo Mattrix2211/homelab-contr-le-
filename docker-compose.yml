@@ -1,12 +1,12 @@
 # Project name isolates containers, network and volumes: several installs (beta, demo, CI) can coexist on one host.
-name: ${COMPOSE_PROJECT_NAME:-master-dashboard}
+name: ${COMPOSE_PROJECT_NAME:-squale}
 
 services:
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    image: homelab-control-center-backend:local
+    image: squale-backend:local
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -101,7 +101,7 @@ services:
     profiles: ["docker-agent"]
     build:
       context: ./agent
-    image: homelab-control-center-docker-agent:local
+    image: squale-docker-agent:local
     restart: unless-stopped
     environment:
       AGENT_KEY: ${AGENT_KEY:-}
@@ -119,7 +119,7 @@ services:
   frontend:
     build:
       context: ./frontend
-    image: homelab-control-center-frontend:local
+    image: squale-frontend:local
     restart: unless-stopped
     ports:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"

@@ -3,7 +3,7 @@
 Prérequis : Docker Engine + Compose v2, `curl`, 1 Go de RAM. Node 22 uniquement pour charger les données de démonstration.
 
 ```bash
-git clone <dépôt> master-dashboard && cd master-dashboard && git checkout develop/master-dashboard
+git clone <dépôt> squale && cd squale && git checkout develop/master-dashboard
 scripts/install.sh                       # HTTP sur http://localhost:8080
 ```
 

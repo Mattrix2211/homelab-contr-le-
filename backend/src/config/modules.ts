@@ -1,4 +1,4 @@
-// Business modules of Master Dashboard. `implemented: false` modules are
+// Business modules of Squale. `implemented: false` modules are
 // listed honestly as "coming" and cannot be enabled: no fake screens.
 export interface ModuleDef {
   id: string;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Master Dashboard — reproducible install (Docker Compose). Generates secrets, writes the env file, starts the stack and VERIFIES it
+# Squale — reproducible install (Docker Compose). Generates secrets, writes the env file, starts the stack and VERIFIES it
 # end-to-end (scripts/smoke.sh): "installed" is only announced when the app really works, not when the backend answers.
 #
 #   scripts/install.sh                          HTTP on :8080
@@ -46,7 +46,7 @@ fi
 
 if [ "$DEMO" = 1 ]; then
   [ "$ENVF" != ".env" ] || ENVF=".env.demo"
-  PROJECT_OPT="${PROJECT_OPT:-master-dashboard-demo}"; PORT="${PORT:-18080}"
+  PROJECT_OPT="${PROJECT_OPT:-squale-demo}"; PORT="${PORT:-18080}"
 fi
 need docker; docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required"
 need curl
@@ -60,7 +60,7 @@ else
   [ -f "$ENVF" ] && cp "$ENVF" "$ENVF.bak"
   GENERATED_PW="$(rand_hex 12)"
   : "${PORT:=8080}"
-  PROJECT_NAME="${PROJECT_OPT:-master-dashboard}"
+  PROJECT_NAME="${PROJECT_OPT:-squale}"
   if [ -n "$HTTPS_HOST" ]; then PUBLIC="https://${HTTPS_HOST}${HTTPS_PORT:+:$HTTPS_PORT}"; BIND="${BIND:-127.0.0.1}"
   elif [ -n "$PROXY_URL" ]; then PUBLIC="${PROXY_URL%/}"; BIND="${BIND:-127.0.0.1}"
   else PUBLIC="http://localhost:${PORT}"; BIND="${BIND:-0.0.0.0}"; fi
@@ -124,7 +124,7 @@ if [ "$DEMO" = 1 ]; then
 fi
 
 echo ""
-echo "Master Dashboard is installed and verified: ${URL}   (project: ${PROJECT}, env file: ${ENVF})"
+echo "Squale is installed and verified: ${URL}   (project: ${PROJECT}, env file: ${ENVF})"
 if [ -n "$(envget PROXY_NETWORK)" ]; then
   echo "Nginx Proxy Manager (Docker): Proxy Host -> scheme http, forward host ${PROJECT}-web, port 80, Websockets Support ON, SSL: certificate + Force SSL."
 fi

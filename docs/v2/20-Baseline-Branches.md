@@ -1,4 +1,4 @@
-# Master Dashboard — baseline et qualification L0-B
+# Squale — baseline et qualification L0-B
 
 État documentaire au 26 novembre 2026. Dépôt privé audité en lecture : `Mattrix2211/homelab-contr-le-`. Source locale de travail : snapshot isolé, **pas checkout Git** ; aucune affirmation d'état clean/dirty d'un checkout utilisateur. Aucun secret ni donnée de production utilisés. Documentation existante README, CLAUDE, docs/SPEC et docs/ARCHITECTURE et les neuf Markdown du ZIP lus ; docs/v2 absent des références distantes observées. Les liens vers conversations de la SPEC ne remplacent pas un contenu accessible.
 

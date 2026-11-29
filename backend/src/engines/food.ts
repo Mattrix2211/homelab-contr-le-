@@ -1,5 +1,5 @@
 // Food domain logic over Grocy (stock, shopping list) and Mealie (recipes, meal plan).
-// Single source of truth: the shopping list is Grocy's. Master Dashboard never keeps its own copy; it keeps
+// Single source of truth: the shopping list is Grocy's. Squale never keeps its own copy; it keeps
 //  - food_movements: the history of mutations it performed (audit/UX),
 //  - food_ops: idempotency keys, so a retried/double-clicked request never double counts,
 //  - food_product_map: ingredient name -> Grocy product.

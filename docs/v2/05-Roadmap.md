@@ -26,4 +26,4 @@ Exigence identifiée, parcours, critères testables, source de vérité, dépend
 
 ## Consolidation L0-B
 
-L0-B livré pour validation ; L1 non engagé. Ordre et charges de référence : 17-Backlog-L1.md. Le renommage GitHub et la création develop/master-dashboard sont différés jusqu’à validation ; identité Master Dashboard déjà adoptée dans le référentiel.
+L0-B livré pour validation ; L1 non engagé. Ordre et charges de référence : 17-Backlog-L1.md. Le renommage GitHub et la création develop/master-dashboard sont différés jusqu’à validation ; identité Squale déjà adoptée dans le référentiel.

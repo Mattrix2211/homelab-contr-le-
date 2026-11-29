@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 describe('HTTP authentication and contracts', () => {
  it('health is public and has a stable contract', async () => {
-  const r = await request(app).get('/api/health'); expect(r.status).toBe(200); expect(r.body.ok).toBe(true); expect(r.body.service).toBe('homelab-control-center-backend');
+  const r = await request(app).get('/api/health'); expect(r.status).toBe(200); expect(r.body.ok).toBe(true); expect(r.body.service).toBe('squale-backend');
  });
  it.each(['/hosts','/services','/containers','/config','/preferences/display','/events','/search'])('protects %s anonymously', async (route) => {
   const r = await request(app).get('/api'+route); expect(r.status).toBe(401); expect(r.body).toEqual({error:'unauthenticated'});

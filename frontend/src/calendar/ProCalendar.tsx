@@ -4,7 +4,7 @@ import { CalendarCardPro } from "./CalendarCardPro";
 import { useAuth } from "../store/auth";
 import { SOURCE_LABEL, defaultSourceColor, type CalEntity } from "./shim";
 
-// Builds the card's calendars from what the server exposes: one per enabled CalDAV calendar + one per Master Dashboard source.
+// Builds the card's calendars from what the server exposes: one per enabled CalDAV calendar + one per Squale source.
 export function ProCalendar({ spaceId, prefs, toolbar = true, height, view }: { spaceId: string; prefs: CalendarPrefs; toolbar?: boolean; height?: string; view?: CalendarPrefs["view"] }) {
   const { data } = useCalendarAccounts(spaceId);
   const { user } = useAuth();

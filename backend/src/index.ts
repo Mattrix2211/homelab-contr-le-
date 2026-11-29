@@ -39,7 +39,7 @@ startFlowLoop();
 
 server.listen(env.port, () => {
 
-  console.log(`[server] Master Dashboard backend listening on :${env.port}`);
+  console.log(`[server] Squale backend listening on :${env.port}`);
 });
 
 process.on("SIGTERM", () => {

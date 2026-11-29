@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Complete food journeys THROUGH Master Dashboard against REAL Grocy and Mealie (official images in CI). Fictional data only.
+// Complete food journeys THROUGH Squale against REAL Grocy and Mealie (official images in CI). Fictional data only.
 // Env: MD_URL MD_EMAIL MD_PASSWORD  GROCY_INTERNAL (URL the BACKEND uses) GROCY_KEY  MEALIE_INTERNAL MEALIE_HOST MEALIE_TOKEN (host-side, to seed a recipe)
 const E = (k) => { const v = process.env[k]; if (!v) { console.error(`missing ${k}`); process.exit(2); } return v; };
 const MD = E("MD_URL"), GROCY = E("GROCY_INTERNAL"), MEALIE = E("MEALIE_INTERNAL");

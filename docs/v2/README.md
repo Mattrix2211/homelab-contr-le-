@@ -1,6 +1,6 @@
 > Décision PO postérieure au rapport : L0-B accepté avec réserves ; L1-A et publication de develop/master-dashboard autorisés. L1-B, main et production restent hors autorisation. Voir [suivi L1-A](../L1-A.md). Les constats du rapport L0-B sont conservés comme preuves historiques.
 
-# Master Dashboard — dossier final L0-B
+# Squale — dossier final L0-B
 
 26 novembre 2026. **Livré pour validation PO ; L1 non engagé.** Ancien nom : MK Home V2, conservé seulement comme provenance historique du ZIP. Homelab Control Center conserve son identité fonctionnelle.
 

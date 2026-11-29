@@ -50,7 +50,7 @@ Ces identifiants complètent les identifiants initiaux, qui restent inchangés. 
 
 | ID | Priorité | Exigence | Acceptation |
 |---|---|---|---|
-| NFR-01 | P0 | Une identité, navigation, thèmes et composants Master Dashboard ; aucune iframe métier | Les parcours récupérés utilisent le shell MK, thèmes clair/sombre/système, sans second système graphique |
+| NFR-01 | P0 | Une identité, navigation, thèmes et composants Squale ; aucune iframe métier | Les parcours récupérés utilisent le shell MK, thèmes clair/sombre/système, sans second système graphique |
 | NFR-02 | P0 | Réglages courants graphiques après bootstrap | URL, secrets masqués, droits, fréquence, test, suspension et reconnexion réalisables sans YAML/JSON/.env |
 | NFR-03 | P0 | Permissions techniques indépendantes des permissions métier | Un administrateur technique sans partage explicite ne lit pas de finances privées via API, WS, recherche, notifications, exports, caches ou règles |
 | NFR-04 | P0 | Agent technique séparé et limité | Backend métier sans socket Docker ; actions/cibles allowlistées, identité authentifiée, refus des commandes arbitraires |
@@ -58,4 +58,4 @@ Ces identifiants complètent les identifiants initiaux, qui restent inchangés. 
 | NFR-06 | P0 | États fiables et charge bornée | Distinguer erreur connecteur, donnée ancienne, non configuré et panne confirmée ; timeout, concurrence et taille bornés |
 | NFR-07 | P0 | Évolution réversible | Baseline fixée, migration testée, sauvegarde restaurée, parité Homelab et validation PO avant bascule |
 | NFR-08 | P1 | Autorités alimentaires uniques | Grocy gère les stocks ; Mealie recettes/menus ; un seul moteur de liste après POC ; jamais deux écritures autonomes du même mouvement |
-| NFR-09 | P0 | Nommage et historique | Produit Master Dashboard ; module Homelab Control Center préservé ; renommage distant et branche cible uniquement après validation PO |
+| NFR-09 | P0 | Nommage et historique | Produit Squale ; module Homelab Control Center préservé ; renommage distant et branche cible uniquement après validation PO |

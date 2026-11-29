@@ -1,4 +1,4 @@
-# Master Dashboard — protocoles POC isolés
+# Squale — protocoles POC isolés
 
 Protocoles proposés, **aucun de ces trois POC exécuté**. Prérequis communs : Linux/Docker isolé, versions et images figées avec digest, volumes fictifs séparés, aucun secret ni montage de production, sorties réseau bornées, budget temps documenté, journal des commandes et résultats. La réussite exige un résultat observable ; un endpoint annoncé dans une documentation n'est pas une preuve de capacité de l'instance. Les commandes exactes de lancement seront fixées après sélection des versions ; ne pas inventer d'endpoint.
 

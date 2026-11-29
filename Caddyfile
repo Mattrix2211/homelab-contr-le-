@@ -1,4 +1,4 @@
-# HTTPS front for Master Dashboard (compose profile "https").
+# HTTPS front for Squale (compose profile "https").
 #   SITE_ADDRESS : host name users type (e.g. dashboard.home.lan, or a real domain)
 #   CADDY_TLS    : "internal" = Caddy's own local CA (you must trust its root on each device, see docs/INSTALL.md)
 #                  or an e-mail address = Let's Encrypt (needs a public domain and ports 80/443 reachable)

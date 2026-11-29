@@ -1,6 +1,6 @@
 // "Maison & énergie" domain logic over Home Assistant (single global instance; one household binds it).
 // Home Assistant stays the engine: states, services and history are read/called live and never copied.
-// SQLite only keeps what Master Dashboard owns: the entities the household chose to show, the command
+// SQLite only keeps what Squale owns: the entities the household chose to show, the command
 // ALLOWLIST, the energy configuration (sensors + tariff) and threshold alert rules.
 // The maths (energy deltas with counter resets, tariff pricing, alert evaluation, command policy) are pure
 // functions, exported and unit-tested. Qualification: exercised against scripts/demo/fake-ha.mjs (a

@@ -1,4 +1,4 @@
-# Master Dashboard — backlog et proposition L1
+# Squale — backlog et proposition L1
 
 Aucun sous-lot engagé. Ordre de priorité : sécurité et non-régression avant intégrations métier. Les lots sont qualifiables séparément, mais leurs dépendances explicites interdisent de les traiter comme tous indépendants.
 

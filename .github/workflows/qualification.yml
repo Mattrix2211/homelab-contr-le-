@@ -1,4 +1,4 @@
-name: Master Dashboard qualification
+name: Squale qualification
 on:
   push:
     branches: [develop/master-dashboard]
@@ -36,12 +36,12 @@ jobs:
           name: playwright-report
           path: playwright-report
       - name: Build agent image
-        run: docker build -t master-dashboard-agent-test ./agent
+        run: docker build -t squale-agent-test ./agent
       - name: Build backend image
-        run: docker build -t master-dashboard-test -f backend/Dockerfile .
+        run: docker build -t squale-test -f backend/Dockerfile .
       - name: Start isolated backend (no network, no socket, ephemeral data)
         run: |
-          docker run -d --name md-test --network none --tmpfs /data:rw,mode=1777 -e DOCKER_ENABLED=false -e UPDATE_CHECK_ENABLED=false -e ANOMALY_DETECTION_ENABLED=false -e JWT_SECRET=fictional-ci-key -e ADMIN_PASSWORD=fictional-ci-password master-dashboard-test
+          docker run -d --name md-test --network none --tmpfs /data:rw,mode=1777 -e DOCKER_ENABLED=false -e UPDATE_CHECK_ENABLED=false -e ANOMALY_DETECTION_ENABLED=false -e JWT_SECRET=fictional-ci-key -e ADMIN_PASSWORD=fictional-ci-password squale-test
           sleep 5
           docker exec md-test node -e "fetch('http://127.0.0.1:4000/api/health').then(async r=>{if(!r.ok || !(await r.json()).ok)process.exit(1)}).catch(()=>process.exit(1))"
       - name: Container logs and cleanup

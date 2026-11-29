@@ -1,4 +1,4 @@
-# Master Dashboard — licences et dépendances
+# Squale — licences et dépendances
 
 Registre d'audit, non avis juridique ni inventaire exhaustif des transitives. Avant incorporation : enregistrer version, URL, licence, attribution et modifications ; produire le SBOM depuis les lockfiles qualifiés. Les licences doivent être revérifiées sur la version effectivement embarquée.
 

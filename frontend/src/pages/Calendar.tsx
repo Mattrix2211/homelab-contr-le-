@@ -20,7 +20,7 @@ function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
   const [rm, setRm] = useState<string | null>(null);
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: 4 }}>Calendriers connectés (lecture seule)<InfoButton title="Calendriers connectés">Vos événements restent dans votre calendrier Apple : Master Dashboard les affiche sans rien modifier. Chaque espace a ses propres comptes : un calendrier personnel n’est visible que par vous.</InfoButton></div>
+      <div className="section-title" style={{ marginBottom: 4 }}>Calendriers connectés (lecture seule)<InfoButton title="Calendriers connectés">Vos événements restent dans votre calendrier Apple : Squale les affiche sans rien modifier. Chaque espace a ses propres comptes : un calendrier personnel n’est visible que par vous.</InfoButton></div>
       {(data?.accounts ?? []).length === 0 ? <EmptyState title="Aucun calendrier connecté" /> : (
         <div style={{ display: "grid", gap: 12 }}>
           {data!.accounts.map((a) => (
@@ -39,7 +39,7 @@ function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
                   <span style={{ width: 10, height: 10, borderRadius: "50%", background: c.color ?? "var(--accent)" }} aria-hidden />{c.name}
                 </label>
               ))}
-              {rm === a.id && <ConfirmModal title="Retirer ce calendrier ?" body="Le compte et son mot de passe sont supprimés de Master Dashboard. Votre calendrier Apple n’est pas modifié." confirmLabel="Retirer" critical onCancel={() => setRm(null)} onConfirm={() => m.remove.mutate(a.id, { onSuccess: () => setRm(null), onError: fail })} />}
+              {rm === a.id && <ConfirmModal title="Retirer ce calendrier ?" body="Le compte et son mot de passe sont supprimés de Squale. Votre calendrier Apple n’est pas modifié." confirmLabel="Retirer" critical onCancel={() => setRm(null)} onConfirm={() => m.remove.mutate(a.id, { onSuccess: () => setRm(null), onError: fail })} />}
             </div>
           ))}
         </div>
