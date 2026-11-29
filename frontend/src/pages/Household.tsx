@@ -22,11 +22,11 @@ function Members({ household }: { household: HouseholdInfo }) {
 
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: 12 }}>Membres{owner && (data?.members.length ?? 0) > 1 && <button className="btn btn--sm btn--ghost" style={{ marginLeft: "auto" }} onClick={() => setTransfer(true)}>Transférer la propriété</button>}<InfoButton title="Espaces privé et commun">Chaque membre dispose d’un espace personnel privé : personne d’autre, pas même un administrateur technique, n’y accède. L’espace commun est partagé selon les accès de chaque membre.</InfoButton></div>
+      <div className="section-title" style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}><span>Membres</span><InfoButton title="Espaces privé et commun">Chaque membre dispose d’un espace personnel privé : personne d’autre, pas même un administrateur technique, n’y accède. L’espace commun est partagé selon les accès de chaque membre.</InfoButton>{owner && (data?.members.length ?? 0) > 1 && <button className="btn btn--sm btn--ghost" style={{ marginLeft: "auto" }} onClick={() => setTransfer(true)}>Transférer la propriété</button>}</div>
       <div className="row-list">
         {data?.members.map((member) => (
           <div className="row" key={member.id} style={{ flexWrap: "wrap", gap: 8 }}>
-            <span className="row__primary">
+            <span className="row__primary" style={{ minWidth: 200, overflowWrap: "anywhere" }}>
               {member.displayName}
               <div className="row__secondary">{member.role === "owner" ? "Responsable du foyer" : "Membre"}{member.email ? ` · ${member.email}` : ""}</div>
             </span>

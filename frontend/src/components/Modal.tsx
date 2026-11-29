@@ -5,10 +5,11 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 export function Modal({ title, onClose, children, actions, wide }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+  // No close() in the cleanup: React StrictMode (dev) runs mount → cleanup → mount, and a close() there fired `onClose` and
+  // immediately unmounted the dialog. A <dialog> leaves the top layer by itself when its element is removed.
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
-    return () => { if (d?.open) d.close(); };
   }, []);
   return (
     <dialog ref={ref} className={`dlg${wide ? " dlg--wide" : ""}`} aria-labelledby={id} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
