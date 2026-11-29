@@ -174,3 +174,10 @@ La recette réelle se poursuit pour consolider les anomalies ; ces travaux ne so
 3. **Correction de la procédure d'initialisation Grocy** : la base de l'image officielle n'est migrée que par la route racine `/` (pas par la page de connexion) ; le job CI `food` contient encore le bloc de diagnostic/remède
    issu de la mise au point (recherche du code de migration, suppression du fichier de base vide, boucles de reconnexion). Réduire l'étape à l'appel de `/` + connexion + extraction de la clé validée contre l'API, retirer le code mort,
    et documenter le piège (démarrage à froid, clé API) dans `docs/INSTALL.md`/`docs/BETA.md` pour l'installation réelle de Grocy.
+
+## Programme 2.0.0-beta.3 (cahier des charges PO du 2026-11-29)
+Audit, matrice de couverture (≈ 70 exigences), inventaire des anomalies A-01…A-16, architecture cible, lots et migration : **`docs/B3-AUDIT.md`** (référence unique du programme).
+- **B3-00** (audit + archive de recette visuelle de référence, `scripts/recette/capture.mjs`) : fait.
+- **B3-01** (P0) : fait — Cockpit honnête (`daff9c1`), comptes financiers sans doublon + gestion complète (`a58fb99`), gestion du foyer (`eec0c64`) ; 23 tests ajoutés (moteur Actual réel pour les comptes).
+- **Prochain** : B3-01b supervision fiable (statut par ressource, reproduction admin/opérateur/viewer sur l'infra réelle), puis B3-02 design system → B3-03 moteur de widgets → B3-05 Homelab → B3-04 Finances → B3-06 → B3-07 → B3-08 → B3-09 (ordre soumis au PO).
+- Les trois travaux du « lot correctif suivant » (NPM/WireGuard, Zigbee2MQTT, init Grocy) restent inscrits ci-dessus ; Zigbee2MQTT est repris dans B3-05 (qualification MQTT).

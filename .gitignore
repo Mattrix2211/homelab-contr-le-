@@ -24,3 +24,4 @@ secrets/
 backups/
 .env.*
 !.env.example
+recette-out/
