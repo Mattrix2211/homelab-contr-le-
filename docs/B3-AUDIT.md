@@ -173,9 +173,11 @@ Justification des ajustements : (1) **B3-01b** isole la part « modèle d'état 
 
 | Anomalie | Correctif | Preuve |
 |---|---|---|
-| A-03/A-04/A-05 | `lib/health.ts` : « TOUT VA BIEN » seulement si ≥ 1 ressource, toutes en ligne, données fraîches, aucune alerte ; états vide/non autorisé/anciennes/incomplet ; messages visibles | `tests/health.test.ts` (6) |
+| A-03/A-04/A-05 | `lib/health.ts` : « TOUT VA BIEN » seulement si ≥ 1 ressource, toutes en ligne, données fraîches, aucune alerte ; états vide/non autorisé/anciennes/incomplet ; messages visibles | `tests/health.test.ts` (7) ; la collecte en erreur (502) est aussi un état d'erreur, plus un « aucune machine » (`b1ec5cb`) |
 | A-01/A-02 | worker sérialisé + garde de doublon serveur + `Idempotency-Key` (`020_finance_ops.sql`) + renommer/clôturer (transfert obligatoire du solde)/rouvrir/supprimer (confirmation du nom, uniquement sans opération, refus si lié à objectif/crédit/relevé) + rapport de doublons ; UI : modales « Nouveau compte » / « Gérer les comptes », boutons désactivés | `tests/finance-accounts.test.ts` (10, moteur Actual réel) ; **contre-épreuve** : sans la garde, 6 comptes créés |
 | A-06 | foyers : unicité de nom par personne, renommer, copropriétaire, transfert, suppression d'un foyer vide (sinon 409 avec l'inventaire), dernier propriétaire protégé | `tests/households-manage.test.ts` (7) |
+
+Défauts trouvés *par la relecture de l'archive* et corrigés : la `Modal` partagée se refermait seule en mode dev (StrictMode ; test e2e `modal.spec.ts`, échoue sur l'ancien code) ; le Cockpit/Services présentaient une erreur d'API comme un état vide.
 
 **Procédure de correction des doublons existants (sans toucher aux données internes d'Actual)** : Finances › Comptes › *Gérer* : le bandeau « Doublons détectés » liste les comptes homonymes avec solde, nombre d'opérations et liens. Un doublon **sans opération** se supprime (saisie du nom) ; un doublon **avec opérations** se renomme puis se clôture (transfert du solde vers le compte de référence). Aucune suppression silencieuse, tout est audité (`finance.account.*`).
 
