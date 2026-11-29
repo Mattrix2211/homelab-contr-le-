@@ -157,3 +157,8 @@ Aucun.
 ## Beta 2.0.0-beta.1 — état de livraison
 Installation `--proxy-network` (NPM en conteneur), digests Grocy/Mealie épinglés, CHANGELOG.md (versions des composants), galerie finale (152 captures) régénérée et
 relue. Tag posé seulement après CI verte du commit final ; fusion dans `main` et déploiement : non faits (autorisation requise).
+
+## 2.0.0-beta.2 — anomalie de recette AdGuard Home (corrigée)
+Connecteur réécrit en HTTP Basic sans état (la session en cache masquait les identifiants modifiés et n'était pas rejouée sur 401 ; la réponse « OK » en texte brut de la bascule de
+protection était lue comme du JSON) ; champs nettoyés, formulaire sans autofill, exemples d'adresses retirés de `.env.example`. Qualifié sur instance AdGuard Home **réelle** (local + job CI `adguard`).
+Reste : auditer NPM/WireGuard (mêmes caches), figer le digest de l'image AdGuard après le premier run CI, recette sur l'AdGuard du PO.

@@ -1,5 +1,29 @@
 # Notes de version
 
+## 2.0.0-beta.2 — correctif AdGuard Home (anomalie de recette réelle)
+
+**Symptôme** : `adguard http 401 (2 ms)` malgré des identifiants valides (HTTP Basic accepté par `curl`).
+
+**Causes (reproduites sur une vraie instance AdGuard Home)** :
+1. Le connecteur ouvrait une session par cookie (`/control/login`) et la gardait en mémoire sans jamais l'invalider : un changement d'identifiants (ou une session
+   invalidée par AdGuard Home) restait sans effet jusqu'au redémarrage, et un **mauvais** mot de passe était même annoncé « joignable ». Les sessions refusées par AdGuard
+   sont des **401**, que le code ne rejouait pas (seul le 403 l'était).
+2. L'activation/désactivation de la protection échouait côté Squale (« Unexpected token 'O' ») alors qu'elle réussissait sur AdGuard Home : la réponse est un « OK » en texte brut.
+3. Un nom d'utilisateur collé avec un espace final, ou un utilisateur vide avec un mot de passe enregistré, produisait un appel non authentifié silencieux.
+
+**Correctif** : authentification **HTTP Basic à chaque requête** (méthode documentée par AdGuard Home), sans état ni cookie ; préfixe d'URL (reverse proxy) conservé ; champs texte/URL
+nettoyés à l'enregistrement ; message explicite pour un 401 (« identifiants refusés »), un 429 et l'utilisateur manquant ; aucune redirection suivie avec identifiants ;
+formulaire sans remplissage automatique du navigateur ; `.env.example` ne préremplit plus de fausses adresses (192.168.1.x). Aucun identifiant ni jeton Basic dans les journaux (vérifié).
+
+**Qualification** : tests de non-régression (changement d'identifiants, mot de passe changé côté AdGuard, UTF-8, préfixe, journaux) ; **instance AdGuard Home réelle** (binaire officiel en local,
+image officielle `adguard/adguardhome` dans le job CI `adguard`) : connecteur, parcours complet via Squale (mauvais/changé/corrigé, statistiques, bascule de protection, absence de secret dans les journaux).
+
+**Mise à jour d'une installation existante (non destructive)** : aucune migration, aucune donnée touchée ; vos réglages AdGuard enregistrés sont conservés et fonctionnent tels quels.
+```bash
+scripts/update.sh        # santé → sauvegarde chiffrée vérifiée → git pull → build → santé + smoke ; --auto-rollback pour revenir seul en cas d'échec
+```
+Puis Administration › Intégrations › AdGuard Home › **Enregistrer et tester**. Retour arrière : `scripts/rollback.sh backups/<archive>.mdbak`.
+
 ## 2.0.0-beta.1 — bêta pour recette utilisateur
 
 Squale (ex-« HomeLab Control Center ») : gestion globale du foyer ; le homelab devient un module.
@@ -28,7 +52,7 @@ Limites résiduelles : `docs/BETA.md`.
 ### Composants et versions
 | Composant | Version |
 |---|---|
-| Squale (backend, frontend, agent, finance-worker) | 2.0.0-beta.1 |
+| Squale (backend, frontend, agent, finance-worker) | 2.0.0-beta.2 |
 | Node.js (images et CI) | 22.23.5 |
 | Nginx (frontend) | 1.27-alpine |
 | Caddy (profil `https`, facultatif) | 2.8.4-alpine |

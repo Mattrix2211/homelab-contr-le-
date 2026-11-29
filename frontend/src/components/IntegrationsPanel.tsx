@@ -81,6 +81,7 @@ function IntegrationCard({ item }: { item: IntegrationState }) {
                 <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <input
                     type="password"
+                    name={`${item.id}-${f.key}`}
                     autoComplete="new-password"
                     placeholder={f.secretSet ? "•••••• enregistré (laisser vide pour conserver)" : "Non défini"}
                     value={secrets[f.key] ?? ""}
@@ -96,6 +97,11 @@ function IntegrationCard({ item }: { item: IntegrationState }) {
               ) : (
                 <input
                   type={f.kind === "url" ? "url" : "text"}
+                  name={`${item.id}-${f.key}`}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={f.kind === "url" ? "http://adresse:port" : undefined}
                   value={String(current(f.key) ?? "")}
                   onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
                 />

@@ -9,7 +9,7 @@ Une case = un parcours à jouer **sur une installation réelle** (HTTPS pour l'i
 - [ ] Foyer : modules, membre invité, espace personnel invisible pour les autres.
 - [ ] Finances : import CSV, budget, vue d'ensemble. Alimentation : stock, courses, réception, planning (Grocy/Mealie réels).
 - [ ] Calendrier : quatre vues, couleurs, comptes CalDAV réels (iCloud : mot de passe spécifique).
-- [ ] Administration : intégrations (test de connexion), sauvegarde planifiée + restauration sur copie.
+- [ ] Administration : intégrations (test de connexion ; AdGuard Home : mauvais mot de passe refusé avec un message explicite, mot de passe corrigé accepté sans redémarrage, bascule de protection), sauvegarde planifiée + restauration sur copie.
 - [ ] Clair / sombre / système ; accent personnalisé (texte des boutons lisible).
 
 ## iPhone (Safari, HTTPS de confiance)
@@ -22,7 +22,7 @@ Une case = un parcours à jouer **sur une installation réelle** (HTTPS pour l'i
 ## Limites connues de la bêta
 - Qualifié sur **simulateurs** seulement : CalDAV/iCloud, Home Assistant (pas d'instance réelle sans identifiants personnels). Qualifié sur **images officielles** en CI (Docker réel, données fictives) : Grocy 4.7.1 (linuxserver) et Mealie v2.8.0 — contrat API (30 appels) et 19 étapes de
   parcours complets via Squale (produit, stock idempotent, courses sans doublon, réception appliquée une fois, recette, planning, planning→courses).
-  Aussi qualifié : Actual Budget (moteur réel), agent Docker sur conteneurs fictifs. Non qualifié : Proxmox/TrueNAS/AdGuard/NPM réels, Grocy 3.x / Mealie 1.x.
+  Aussi qualifié : Actual Budget (moteur réel), agent Docker sur conteneurs fictifs. **AdGuard Home** : qualifié sur une instance **réelle** (binaire officiel en local, image officielle `adguard/adguardhome` en CI : connecteur + parcours via Squale, voir `CHANGELOG.md` 2.0.0-beta.2), HTTP Basic uniquement ; la version testée est celle de l'image au moment du run, non figée. Non qualifié : Proxmox/TrueNAS/NPM réels, Grocy 3.x / Mealie 1.x.
 - Pas d'essai WebKit/Safari automatisé (recette iPhone manuelle ci-dessus). Axe-core = contrôle partiel, pas une conformité WCAG.
 - Calendar Card Pro : composant amont non modifié ; un défaut ARIA amont connu (lignes du mois) subsiste.
 - Biens/véhicules/animaux : « Fait » garde l'échéance dans l'historique et renouvelle (période optionnelle, sans doublon) ; l'écriture vers
@@ -39,3 +39,4 @@ Une case = un parcours à jouer **sur une installation réelle** (HTTPS pour l'i
   Quelques aides contextuelles restent en texte visible lorsqu'elles décrivent une contrainte ou un état vide (voulu).
 - Mode démo : projet, fichier d'environnement, port et volumes séparés (`scripts/install.sh --demo`), données fictives uniquement ; ne pas l'utiliser pour de vraies données.
 - Les identifiants de démonstration ou générés sont à changer au premier accès ; la phrase de passe des sauvegardes (`secrets/backup-passphrase.<projet>`) n'est pas récupérable si elle est perdue.
+- Les connecteurs **Nginx Proxy Manager** (jeton en cache jusqu'à expiration) et **WireGuard** (session en cache) n'ont pas été audités avec le même scénario « identifiants modifiés » qu'AdGuard Home : à traiter si la recette révèle le même symptôme.

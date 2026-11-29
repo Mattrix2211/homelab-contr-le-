@@ -1,7 +1,11 @@
 import { env } from "../config/env.js";
 
+// AdGuard Home: HTTP Basic authentication on every request, as documented by AdGuard Home's own API (OpenAPI `basicAuth`).
+// Deliberately STATELESS: no session cookie is cached, so changing the user name/password (or restarting AdGuard Home, which
+// invalidates its sessions) takes effect on the very next call instead of leaving a stale session behind.
+// Credentials are read from `env.adguard` at call time and never appear in an error message or a log line.
+
 let lastError: string | null = null;
-let sessionCookie: string | null = null;
 
 export function adguardAvailable(): boolean {
   return env.adguard.enabled && !!env.adguard.baseUrl;
@@ -11,41 +15,50 @@ export function adguardLastError(): string | null {
   return lastError;
 }
 
-async function login(): Promise<void> {
-  if (!env.adguard.username) {
-    // Some AdGuard Home installs run without auth configured.
-    sessionCookie = "";
-    return;
-  }
-  const res = await fetch(new URL("/control/login", env.adguard.baseUrl), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: env.adguard.username, password: env.adguard.password }),
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!res.ok) throw new Error(`adguard login http ${res.status}`);
-  const setCookie = res.headers.get("set-cookie");
-  sessionCookie = setCookie?.split(";")[0] ?? "";
+// Keeps a base path (AdGuard Home served under a prefix by a reverse proxy): `new URL("/control/x", base)` would drop it.
+export function adguardUrl(path: string): URL {
+  const base = env.adguard.baseUrl.trim();
+  return new URL(`${base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`);
 }
 
-async function ag<T = any>(path: string, init?: { method?: string; body?: unknown }, retry = true): Promise<T> {
-  if (sessionCookie === null) await login();
-  const res = await fetch(new URL(path, env.adguard.baseUrl), {
-    method: init?.method ?? "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(sessionCookie ? { Cookie: sessionCookie } : {}),
-    },
-    body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
-    signal: AbortSignal.timeout(5000),
-  });
-  if (res.status === 403 && retry) {
-    sessionCookie = null;
-    return ag<T>(path, init, false);
+function authHeaders(): Record<string, string> {
+  const user = env.adguard.username;
+  const pass = env.adguard.password;
+  if (!user) {
+    // No user configured = AdGuard Home without login. A password alone is a configuration error, never silently ignored.
+    if (pass) throw new Error("adguard : utilisateur manquant (un mot de passe est enregistré)");
+    return {};
   }
-  if (!res.ok) throw new Error(`adguard http ${res.status}`);
+  return { Authorization: `Basic ${Buffer.from(`${user}:${pass}`, "utf8").toString("base64")}` };
+}
+
+function httpError(status: number): Error {
+  if (status === 401) return new Error("adguard http 401 : identifiants refusés par AdGuard Home (vérifier l'utilisateur et le mot de passe)");
+  if (status === 429) return new Error("adguard http 429 : trop de tentatives, AdGuard Home bloque temporairement cette adresse");
+  return new Error(`adguard http ${status}`);
+}
+
+async function ag<T = any>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const headers = { "Content-Type": "application/json", ...authHeaders() };
+  let res: Response;
+  try {
+    res = await fetch(adguardUrl(path), {
+      method: init?.method ?? "GET",
+      headers,
+      body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+      signal: AbortSignal.timeout(5000),
+      redirect: "error", // never replay credentials on a redirect
+    });
+  } catch (err) {
+    const cause = (err as { cause?: { code?: string; message?: string } })?.cause;
+    throw new Error(`adguard injoignable (${cause?.code ?? cause?.message ?? (err instanceof Error ? err.message : "erreur réseau")})`);
+  }
+  if (!res.ok) throw httpError(res.status);
   const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  if (!text) return undefined as T;
+  // Mutations answer a plain-text "OK" (not JSON) on a real instance: only parse what announces itself as JSON.
+  if (!(res.headers.get("content-type") ?? "").includes("json")) return text as T;
+  return JSON.parse(text) as T;
 }
 
 export interface AdGuardStats {

@@ -31,8 +31,10 @@ export function validateUrl(value: string): string | null {
   }
 }
 
+// Text and URL fields are trimmed (a pasted trailing space or newline made a valid user name fail authentication).
+// Secrets are never altered.
 function coerce(f: FieldDef, v: unknown): unknown {
-  return f.kind === "bool" ? v === true : String(v ?? "");
+  return f.kind === "bool" ? v === true : String(v ?? "").trim();
 }
 
 export function applyIntegration(def: IntegrationDef): void {
