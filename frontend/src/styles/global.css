@@ -362,6 +362,7 @@ button {
 .summary__value.warn { color: var(--status-warning); }
 .summary__value.crit { color: var(--status-offline); }
 .summary__value.muted { color: var(--color-text-tertiary); }
+.summary__reason { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); font-size: 13px; color: var(--color-text-secondary); }
 .summary__label {
   font-size: 11px;
   text-transform: uppercase;

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { overallHealth } from '../frontend/src/lib/health.js';
+
+const base = { criticalAlerts: 0, warnings: 0, restrictedScope: false };
+const on = { status: 'online' as const }; const off = { status: 'offline' as const };
+const unk = { status: 'unknown' as const }; const deg = { status: 'degraded' as const };
+
+describe('Cockpit overall health never reports success without data', () => {
+  it('0 machines / 0 services is never "TOUT VA BIEN" (regression: 0 === 0)', () => {
+    const r = overallHealth({ ...base, hosts: [], services: [] });
+    expect(r.kind).toBe('empty'); expect(r.label).not.toBe('TOUT VA BIEN'); expect(r.status).toBe('unknown'); expect(r.reason).toBeTruthy();
+  });
+  it('a restricted viewer with nothing granted sees "accès non accordé", not a green state', () => {
+    const r = overallHealth({ ...base, restrictedScope: true, hosts: [], services: [] });
+    expect(r.kind).toBe('unauthorized'); expect(r.reason).toMatch(/administrateur/);
+  });
+  it('all online + fresh + no alert is the only healthy state', () => {
+    const now = Date.now();
+    const r = overallHealth({ ...base, hosts: [on], services: [on, on], generatedAt: new Date(now - 5_000).toISOString(), now });
+    expect(r).toMatchObject({ kind: 'healthy', label: 'TOUT VA BIEN', status: 'online', reason: null });
+  });
+  it('unknown / unavailable resources are incomplete data, not healthy', () => {
+    const r = overallHealth({ ...base, hosts: [on], services: [on, unk] });
+    expect(r.kind).toBe('incomplete'); expect(r.reason).toMatch(/1 sur 3/);
+  });
+  it('stale data is flagged even when every status says online', () => {
+    const now = Date.now();
+    expect(overallHealth({ ...base, hosts: [on], services: [on], generatedAt: new Date(now - 10 * 60_000).toISOString(), now }).kind).toBe('stale');
+  });
+  it('a down resource, a critical alert and degraded states take precedence in that order', () => {
+    expect(overallHealth({ ...base, hosts: [off], services: [on] }).kind).toBe('attention');
+    expect(overallHealth({ ...base, criticalAlerts: 1, hosts: [on], services: [on] }).kind).toBe('attention');
+    expect(overallHealth({ ...base, hosts: [deg], services: [on] }).kind).toBe('degraded');
+    expect(overallHealth({ ...base, warnings: 2, hosts: [on], services: [on] }).kind).toBe('degraded');
+  });
+});

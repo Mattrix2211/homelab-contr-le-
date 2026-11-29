@@ -5,6 +5,7 @@ import { ResourceDrawer } from "../components/ResourceDrawer";
 import { EmptyState } from "../components/EmptyState";
 import { Skeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
+import { useAuth } from "../store/auth";
 import { formatMb, formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
 
 type Filter = "all" | "running" | "stopped" | "unhealthy" | "updates";
@@ -68,6 +69,8 @@ function FrigatePanel() {
 
 export function Services() {
   const { data, isLoading } = useContainers();
+  const { user } = useAuth();
+  const restricted = user?.techScope === "restricted" && user.role !== "admin";
   const { data: updatesData } = useUpdates();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -133,8 +136,12 @@ export function Services() {
               <Skeleton key={i} height={40} />
             ))}
           </div>
+        ) : (data?.containers.length ?? 0) === 0 ? (
+          restricted
+            ? <EmptyState title="Aucun conteneur accordé à votre profil" description="Un administrateur doit vous accorder l’accès à des machines, services ou conteneurs." />
+            : <EmptyState title="Aucun conteneur remonté" description="Docker n’a transmis aucune donnée : vérifiez l’intégration Docker et l’agent (Administration)." />
         ) : filtered.length === 0 ? (
-          <EmptyState title="Aucun conteneur ne correspond" description="Ajustez les filtres ou vérifiez l’intégration Docker (voir Administration)." />
+          <EmptyState title="Aucun conteneur ne correspond aux filtres" />
         ) : (
           <div className="row-list">
             {filtered.map((c) => (

@@ -10,6 +10,8 @@ import { EmptyState } from "../components/EmptyState";
 import { SkeletonGrid } from "../components/Skeleton";
 import { ResourceDrawer, DrawerMetricRow } from "../components/ResourceDrawer";
 import { formatPercent, formatUptime } from "../lib/format";
+import { overallHealth } from "../lib/health";
+import { useAuth } from "../store/auth";
 import {
   DEFAULT_CRITICAL_SERVICE_IDS,
   loadTone,
@@ -61,8 +63,12 @@ export function Cockpit() {
   const criticalAlerts = alerts.filter((a) => a.severity === "critical").length;
   const warnings = alerts.filter((a) => a.severity === "warning").length;
 
-  const overallHealthy = criticalAlerts === 0 && hostsOnline === hosts.length && servicesOnline === services.length;
-  const overallStatus = criticalAlerts > 0 ? "offline" : warnings > 0 ? "warning" : overallHealthy ? "online" : "unknown";
+  const { user } = useAuth();
+  const overall = overallHealth({
+    hosts, services, criticalAlerts, warnings,
+    restrictedScope: user?.techScope === "restricted" && user.role !== "admin",
+    generatedAt: containersData?.generatedAt ?? null,
+  });
 
   const criticalIds = display.criticalServiceIds ?? DEFAULT_CRITICAL_SERVICE_IDS;
   const criticalServices = services.filter((s) => criticalIds.includes(s.id));
@@ -87,7 +93,7 @@ export function Cockpit() {
         {hostsLoading ? (
           <SkeletonGrid />
         ) : visibleHosts.length === 0 ? (
-          <EmptyState title="Aucune machine configurée" />
+          <EmptyState title={user?.techScope === "restricted" && user.role !== "admin" ? "Aucune machine accordée à votre profil" : "Aucune machine remontée"} />
         ) : (
           <div className="grid grid--hosts">
             {visibleHosts.map((h) => (
@@ -153,13 +159,14 @@ export function Cockpit() {
       <div className="card">
         <div className="summary">
           <div className="summary__state">
-            <StatusBadge status={overallStatus} label={overallHealthy ? "TOUT VA BIEN" : criticalAlerts > 0 ? "ATTENTION REQUISE" : "SURVEILLANCE"} />
+            <StatusBadge status={overall.status} label={overall.label} />
           </div>
           <SummaryStat label="Services en ligne" value={servicesOnline} total={services.length} tone={ratioTone(servicesOnline, services.length)} />
           <SummaryStat label="Machines en ligne" value={hostsOnline} total={hosts.length} tone={ratioTone(hostsOnline, hosts.length)} />
           <SummaryStat label="Alertes critiques" value={criticalAlerts} tone={criticalAlerts > 0 ? "crit" : "muted"} />
           <SummaryStat label="Avertissements" value={warnings} tone={warnings > 0 ? "warn" : "muted"} />
         </div>
+        {overall.reason && <div role="status" className="summary__reason">{overall.reason}</div>}
       </div>
 
       {alerts.length > 0 && (
