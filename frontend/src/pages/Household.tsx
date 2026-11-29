@@ -6,9 +6,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState } from "../components/EmptyState";
 import { useToast } from "../store/toast";
 import type { HouseholdInfo } from "../api/types";
+import { useAuth } from "../store/auth";
+import { DeleteHouseholdDialog, RenameHouseholdDialog, TransferDialog } from "./HouseholdAdmin";
 
 function Members({ household }: { household: HouseholdInfo }) {
   const { data } = useHouseholdMembers(household.id);
+  const { user } = useAuth();
+  const [transfer, setTransfer] = useState(false);
   const m = useHouseholdMutations(household.id);
   const { push } = useToast();
   const [email, setEmail] = useState("");
@@ -18,7 +22,7 @@ function Members({ household }: { household: HouseholdInfo }) {
 
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: 12 }}>Membres<InfoButton title="Espaces privé et commun">Chaque membre dispose d’un espace personnel privé : personne d’autre, pas même un administrateur technique, n’y accède. L’espace commun est partagé selon les accès de chaque membre.</InfoButton></div>
+      <div className="section-title" style={{ marginBottom: 12 }}>Membres{owner && (data?.members.length ?? 0) > 1 && <button className="btn btn--sm btn--ghost" style={{ marginLeft: "auto" }} onClick={() => setTransfer(true)}>Transférer la propriété</button>}<InfoButton title="Espaces privé et commun">Chaque membre dispose d’un espace personnel privé : personne d’autre, pas même un administrateur technique, n’y accède. L’espace commun est partagé selon les accès de chaque membre.</InfoButton></div>
       <div className="row-list">
         {data?.members.map((member) => (
           <div className="row" key={member.id} style={{ flexWrap: "wrap", gap: 8 }}>
@@ -39,12 +43,18 @@ function Members({ household }: { household: HouseholdInfo }) {
                 </select>
               </label>
             ))}
+            {owner && member.id !== user?.id && (
+              <button className="btn btn--sm btn--ghost" disabled={m.setRole.isPending} onClick={() => m.setRole.mutate({ userId: member.id, role: member.role === "owner" ? "member" : "owner" }, { onError: fail })}>
+                {member.role === "owner" ? "Retirer la co-responsabilité" : "Copropriétaire"}
+              </button>
+            )}
             {owner && (
               <button className="btn btn--sm btn--ghost" onClick={() => m.removeMember.mutate(member.id, { onError: fail })}>Retirer</button>
             )}
           </div>
         ))}
       </div>
+      {transfer && user && data && <TransferDialog household={household} members={data.members} selfId={user.id} onClose={() => setTransfer(false)} />}
       {owner && (
         <form
           style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}
@@ -69,6 +79,7 @@ export function Household() {
   const qc = useQueryClient();
   const { push } = useToast();
   const [name, setName] = useState("Mon foyer");
+  const [creating, setCreating] = useState(false);
   const households = data?.households ?? [];
 
   return (
@@ -85,16 +96,18 @@ export function Household() {
             style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 12 }}
             onSubmit={async (e) => {
               e.preventDefault();
+              if (creating) return;
+              setCreating(true);
               try {
                 await api.post("/households", { name });
                 await qc.invalidateQueries({ queryKey: ["households"] });
               } catch (err) {
                 push("error", err instanceof Error ? err.message : "Création impossible");
-              }
+              } finally { setCreating(false); }
             }}
           >
             <label className="field">Nom du foyer<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} /></label>
-            <button className="btn btn--primary btn--sm" type="submit" style={{ alignSelf: "end" }}>Créer le foyer</button>
+            <button className="btn btn--primary btn--sm" type="submit" disabled={creating} style={{ alignSelf: "end" }}>{creating ? "Création…" : "Créer le foyer"}</button>
           </form>
         </div>
       )}
@@ -109,10 +122,19 @@ function HouseholdSection({ household }: { household: HouseholdInfo }) {
   const m = useHouseholdMutations(household.id);
   const { push } = useToast();
   const owner = household.role === "owner";
+  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
   return (
     <>
       <div className="card">
-        <div className="section-title" style={{ marginBottom: 12 }}>{household.name} · modules</div>
+        <div className="section-title" style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
+          <span>{household.name} · modules</span>
+          {owner && <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+            <button className="btn btn--sm btn--ghost" onClick={() => setDialog("rename")}>Renommer</button>
+            <button className="btn btn--sm btn--ghost" onClick={() => setDialog("delete")}>Supprimer</button>
+          </span>}
+        </div>
+        {dialog === "rename" && <RenameHouseholdDialog household={household} onClose={() => setDialog(null)} />}
+        {dialog === "delete" && <DeleteHouseholdDialog household={household} onClose={() => setDialog(null)} />}
         <div className="row-list">
           {household.modules.map((mod) => (
             <div className="row" key={mod.id}>

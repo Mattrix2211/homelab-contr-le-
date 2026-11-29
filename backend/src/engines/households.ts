@@ -33,6 +33,67 @@ export function createHousehold(name: string, ownerId: string): string {
   return id;
 }
 
+export const normalizeHouseholdName = (n: string) => n.trim().replace(/\s+/g, " ").toLowerCase();
+
+// A person must never end up with two households of the same name (double click, repeated setup): that made the shared
+// engines (Grocy/Mealie/Home Assistant) ambiguous and needed a manual database fix.
+export function ownHouseholdNamed(userId: string, name: string, exceptId?: string): { id: string; name: string } | undefined {
+  return householdsOf(userId).find((h) => h.id !== exceptId && normalizeHouseholdName(h.name) === normalizeHouseholdName(name));
+}
+
+export function renameHousehold(id: string, name: string): void {
+  db.prepare("UPDATE households SET name = ? WHERE id = ?").run(name.trim().replace(/\s+/g, " "), id);
+}
+
+// Owner role = co-owner (several owners are supported). The last owner can never be demoted.
+export function setMemberRole(householdId: string, userId: string, role: "owner" | "member"): { error?: "not_found" | "cannot_remove_last_owner" } {
+  const cur = memberRole(householdId, userId);
+  if (!cur) return { error: "not_found" };
+  if (cur === "owner" && role === "member" && ownerCount(householdId) <= 1) return { error: "cannot_remove_last_owner" };
+  db.prepare("UPDATE household_members SET role = ? WHERE household_id = ? AND user_id = ?").run(role, householdId, userId);
+  return {};
+}
+
+// Ownership transfer: the target becomes owner and the current owner becomes a regular member, atomically.
+export function transferOwnership(householdId: string, fromUserId: string, toUserId: string): { error?: "not_found" | "not_owner" | "same_user" } {
+  if (fromUserId === toUserId) return { error: "same_user" };
+  if (memberRole(householdId, fromUserId) !== "owner") return { error: "not_owner" };
+  if (!memberRole(householdId, toUserId)) return { error: "not_found" };
+  db.transaction(() => {
+    db.prepare("UPDATE household_members SET role = 'owner' WHERE household_id = ? AND user_id = ?").run(householdId, toUserId);
+    db.prepare("UPDATE household_members SET role = 'member' WHERE household_id = ? AND user_id = ?").run(householdId, fromUserId);
+  })();
+  return {};
+}
+
+const CORE = new Set(["households", "household_members", "household_modules", "member_permissions", "spaces"]);
+const IGNORED = new Set(["finance_ops", "archived_spaces"]);
+// What a household still holds: members, enabled modules and rows in every space-/household-scoped table.
+export function householdContents(householdId: string): { members: number; enabledModules: string[]; rows: Record<string, number> } {
+  const members = (db.prepare("SELECT COUNT(*) n FROM household_members WHERE household_id = ?").get(householdId) as { n: number }).n;
+  const enabledModules = (db.prepare("SELECT module_id FROM household_modules WHERE household_id = ? AND enabled = 1").all(householdId) as { module_id: string }[]).map((r) => r.module_id);
+  const rows: Record<string, number> = {};
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[];
+  for (const { name } of tables) {
+    if (CORE.has(name) || IGNORED.has(name)) continue;
+    const cols = (db.prepare(`PRAGMA table_info(${JSON.stringify(name)})`).all() as { name: string }[]).map((c) => c.name);
+    const q = cols.includes("space_id") ? `SELECT COUNT(*) n FROM "${name}" WHERE space_id IN (SELECT id FROM spaces WHERE household_id = ?)`
+      : cols.includes("household_id") ? `SELECT COUNT(*) n FROM "${name}" WHERE household_id = ?` : null;
+    if (!q) continue;
+    const n = (db.prepare(q).get(householdId) as { n: number }).n;
+    if (n > 0) rows[name] = n;
+  }
+  return { members, enabledModules, rows };
+}
+
+export function deleteHousehold(householdId: string): void {
+  db.transaction(() => {
+    db.prepare("DELETE FROM calendar_accounts WHERE space_id IN (SELECT id FROM spaces WHERE household_id = ?)").run(householdId);
+    db.prepare("DELETE FROM spaces WHERE household_id = ?").run(householdId);
+    db.prepare("DELETE FROM households WHERE id = ?").run(householdId);
+  })();
+}
+
 export function addMember(householdId: string, userId: string, role: "owner" | "member"): void {
   db.transaction(() => {
     db.prepare("INSERT OR IGNORE INTO household_members (household_id, user_id, role) VALUES (?, ?, ?)").run(householdId, userId, role);

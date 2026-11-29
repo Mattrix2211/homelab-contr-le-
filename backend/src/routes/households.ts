@@ -6,7 +6,7 @@ import { auditRepo, usersRepo } from "../db/repo.js";
 import { archiveSpaceData } from "../engines/financeLifecycle.js";
 import { usersRepo as _u } from "../db/repo.js";
 import {
-  addMember, createHousehold, householdsOf, memberLevel, memberRole, moduleEnabled, ownerCount, removeMember,
+  addMember, createHousehold, deleteHousehold, householdContents, ownHouseholdNamed, renameHousehold, setMemberRole, transferOwnership, householdsOf, memberLevel, memberRole, moduleEnabled, ownerCount, removeMember,
   setMemberLevel, setModuleEnabled, spacesVisibleTo, type Level,
 } from "../engines/households.js";
 
@@ -33,8 +33,10 @@ householdsRouter.get("/me", (req, res) => {
 });
 
 householdsRouter.post("/", (req, res) => {
-  const parsed = z.object({ name: z.string().min(1).max(80) }).safeParse(req.body);
+  const parsed = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  const same = ownHouseholdNamed(req.auth!.user.id, parsed.data.name);
+  if (same) return res.status(409).json({ error: "household_exists", id: same.id });
   const id = createHousehold(parsed.data.name, req.auth!.user.id);
   audit(req, "household.create", id, { name: parsed.data.name });
   res.status(201).json({ id });
@@ -47,6 +49,59 @@ function ownerOnly(req: any, res: any): string | null {
   }
   return req.params.id;
 }
+
+householdsRouter.patch("/:id", (req, res) => {
+  const hid = ownerOnly(req, res); if (!hid) return;
+  const parsed = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  const clash = ownHouseholdNamed(req.auth!.user.id, parsed.data.name, hid);
+  if (clash) return res.status(409).json({ error: "household_exists", id: clash.id });
+  renameHousehold(hid, parsed.data.name);
+  audit(req, "household.rename", hid, { name: parsed.data.name });
+  res.json({ ok: true });
+});
+
+// Co-owner / regular member. The last owner can never be demoted.
+householdsRouter.put("/:id/members/:userId/role", (req, res) => {
+  const hid = ownerOnly(req, res); if (!hid) return;
+  const parsed = z.object({ role: z.enum(["owner", "member"]) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  const out = setMemberRole(hid, req.params.userId, parsed.data.role);
+  if (out.error) return res.status(out.error === "not_found" ? 404 : 400).json({ error: out.error });
+  audit(req, "household.member.role", hid, { userId: req.params.userId, role: parsed.data.role });
+  res.json({ ok: true });
+});
+
+householdsRouter.post("/:id/transfer-ownership", (req, res) => {
+  const hid = ownerOnly(req, res); if (!hid) return;
+  const parsed = z.object({ userId: z.string().min(1).max(64) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  const out = transferOwnership(hid, req.auth!.user.id, parsed.data.userId);
+  if (out.error) return res.status(out.error === "not_found" ? 404 : 400).json({ error: out.error });
+  audit(req, "household.transfer", hid, { to: parsed.data.userId });
+  res.json({ ok: true });
+});
+
+// What would be lost by deleting this household (the UI shows it before the typed confirmation).
+householdsRouter.get("/:id/deletion-check", (req, res) => {
+  const hid = ownerOnly(req, res); if (!hid) return;
+  const c = householdContents(hid);
+  res.json({ ...c, deletable: c.members <= 1 && c.enabledModules.length === 0 && Object.keys(c.rows).length === 0 });
+});
+
+// Only an EMPTY household can be removed: no other member, no enabled module, no data in any of its spaces.
+householdsRouter.delete("/:id", (req, res) => {
+  const hid = ownerOnly(req, res); if (!hid) return;
+  const parsed = z.object({ confirmName: z.string().min(1).max(80) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "confirmation_required" });
+  const h = householdsOf(req.auth!.user.id).find((x) => x.id === hid)!;
+  if (h.name.trim() !== parsed.data.confirmName.trim()) return res.status(400).json({ error: "confirmation_mismatch" });
+  const c = householdContents(hid);
+  if (c.members > 1 || c.enabledModules.length > 0 || Object.keys(c.rows).length > 0) return res.status(409).json({ error: "household_not_empty", ...c });
+  deleteHousehold(hid);
+  audit(req, "household.delete", hid, { name: h.name });
+  res.json({ ok: true });
+});
 
 householdsRouter.get("/:id/members", (req, res) => {
   const role = memberRole(req.params.id, req.auth!.user.id);

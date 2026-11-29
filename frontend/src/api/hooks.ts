@@ -696,6 +696,10 @@ export function useHouseholdMutations(id: string) {
       mutationFn: (v: { moduleId: string; enabled: boolean }) => api.put(`/households/${id}/modules/${v.moduleId}`, { enabled: v.enabled }),
       onSuccess: refresh,
     }),
+    rename: useMutation({ mutationFn: (name: string) => api.patch(`/households/${id}`, { name }), onSuccess: refresh }),
+    setRole: useMutation({ mutationFn: (v: { userId: string; role: "owner" | "member" }) => api.put(`/households/${id}/members/${v.userId}/role`, { role: v.role }), onSuccess: refresh }),
+    transfer: useMutation({ mutationFn: (userId: string) => api.post(`/households/${id}/transfer-ownership`, { userId }), onSuccess: refresh }),
+    deleteHousehold: useMutation({ mutationFn: (confirmName: string) => api.delete(`/households/${id}`, { confirmName }), onSuccess: refresh }),
   };
 }
 
