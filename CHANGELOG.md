@@ -16,7 +16,7 @@ nettoyés à l'enregistrement ; message explicite pour un 401 (« identifiants r
 formulaire sans remplissage automatique du navigateur ; `.env.example` ne préremplit plus de fausses adresses (192.168.1.x). Aucun identifiant ni jeton Basic dans les journaux (vérifié).
 
 **Qualification** : tests de non-régression (changement d'identifiants, mot de passe changé côté AdGuard, UTF-8, préfixe, journaux) ; **instance AdGuard Home réelle** (binaire officiel en local,
-image officielle `adguard/adguardhome` dans le job CI `adguard`) : connecteur, parcours complet via Squale (mauvais/changé/corrigé, statistiques, bascule de protection, absence de secret dans les journaux).
+image officielle `adguard/adguardhome` épinglée par digest dans le job CI `adguard`) : connecteur, parcours complet via Squale (mauvais/changé/corrigé, statistiques, bascule de protection, absence de secret dans les journaux).
 
 **Mise à jour d'une installation existante (non destructive)** : aucune migration, aucune donnée touchée ; vos réglages AdGuard enregistrés sont conservés et fonctionnent tels quels.
 ```bash

@@ -221,8 +221,8 @@ jobs:
       - name: Start the OFFICIAL AdGuard Home image and create its (fictional) account through its install API
         run: |
           docker network create mdag
-          docker run -d --name adguard --network mdag -p 18082:3000 -p 18083:3001 adguard/adguardhome:latest
-          echo "image digest: $(docker inspect --format '{{index .RepoDigests 0}}' adguard/adguardhome:latest)"
+          docker run -d --name adguard --network mdag -p 18082:3000 -p 18083:3001 adguard/adguardhome@sha256:f00a586f0d1caa74f149340bfb225014960310488ffa838406b89256900a96c2
+          echo "image (pinned by digest): $(docker inspect --format '{{.Config.Image}}' adguard)"
           for i in $(seq 1 40); do curl -fsS -o /dev/null http://127.0.0.1:18082/control/install/get_addresses && break; sleep 2; done
           curl -fsS -X POST http://127.0.0.1:18082/control/install/configure -H 'content-type: application/json' \
             -d "{\"web\":{\"ip\":\"0.0.0.0\",\"port\":3001},\"dns\":{\"ip\":\"0.0.0.0\",\"port\":5353},\"username\":\"$AG_USER\",\"password\":\"$AG_PASS\"}"

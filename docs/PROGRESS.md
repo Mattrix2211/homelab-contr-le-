@@ -161,4 +161,16 @@ relue. Tag posé seulement après CI verte du commit final ; fusion dans `main` 
 ## 2.0.0-beta.2 — anomalie de recette AdGuard Home (corrigée)
 Connecteur réécrit en HTTP Basic sans état (la session en cache masquait les identifiants modifiés et n'était pas rejouée sur 401 ; la réponse « OK » en texte brut de la bascule de
 protection était lue comme du JSON) ; champs nettoyés, formulaire sans autofill, exemples d'adresses retirés de `.env.example`. Qualifié sur instance AdGuard Home **réelle** (local + job CI `adguard`).
-Reste : auditer NPM/WireGuard (mêmes caches), figer le digest de l'image AdGuard après le premier run CI, recette sur l'AdGuard du PO.
+Digest de l'image AdGuard Home figé (CI). Reste : recette sur l'AdGuard du PO (voir « Travaux restants — lot correctif suivant »).
+
+## Travaux restants — lot correctif suivant (inscrits, non engagés)
+La recette réelle se poursuit pour consolider les anomalies ; ces travaux ne sont **pas** commencés (décision PO du 2026-11-29) et seront traités ensemble après la recette.
+1. **Authentification NPM et WireGuard — audit** : `integrations/npm.ts` garde un jeton jusqu'à expiration sans l'invalider quand l'identifiant, le secret ou l'URL changent (pas de nouvelle connexion sur 401) ;
+   `integrations/wireguard.ts` garde une session en cache (reconnexion sur 401 seulement pour les pairs, non invalidée au changement de mot de passe/URL). Même classe de défaut qu'AdGuard Home (corrigé en 2.0.0-beta.2) :
+   reproduire le scénario « identifiants modifiés après un premier appel réussi », corriger (cache lié à identifiant+secret+URL, une reprise sur 401), tests de non-régression, aucun secret dans les journaux,
+   qualification sur instances réelles si possible. Tâche suggérée créée dans la session.
+2. **Fiabilisation du connecteur Zigbee2MQTT** : l'API HTTP optionnelle repose sur une convention documentée, **non qualifiée sur une instance réelle** (voir `docs/ARCHITECTURE.md`, notes Phase 2/3) ; auditer le connecteur
+   (contrat d'API, authentification éventuelle, gestion des erreurs/absences, messages explicites, aucun secret en clair), qualifier sur une vraie instance (image officielle en CI si possible), tests de non-régression.
+3. **Correction de la procédure d'initialisation Grocy** : la base de l'image officielle n'est migrée que par la route racine `/` (pas par la page de connexion) ; le job CI `food` contient encore le bloc de diagnostic/remède
+   issu de la mise au point (recherche du code de migration, suppression du fichier de base vide, boucles de reconnexion). Réduire l'étape à l'appel de `/` + connexion + extraction de la clé validée contre l'API, retirer le code mort,
+   et documenter le piège (démarrage à froid, clé API) dans `docs/INSTALL.md`/`docs/BETA.md` pour l'installation réelle de Grocy.
