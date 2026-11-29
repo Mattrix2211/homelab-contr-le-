@@ -5,6 +5,7 @@ import { canAccessSpace, householdsOf, spacesVisibleTo, memberLevel } from "../e
 import { financeEngine } from "../engines/finance/pool.js";
 import { mapRows, parseCsv, type CsvMapping } from "../engines/finance/csv.js";
 import { savingsProgress, summarizeLoan } from "../engines/finance/loan.js";
+import { groupDuplicates } from "../engines/finance/accounts.js";
 import { toCsv, type ExportRow } from "../engines/finance/export.js";
 import { db } from "../db/client.js";
 import { randomUUID } from "node:crypto";
@@ -42,21 +43,110 @@ function guard(need: "read" | "write") {
 const engine = (req: Request, op: string, params?: unknown) => financeEngine().call(req.params.spaceId, op, params);
 function fail(res: Response, err: unknown) {
   const message = err instanceof Error ? err.message : "finance_error";
-  const status = /^(invalid_|import_failed)/.test(message) ? 400 : message === "worker_timeout" ? 504 : 502;
+  const exists = /^account_exists:(.+)$/.exec(message);
+  if (exists) return res.status(409).json({ error: "account_exists", accountId: exists[1] });
+  const status = /^(invalid_|import_failed)/.test(message) ? 400
+    : message === "account_has_transactions" || message === "account_linked" ? 409
+    : message === "worker_timeout" ? 504 : 502;
   res.status(status).json({ error: message });
 }
 function audit(req: Request, action: string, params?: Record<string, unknown>) {
   auditRepo.record({ userId: req.auth!.user.id, userDisplayName: req.auth!.user.display_name, action, target: req.params.spaceId, params, result: "success" });
 }
 
+// ---- accounts ----
+// Idempotency: a request carrying the same `Idempotency-Key` returns the first result (also while the first is still running).
+const inflight = new Map<string, Promise<{ status: number; body: unknown }>>();
+async function idempotent(req: Request, op: string, run: () => Promise<{ status: number; body: unknown }>): Promise<{ status: number; body: unknown }> {
+  const key = String(req.header("idempotency-key") ?? "").slice(0, 80);
+  if (!key) return run();
+  const id = `${req.params.spaceId}:${key}`;
+  const saved = db.prepare("SELECT status, response FROM finance_ops WHERE space_id = ? AND op_key = ?").get(req.params.spaceId, key) as { status: number; response: string } | undefined;
+  if (saved) return { status: saved.status, body: JSON.parse(saved.response) };
+  const running = inflight.get(id);
+  if (running) return running;
+  const p = run().then((r) => {
+    if (r.status < 500) db.prepare("INSERT OR IGNORE INTO finance_ops (space_id, op_key, op, status, response) VALUES (?, ?, ?, ?, ?)").run(req.params.spaceId, key, op, r.status, JSON.stringify(r.body));
+    return r;
+  }).finally(() => inflight.delete(id));
+  inflight.set(id, p);
+  return p;
+}
+const wrap = (e: unknown) => { const m = e instanceof Error ? e.message : "finance_error"; const x = /^account_exists:(.+)$/.exec(m); return x ? { status: 409, body: { error: "account_exists", accountId: x[1] } } : null; };
+
 financeRouter.get("/:spaceId/accounts", guard("read"), async (req, res) => {
-  try { res.json({ accounts: await engine(req, "accounts") }); } catch (e) { fail(res, e); }
+  try { res.json({ accounts: await engine(req, "accounts", { includeClosed: req.query.closed === "1" }) }); } catch (e) { fail(res, e); }
 });
 
 financeRouter.post("/:spaceId/accounts", guard("write"), async (req, res) => {
-  const p = z.object({ name: z.string().min(1).max(80), openingBalance: z.number().int().min(-1e12).max(1e12).default(0), offbudget: z.boolean().default(false) }).safeParse(req.body);
+  const p = z.object({ name: z.string().trim().min(1).max(80), openingBalance: z.number().int().min(-1e12).max(1e12).default(0), offbudget: z.boolean().default(false) }).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "invalid_input" });
-  try { const r = await engine(req, "createAccount", p.data); audit(req, "finance.account.create"); res.status(201).json(r); } catch (e) { fail(res, e); }
+  try {
+    const out = await idempotent(req, "account.create", async () => {
+      try { const r = await engine(req, "createAccount", p.data); audit(req, "finance.account.create", { name: p.data.name }); return { status: 201, body: r }; }
+      catch (e) { const w = wrap(e); if (w) return w; throw e; }
+    });
+    res.status(out.status).json(out.body);
+  } catch (e) { fail(res, e); }
+});
+
+// Accounts that look like the same one entered twice (same name once normalised): the starting point of the clean-up procedure.
+financeRouter.get("/:spaceId/accounts/duplicates", guard("read"), async (req, res) => {
+  try {
+    const accounts = (await engine(req, "accounts", { includeClosed: false })) as { id: string; name: string; balance: number; offbudget: boolean }[];
+    const out = [];
+    for (const g of groupDuplicates(accounts)) {
+      const items = [];
+      for (const a of g.accounts) items.push({ ...a, usage: await engine(req, "accountUsage", { id: a.id }), links: accountLinks(req.params.spaceId, a.id) });
+      out.push({ name: g.name, accounts: items });
+    }
+    res.json({ duplicates: out });
+  } catch (e) { fail(res, e); }
+});
+
+function accountLinks(spaceId: string, accountId: string): string[] {
+  const links: string[] = [];
+  for (const r of db.prepare("SELECT name, kind FROM finance_goals WHERE space_id = ? AND data LIKE ?").all(spaceId, `%"accountId":"${accountId}"%`) as { name: string; kind: string }[]) links.push(`${r.kind === "loan" ? "Crédit" : "Objectif d’épargne"} « ${r.name} »`);
+  const n = (db.prepare("SELECT COUNT(*) AS n FROM asset_records WHERE ref LIKE ?").get(`finance:${accountId}:%`) as { n: number }).n;
+  if (n > 0) links.push(`${n} relevé(s) d’un bien, véhicule ou animal`);
+  return links;
+}
+
+financeRouter.patch("/:spaceId/accounts/:accountId", guard("write"), async (req, res) => {
+  const p = z.object({ name: z.string().trim().min(1).max(80).optional(), offbudget: z.boolean().optional() }).safeParse(req.body);
+  if (!p.success || (p.data.name === undefined && p.data.offbudget === undefined)) return res.status(400).json({ error: "invalid_input" });
+  try { await engine(req, "updateAccount", { id: req.params.accountId, ...p.data }); audit(req, "finance.account.update", { accountId: req.params.accountId, fields: Object.keys(p.data) }); res.json({ ok: true }); }
+  catch (e) { fail(res, e); }
+});
+
+financeRouter.post("/:spaceId/accounts/:accountId/close", guard("write"), async (req, res) => {
+  const p = z.object({ transferAccountId: z.string().max(64).optional() }).safeParse(req.body ?? {});
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  try { await engine(req, "closeAccount", { id: req.params.accountId, ...p.data }); audit(req, "finance.account.close", { accountId: req.params.accountId, transfer: !!p.data.transferAccountId }); res.json({ ok: true }); }
+  catch (e) { fail(res, e); }
+});
+
+financeRouter.post("/:spaceId/accounts/:accountId/reopen", guard("write"), async (req, res) => {
+  try { await engine(req, "reopenAccount", { id: req.params.accountId }); audit(req, "finance.account.reopen", { accountId: req.params.accountId }); res.json({ ok: true }); }
+  catch (e) { fail(res, e); }
+});
+
+// Permanent deletion: only an account created by mistake (nothing but its starting balance, no schedule, no link to a goal,
+// loan or asset record), and only with the exact account name typed back as confirmation.
+financeRouter.delete("/:spaceId/accounts/:accountId", guard("write"), async (req, res) => {
+  const p = z.object({ confirmName: z.string().min(1).max(80) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "confirmation_required" });
+  try {
+    const accounts = (await engine(req, "accounts", { includeClosed: true })) as { id: string; name: string }[];
+    const acc = accounts.find((a) => a.id === req.params.accountId);
+    if (!acc) return res.status(404).json({ error: "not_found" });
+    if (acc.name.trim() !== p.data.confirmName.trim()) return res.status(400).json({ error: "confirmation_mismatch" });
+    const links = accountLinks(req.params.spaceId, acc.id);
+    if (links.length) return res.status(409).json({ error: "account_linked", links });
+    await engine(req, "deleteAccount", { id: acc.id });
+    audit(req, "finance.account.delete", { accountId: acc.id, name: acc.name });
+    res.json({ ok: true });
+  } catch (e) { fail(res, e); }
 });
 
 financeRouter.get("/:spaceId/categories", guard("read"), async (req, res) => {

@@ -5,6 +5,7 @@ import {
   useFinanceTransactions, type FinanceTx, type LoanGoal, type SavingsGoal, type ScheduleKind,
 } from "../../api/hooks";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { AccountManagerDialog, NewAccountDialog } from "./AccountManager";
 import { EmptyState } from "../../components/EmptyState";
 import { formatDay, formatEuro, monthBounds, monthKey, monthLabel, parseEuro, shiftMonth } from "../../lib/money";
 import { useToast } from "../../store/toast";
@@ -90,9 +91,7 @@ export function Transactions({ spaceId, canWrite }: { spaceId: string; canWrite:
   const current = accounts.find((a) => a.id === selected) ?? accounts[0];
   const { from, to } = monthBounds(month);
   const { data: tx } = useFinanceTransactions(spaceId, current?.id, from, to);
-  const [name, setName] = useState("");
-  const [opening, setOpening] = useState("0");
-  const [offbudget, setOffbudget] = useState(false);
+  const [dialog, setDialog] = useState<"new" | "manage" | null>(null);
   const [form, setForm] = useState({ date: today(), payee: "", amount: "", kind: "expense", categoryId: "" });
   const [tr, setTr] = useState({ to: "", amount: "", date: today() });
   const total = accounts.filter((a) => !a.offbudget).reduce((s, a) => s + a.balance, 0);
@@ -103,12 +102,14 @@ export function Transactions({ spaceId, canWrite }: { spaceId: string; canWrite:
       <div className="card">
         <div className="page__header" style={{ marginBottom: 8 }}>
           <div className="section-title">Comptes</div>
-          <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+            {canWrite && <button className="btn btn--sm btn--primary" onClick={() => setDialog("new")}>+ Compte</button>}
+            {canWrite && accounts.length > 0 && <button className="btn btn--sm btn--ghost" onClick={() => setDialog("manage")}>Gérer</button>}
             <span><span className="stat__label">Budget </span><strong className="num">{formatEuro(total)}</strong></span>
             {accounts.some((a) => a.offbudget) && <span><span className="stat__label">Épargne </span><strong className="num">{formatEuro(savings)}</strong></span>}
           </div>
         </div>
-        {accounts.length === 0 ? <EmptyState title="Aucun compte" description={canWrite ? "Ajoutez un compte ci-dessous, ou importez un relevé." : "Aucun compte dans cet espace."} /> : (
+        {accounts.length === 0 ? <EmptyState title="Aucun compte" description={canWrite ? "Ajoutez un compte, ou importez un relevé." : "Aucun compte dans cet espace."} /> : (
           <div className="row-list">
             {accounts.map((a) => (
               <button key={a.id} className="row" style={{ textAlign: "left", cursor: "pointer", background: current?.id === a.id ? "var(--tint-signal)" : undefined }} onClick={() => setSelected(a.id)}>
@@ -118,19 +119,8 @@ export function Transactions({ spaceId, canWrite }: { spaceId: string; canWrite:
             ))}
           </div>
         )}
-        {canWrite && (
-          <form style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }} onSubmit={(e) => {
-            e.preventDefault();
-            const cents = parseEuro(opening);
-            if (cents === null) return fail(new Error("Solde initial invalide"));
-            m.createAccount.mutate({ name, openingBalance: cents, offbudget }, { onSuccess: () => { setName(""); setOpening("0"); setOffbudget(false); }, onError: fail });
-          }}>
-            <label className="field" style={{ flex: 1, minWidth: 160 }}>Nouveau compte<input required value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
-            <label className="field" style={{ width: 140 }}>Solde initial (€)<input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} /></label>
-            <label className="field" style={{ alignSelf: "end" }}><span><input type="checkbox" checked={offbudget} onChange={(e) => setOffbudget(e.target.checked)} /> Compte d’épargne</span></label>
-            <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Ajouter</button>
-          </form>
-        )}
+        {dialog === "new" && <NewAccountDialog spaceId={spaceId} onClose={() => setDialog(null)} />}
+        {dialog === "manage" && <AccountManagerDialog spaceId={spaceId} onClose={() => setDialog(null)} />}
       </div>
 
       {current && (

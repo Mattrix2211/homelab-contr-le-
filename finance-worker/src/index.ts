@@ -57,13 +57,58 @@ const int = (v: unknown) => {
 };
 
 const ops: Record<string, (p: any) => Promise<unknown>> = {
-  async accounts() {
+  async accounts(p) {
     const accounts = await actual.getAccounts();
-    return Promise.all(accounts.filter((a: any) => !a.closed).map(async (a: any) => ({ id: a.id, name: a.name, offbudget: !!a.offbudget, balance: await actual.getAccountBalance(a.id) })));
+    return Promise.all(accounts.filter((a: any) => p?.includeClosed || !a.closed).map(async (a: any) => ({
+      id: a.id, name: a.name, offbudget: !!a.offbudget, closed: !!a.closed, balance: await actual.getAccountBalance(a.id),
+    })));
   },
   async createAccount(p) {
-    const id = await actual.createAccount({ name: String(p.name).slice(0, 80), offbudget: !!p.offbudget }, int(p.openingBalance ?? 0));
+    const name = String(p.name).trim().slice(0, 80);
+    // Server-side duplicate guard (ops are serialised, so two concurrent identical requests cannot both pass this check).
+    const existing = (await actual.getAccounts()).find((a: any) => !a.closed && String(a.name).trim().toLowerCase() === name.toLowerCase());
+    if (existing) throw new Error(`account_exists:${existing.id}`);
+    const id = await actual.createAccount({ name, offbudget: !!p.offbudget }, int(p.openingBalance ?? 0));
     return { id };
+  },
+  // Transactions of an account: total and "real" ones (the starting-balance entry is not a user operation).
+  async accountUsage(p) {
+    const tx = await actual.getTransactions(String(p.id), "1900-01-01", "2999-12-31");
+    const payees = new Map((await actual.getPayees()).map((x: any) => [x.id, x.name]));
+    const real = tx.filter((t: any) => payees.get(t.payee) !== STARTING);
+    const schedules = (await actual.getSchedules?.().catch(() => [])) ?? [];
+    return { transactions: tx.length, userTransactions: real.length, schedules: schedules.filter((s: any) => (s._account ?? s.account) === p.id).length };
+  },
+  async updateAccount(p) {
+    const fields: Record<string, unknown> = {};
+    if (p.name !== undefined) {
+      const name = String(p.name).trim().slice(0, 80);
+      if (!name) throw new Error("invalid_name");
+      const clash = (await actual.getAccounts()).find((a: any) => a.id !== p.id && !a.closed && String(a.name).trim().toLowerCase() === name.toLowerCase());
+      if (clash) throw new Error(`account_exists:${clash.id}`);
+      fields.name = name;
+    }
+    if (p.offbudget !== undefined) fields.offbudget = !!p.offbudget;
+    await actual.updateAccount(String(p.id), fields);
+    return { ok: true };
+  },
+  // Closing keeps the whole history. A non-zero balance must be moved to another open account (Actual creates the transfer).
+  async closeAccount(p) {
+    const bal = await actual.getAccountBalance(String(p.id));
+    if (bal !== 0 && !p.transferAccountId) throw new Error("invalid_transfer_required");
+    await actual.closeAccount(String(p.id), p.transferAccountId ? String(p.transferAccountId) : undefined, p.transferCategoryId ? String(p.transferCategoryId) : undefined);
+    return { ok: true };
+  },
+  async reopenAccount(p) { await actual.reopenAccount(String(p.id)); return { ok: true }; },
+  // Permanent deletion is only for an account created by mistake: nothing but its starting balance may remain.
+  async deleteAccount(p) {
+    const tx = await actual.getTransactions(String(p.id), "1900-01-01", "2999-12-31");
+    const payees = new Map((await actual.getPayees()).map((x: any) => [x.id, x.name]));
+    if (tx.some((t: any) => payees.get(t.payee) !== STARTING)) throw new Error("account_has_transactions");
+    const schedules = (await actual.getSchedules?.().catch(() => [])) ?? [];
+    if (schedules.some((s: any) => (s._account ?? s.account) === p.id)) throw new Error("account_linked");
+    await actual.deleteAccount(String(p.id));
+    return { ok: true };
   },
   async categories() {
     const groups = await actual.getCategoryGroups();
@@ -281,16 +326,21 @@ const ops: Record<string, (p: any) => Promise<unknown>> = {
   },
 };
 
-process.on("message", async (msg: Msg) => {
-  try {
-    await open();
-    const fn = ops[msg.op];
-    if (!fn) throw new Error("unknown_op");
-    const result = await fn(msg.params ?? {});
-    process.send!({ id: msg.id, ok: true, result });
-  } catch (err) {
-    process.send!({ id: msg.id, ok: false, error: err instanceof Error ? err.message : "worker_error" });
-  }
+// Operations are strictly serialised: a check-then-write sequence (duplicate guard, deletion guard) can never interleave
+// with another request on the same space, so a double click cannot create two accounts.
+let queue: Promise<unknown> = Promise.resolve();
+process.on("message", (msg: Msg) => {
+  queue = queue.then(async () => {
+    try {
+      await open();
+      const fn = ops[msg.op];
+      if (!fn) throw new Error("unknown_op");
+      const result = await fn(msg.params ?? {});
+      process.send!({ id: msg.id, ok: true, result });
+    } catch (err) {
+      process.send!({ id: msg.id, ok: false, error: err instanceof Error ? err.message : "worker_error" });
+    }
+  });
 });
 process.on("disconnect", async () => {
   try {

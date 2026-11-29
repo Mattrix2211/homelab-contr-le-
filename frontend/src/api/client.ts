@@ -75,6 +75,12 @@ const ERROR_MESSAGES: Record<string, string> = {
   adguard_unavailable: "AdGuard n’est pas configuré",
   home_assistant_unavailable: "Home Assistant n’est pas configuré",
   too_many_requests: "Trop de tentatives, réessayez plus tard",
+  account_exists: "Un compte porte déjà ce nom",
+  account_has_transactions: "Ce compte contient des opérations : clôturez-le plutôt que de le supprimer",
+  account_linked: "Ce compte est utilisé par un objectif, un crédit, un échéancier ou un relevé : retirez ce lien d’abord",
+  confirmation_required: "Saisissez le nom du compte pour confirmer",
+  confirmation_mismatch: "Le nom saisi ne correspond pas",
+  invalid_transfer_required: "Ce compte a un solde : choisissez le compte qui le reçoit",
 };
 
 export class ApiError extends Error {
@@ -127,5 +133,5 @@ export const api = {
     request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }),
-  delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  delete: <T>(path: string, body?: unknown) => request<T>(path, { method: "DELETE", body: body ? JSON.stringify(body) : undefined }),
 };
