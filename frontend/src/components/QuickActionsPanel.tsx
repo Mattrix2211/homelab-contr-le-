@@ -1,23 +1,17 @@
 import { useQuickActionsList, useRunQuickAction } from "../api/hooks";
 import { ActionButton } from "./ActionButton";
+import { Card } from "../ds";
 
 export function QuickActionsPanel() {
   const { data } = useQuickActionsList();
   const runQuickAction = useRunQuickAction();
   const quickActions = data?.quickActions ?? [];
 
-  if (quickActions.length === 0) {
-    return (
-      <div className="card card--slim">
-        <span className="section-title">Actions rapides</span>
-        <span className="text-tertiary" style={{ fontSize: 12.5 }}>Aucune épinglée — épinglez des actions depuis Administration pour les voir ici.</span>
-      </div>
-    );
-  }
+  // Nothing pinned: no empty strip taking room on the page (pinning is done from Administration).
+  if (quickActions.length === 0) return null;
 
   return (
-    <div className="card">
-      <div className="section-title" style={{ marginBottom: 12 }}>Actions rapides</div>
+    <Card title="Actions rapides">
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {quickActions.map((qa) => (
           <ActionButton
@@ -29,6 +23,6 @@ export function QuickActionsPanel() {
           />
         ))}
       </div>
-    </div>
+    </Card>
   );
 }

@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useHosts, useServices, useContainers, useAlerts, useEvents } from "../api/hooks";
 import { HostTile, ServiceTile } from "../components/ResourceTiles";
-import { AlertCard } from "../components/AlertCard";
 import { EmptyState, ErrorState } from "../components/EmptyState";
 import { SkeletonGrid } from "../components/Skeleton";
 import { ResourceDrawer, DrawerMetricRow } from "../components/ResourceDrawer";
@@ -23,7 +22,21 @@ function ratioTone(online: number, total: number): Tone {
   return online === total ? "ok" : online === 0 ? "crit" : "warn";
 }
 const gaugeTone = (t: "" | "warn" | "crit"): Tone | undefined => (t === "crit" ? "crit" : t === "warn" ? "warn" : undefined);
+// Human label of an event source: a known machine / service name, a system word translated, never a raw technical id.
+const SYSTEM_SOURCES: Record<string, string> = { monitoring: "Supervision", automation: "Automatisation", backup: "Sauvegarde" };
+const SEVERITY_RANK: Record<EventRowType["severity"], number> = { critical: 0, warning: 1, info: 2 };
 const eventTone = (e: EventRowType): Tone => (e.severity === "critical" ? "crit" : e.severity === "warning" ? "warn" : e.category === "system" ? "muted" : "ok");
+
+function AlertRow({ alert, label }: { alert: EventRowType; label?: string }) {
+  const crit = alert.severity === "critical";
+  return (
+    <div className="ds-item ds-item--alert" role="listitem" style={{ gridTemplateColumns: "auto minmax(0,1fr) auto" }}>
+      <span className={`ds-pill ${crit ? "tone-crit" : "tone-warn"}`}>{crit ? "Critique" : "Avertissement"}</span>
+      <div className="ds-item__main"><span className="ds-item__title">{alert.message}</span>{label && <span className="ds-item__meta">{label}</span>}</div>
+      <time className="ds-item__meta">{formatRelativeTime(alert.created_at)}</time>
+    </div>
+  );
+}
 
 export function Cockpit() {
   const { data: hostsData, isLoading: hostsLoading, isError: hostsError, refetch: refetchHosts } = useHosts();
@@ -38,7 +51,7 @@ export function Cockpit() {
   const hosts = hostsData?.hosts ?? [];
   const services = servicesData?.services ?? [];
   const containers = containersData?.containers ?? [];
-  const alerts = alertsData?.alerts ?? [];
+  const alerts = [...(alertsData?.alerts ?? [])].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || b.created_at.localeCompare(a.created_at));   // incidents before warnings
   const events = eventsData?.events ?? [];
 
   const hostsOnline = hosts.filter((h) => h.status === "online").length;
@@ -62,6 +75,8 @@ export function Cockpit() {
 
   const topContainers = [...containers].filter((c) => c.ramMb !== undefined).sort((a, b) => (b.ramMb ?? 0) - (a.ramMb ?? 0)).slice(0, 4);
   const topMax = Math.max(1, ...topContainers.map((c) => c.ramMb ?? 0));
+  const names = new Map<string, string>([...hosts.map((h) => [h.id, h.name] as const), ...services.map((x) => [x.id, x.name] as const)]);
+  const sourceLabel = (src: string) => names.get(src) ?? SYSTEM_SOURCES[src];
   const openHost = hosts.find((h) => h.id === openHostId);
   const isVisible = (id: CockpitSectionId) => sections.find((s) => s.id === id)?.visible !== false;
 
@@ -89,7 +104,7 @@ export function Cockpit() {
         ) : criticalServices.length === 0 ? (
           <EmptyState title="Aucun service critique" />
         ) : (
-          <div className="ds-res-grid">{criticalServices.map((s) => <ServiceTile key={s.id} service={s} />)}</div>
+          <div className="ds-res-grid ds-res-grid--compact">{criticalServices.map((s) => <ServiceTile key={s.id} service={s} />)}</div>
         )}
       </Card>
     ),
@@ -114,7 +129,7 @@ export function Cockpit() {
           )}
         </WidgetFrame>
         <WidgetFrame title="Activité récente" size="m" state={events.length === 0 ? "empty" : "ready"} empty="Aucune activité pour l’instant">
-          <Timeline items={events.slice(0, 6).map((e) => ({ id: e.id, tone: eventTone(e), title: e.message, meta: e.source, when: formatRelativeTime(e.created_at) }))} />
+          <Timeline items={events.slice(0, 6).map((e) => ({ id: e.id, tone: eventTone(e), title: e.message, meta: sourceLabel(e.source), when: formatRelativeTime(e.created_at) }))} />
         </WidgetFrame>
       </div>
     ),
@@ -127,7 +142,7 @@ export function Cockpit() {
       <Card>
         <div className="ds-hero">
           <div className="ds-hero__state"><StatusBadge status={overall.status} label={overall.label} /></div>
-          <KpiGrid cols={4}>
+          <KpiGrid cols={4} compact>
             <Kpi label="Services en ligne" value={<>{servicesOnline}<small className="ds-of"> / {services.length}</small></>} tone={ratioTone(servicesOnline, services.length)} />
             <Kpi label="Machines en ligne" value={<>{hostsOnline}<small className="ds-of"> / {hosts.length}</small></>} tone={ratioTone(hostsOnline, hosts.length)} />
             <Kpi label="Alertes critiques" value={criticalAlerts} tone={criticalAlerts > 0 ? "crit" : "muted"} />
@@ -139,8 +154,15 @@ export function Cockpit() {
       </Card>
 
       {alerts.length > 0 && (
-        <Card title={`Alertes · ${alerts.length}`}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{alerts.map((a) => <AlertCard key={a.id} alert={a} />)}</div>
+        <Card title={`Alertes · ${alerts.length}`} className="ds-card--tight">
+          <div className="ds-list" role="list">
+            {alerts.slice(0, 5).map((a) => <AlertRow key={a.id} alert={a} label={sourceLabel(a.source)} />)}
+          </div>
+          {alerts.length > 5 && (
+            <details className="ds-more-alerts"><summary>{alerts.length - 5} autre(s) alerte(s)</summary>
+              <div className="ds-list" role="list">{alerts.slice(5).map((a) => <AlertRow key={a.id} alert={a} label={sourceLabel(a.source)} />)}</div>
+            </details>
+          )}
         </Card>
       )}
 

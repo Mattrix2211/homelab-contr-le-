@@ -89,3 +89,18 @@ test('space selector: segmented Personnel / Commun (no drop-down, no badge), rem
  await page.setViewportSize({ width: 320, height: 700 });
  expect(await page.evaluate(() => document.documentElement.scrollWidth <= 320)).toBe(true);
 });
+
+test('phone with the on-screen keyboard open (viewport shrunk): the action bar and the focused field stay reachable', async ({ browser }) => {
+ // EMULATION: Chromium shrinks the visual viewport like a keyboard does; it is not a real iOS keyboard (see docs/B3-02-DESIGN.md, limits).
+ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+ const page = await ctx.newPage(); await mount(page);
+ await page.getByRole('button', { name: 'Nouvelle tâche' }).first().click();
+ const dlg = page.getByRole('dialog', { name: 'Nouvelle tâche' });
+ await dlg.getByLabel('Titre').focus();
+ await page.setViewportSize({ width: 390, height: 420 });          // keyboard ≈ 424 px high
+ await expect(dlg.getByRole('button', { name: 'Annuler' })).toBeInViewport();
+ await expect(dlg.getByRole('button', { name: 'Ajouter' })).toBeInViewport();
+ await expect(dlg.getByLabel('Titre')).toBeInViewport();
+ const b = (await dlg.boundingBox())!; expect(b.height).toBeLessThanOrEqual(421);
+ await ctx.close();
+});

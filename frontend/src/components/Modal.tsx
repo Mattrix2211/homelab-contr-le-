@@ -9,11 +9,19 @@ export function Modal({ title, onClose, children, actions, wide }: { title: stri
   // immediately unmounted the dialog. A <dialog> leaves the top layer by itself when its element is removed.
   useEffect(() => {
     const d = ref.current;
+    // Phone keyboard: the visual viewport shrinks (and may be offset on iOS). The dialog follows it so the action bar stays above the keyboard,
+    // and the focused field is scrolled into view. CSS reads --vvh / --vvt (see styles/ds.css); without visualViewport support nothing changes.
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const fit = () => { if (d && vv) { d.style.setProperty("--vvh", `${Math.round(vv.height)}px`); d.style.setProperty("--vvt", `${Math.round(vv.offsetTop)}px`); } };
+    const onFocus = (e: FocusEvent) => { const t = e.target as HTMLElement; if (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) setTimeout(() => t.scrollIntoView({ block: "center", behavior: "smooth" }), 250); };
+    if (vv) { fit(); vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); }
+    d?.addEventListener("focusin", onFocus);
     if (d && !d.open) {
       d.showModal();
       // first field of the form (not the × button): typing can start immediately
       d.querySelector<HTMLElement>("[data-autofocus], .dlg__content input:not([type=hidden]):not([type=checkbox]), .dlg__content select, .dlg__content textarea")?.focus();
     }
+    return () => { if (vv) { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); } d?.removeEventListener("focusin", onFocus); };
   }, []);
   return (
     <dialog ref={ref} className={`dlg${wide ? " dlg--wide" : ""}`} aria-labelledby={id} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>

@@ -13,20 +13,35 @@ export function Kpi({ label, value, sub, tone, trend, hint, spark }: { label: st
     </div>
   );
 }
-export const KpiGrid = ({ children, cols }: { children: ReactNode; cols?: 2 | 3 | 4 }) => <div className={`ds-kpis${cols ? ` ds-kpis--${cols}` : ""}`}>{children}</div>;
+export const KpiGrid = ({ children, cols, compact }: { children: ReactNode; cols?: 2 | 3 | 4; compact?: boolean }) => <div className={`ds-kpis${cols ? ` ds-kpis--${cols}` : ""}${compact ? " ds-kpis--compact" : ""}`}>{children}</div>;
 
-/** Ring gauge. `value` undefined = no measure: shows "—", never 0. */
-export function Gauge({ value, label, tone, size = 64 }: { value?: number | null; label: string; tone?: Tone; size?: number }) {
-  const has = typeof value === "number" && Number.isFinite(value); const v = has ? Math.max(0, Math.min(100, value!)) : 0;
+/** Ring gauge for a main indicator. `value` undefined = no measure: shows "—", never 0. The unit is always shown (a temperature is never a percentage). */
+export function Gauge({ value, label, tone, size = 64, unit = "%", max = 100 }: { value?: number | null; label: string; tone?: Tone; size?: number; unit?: "%" | "°C"; max?: number }) {
+  const has = typeof value === "number" && Number.isFinite(value); const v = has ? Math.max(0, Math.min(max, value!)) : 0;
   const r = 26; const c = 2 * Math.PI * r;
+  const text = has ? `${Math.round(value!)}` : "—";
   return (
-    <div className="ds-gauge" style={{ width: size }} role="img" aria-label={has ? `${label} ${Math.round(v)} %` : `${label} : non disponible`}>
+    <div className="ds-gauge" style={{ width: size }} role="img" aria-label={has ? `${label} ${Math.round(value!)} ${unit === "%" ? "pour cent" : "degrés Celsius"}` : `${label} : non disponible`}>
       <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
         <circle cx="32" cy="32" r={r} className="ds-gauge__track" />
-        {has && <circle cx="32" cy="32" r={r} className={`ds-gauge__bar tone-${tone ?? "accent"}`} strokeDasharray={`${(c * v) / 100} ${c}`} transform="rotate(-90 32 32)" />}
-        <text x="32" y="36" textAnchor="middle" className="ds-gauge__num">{has ? Math.round(v) : "—"}</text>
+        {has && <circle cx="32" cy="32" r={r} className={`ds-gauge__bar tone-${tone ?? "accent"}`} strokeDasharray={`${(c * v) / max} ${c}`} transform="rotate(-90 32 32)" />}
+        <text x="32" y={has ? 33 : 36} textAnchor="middle" className="ds-gauge__num">{text}</text>
+        {has && <text x="32" y="45" textAnchor="middle" className="ds-gauge__unit">{unit}</text>}
       </svg>
       <span>{label}</span>
+    </div>
+  );
+}
+
+/** Horizontal metric bar for compact cards holding several metrics: label · bar · value with its unit (and capacity when known). No measure → "—" and an empty track. */
+export function MetricBar({ label, value, unit = "%", max = 100, tone, detail }: { label: string; value?: number | null; unit?: "%" | "°C"; max?: number; tone?: Tone; detail?: string }) {
+  const has = typeof value === "number" && Number.isFinite(value);
+  const pct = has ? Math.max(0, Math.min(100, (value! / max) * 100)) : 0;
+  return (
+    <div className="ds-mbar" role="group" aria-label={has ? `${label} ${Math.round(value!)} ${unit}${detail ? `, ${detail}` : ""}` : `${label} : non disponible`}>
+      <span className="ds-mbar__label">{label}</span>
+      <span className="ds-progress" aria-hidden="true"><span className={`tone-bg-${tone ?? "accent"}`} style={{ width: `${pct}%` }} /></span>
+      <span className="ds-mbar__value">{has ? <>{Math.round(value!)}<small>{unit === "%" ? " %" : " °C"}</small></> : "—"}{detail && <small className="ds-mbar__detail"> · {detail}</small>}</span>
     </div>
   );
 }

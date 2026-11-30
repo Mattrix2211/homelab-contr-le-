@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Modal } from "../components/Modal";
-import { Gauge, Sparkline, type Tone } from "./data";
+import { Gauge, MetricBar, Sparkline, type Tone } from "./data";
 
 // Squale design system — layout (B3-02).
 
@@ -32,13 +32,13 @@ export function WidgetFrame({ title, size = "m", actions, state = "ready", empty
   );
 }
 
-export interface ResourceGauge { label: string; value?: number | null; tone?: Tone }
+export interface ResourceGauge { label: string; value?: number | null; tone?: Tone; unit?: "%" | "°C"; detail?: string }
 /** Homelab resource card: state badge, gauges (— when there is no measure), mini-graph, visible reason, footer. */
-export function ResourceCard({ name, subtitle, badge, gauges, spark, sparkLabel, reason, foot, tone, onClick, dim }: { name: string; subtitle?: string; badge: ReactNode; gauges?: ResourceGauge[]; spark?: number[]; sparkLabel?: string; reason?: string; foot?: ReactNode; tone?: Tone; onClick?: () => void; dim?: boolean }) {
+export function ResourceCard({ name, subtitle, badge, gauges, format = "bars", spark, sparkLabel, reason, foot, tone, onClick, dim }: { name: string; subtitle?: string; badge: ReactNode; gauges?: ResourceGauge[]; /** "bars" (compact cards, several metrics) or "gauges" (main indicators) */ format?: "bars" | "gauges"; spark?: number[]; sparkLabel?: string; reason?: string; foot?: ReactNode; tone?: Tone; onClick?: () => void; dim?: boolean }) {
   const body = (
     <>
       <div className="ds-res__head"><div className="ds-res__id"><strong>{name}</strong>{subtitle && <span>{subtitle}</span>}</div>{badge}</div>
-      {gauges && gauges.length > 0 && <div className="ds-res__gauges">{gauges.map((g) => <Gauge key={g.label} {...g} />)}</div>}
+      {gauges && gauges.length > 0 && (format === "gauges" ? <div className="ds-res__gauges">{gauges.map((g) => <Gauge key={g.label} {...g} />)}</div> : <div className="ds-res__bars">{gauges.map((g) => <MetricBar key={g.label} {...g} />)}</div>)}
       {spark && spark.length > 1 && <div className="ds-res__spark"><Sparkline values={spark} tone={tone} />{sparkLabel && <span>{sparkLabel}</span>}</div>}
       {reason && <div className="ds-res__reason">{reason}</div>}
       {foot && <div className="ds-res__foot">{foot}</div>}
