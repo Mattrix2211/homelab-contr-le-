@@ -33,13 +33,33 @@ ls secrets/backup-passphrase.md-beta   # la phrase de passe de sauvegarde (mode 
 ```
 Attendu : `COMPOSE_PROJECT_NAME=md-beta`, `PROXY_NETWORK=<réseau de votre NPM>`, `COMPOSE_PROFILES=docker-agent`, `DOCKER_ENABLED=true`.
 
-## 4. Mise à jour (sauvegarde chiffrée vérifiée automatique)
+## 4. Mise à jour — **amorçage obligatoire depuis la bêta 2**
+Le `scripts/update.sh` de la bêta 2 installée chez vous **ne connaît pas `--rev`** (il refuse l'option sans rien toucher) et, sans option, ferait `git pull` jusqu'à la **tête** de la branche, pas jusqu'au commit qualifié. Il ne faut donc pas l'utiliser tel quel. Procédure d'amorçage : on récupère **uniquement les nouveaux scripts** du commit qualifié, **sans déplacer la révision courante** ; le nouveau script fait alors lui-même la sauvegarde chiffrée vérifiée (étiquetée avec la révision **actuelle**) avant d'avancer le code.
+
 ```bash
 cd /opt/master-dashboard
+git status --short                      # doit être vide
+git rev-parse HEAD                      # noter la révision actuelle (retour arrière)
 git fetch origin
-scripts/update.sh --env-file .env.beta --rev 3ae104cbe34824ca562c699646b44b53d4c0d752 --auto-rollback
+git cat-file -e 3ae104cbe34824ca562c699646b44b53d4c0d752^{commit} && echo "commit présent"
+git merge-base --is-ancestor HEAD 3ae104cbe34824ca562c699646b44b53d4c0d752 && echo "avance rapide possible"
 ```
-Le script : contrôle de santé → **sauvegarde chiffrée vérifiée** (`backups/md-*.mdbak` + révision précédente) → avance rapide exactement sur le commit demandé (refus si la révision est inconnue ou n'est pas descendante) → reconstruction → santé + tests de fumée. Avec `--auto-rollback`, un échec restaure l'état précédent.
+```bash
+# amorçage : nouveaux scripts seulement, HEAD reste sur la révision actuelle
+git checkout 3ae104cbe34824ca562c699646b44b53d4c0d752 -- scripts/
+git diff --cached --stat HEAD -- scripts/ | tail -3     # uniquement des fichiers de scripts/
+```
+```bash
+# mise à jour épinglée (santé → sauvegarde chiffrée vérifiée → avance rapide EXACTE → reconstruction → santé + fumée)
+scripts/update.sh --env-file .env.beta --rev 3ae104cbe34824ca562c699646b44b53d4c0d752 --auto-rollback
+git rev-parse HEAD                      # doit afficher 3ae104cbe34824ca562c699646b44b53d4c0d752
+git status --short                      # doit être vide
+```
+- Si l'étape d'amorçage ou la mise à jour s'arrête **avant** l'étape 3 (santé initiale ou sauvegarde en échec : rien n'a été modifié), annuler l'amorçage : `git restore --source=HEAD --staged --worktree scripts/` puis corriger la cause.
+- La sauvegarde (`backups/md-*.mdbak` + `.rev`) porte la **révision d'avant** : c'est elle que `--auto-rollback` et `scripts/rollback.sh` restaurent.
+- Vérifié localement : un clone à la révision de la bêta 2 accepte l'amorçage `git checkout <commit> -- scripts/` puis l'avance rapide exacte vers `3ae104c` (HEAD = `3ae104c`, arbre propre). **Non qualifié en CI** : le job d'installation teste la mise à jour épinglée depuis une installation de même version, pas ce chemin depuis la bêta 2 ; la première exécution réelle sur votre serveur en fera la qualification.
+- Après cette mise à jour, `--rev` est connu : les suivantes n'ont plus besoin d'amorçage.
+
 Grocy et Mealie (pile indépendante) ne sont pas touchés.
 
 ## 5. Retour arrière

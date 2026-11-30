@@ -126,6 +126,7 @@ Rédigé sur le code (`backend/`, `frontend/`, `agent/`, `finance-worker/`, `tes
 | A-20 | Revue de suppression d'un compte financier trop dense | formulaire unique | OUVERT (B3-02) : résumé, comptes par type, dépendances bloquantes, détails repliables, zone d'action accessible, confirmation explicite ; scénario « compte dupliqué » ajouté à la recette visuelle (avant / confirmation / après) |
 | A-21 | Topologie sur mobile | pas de zoom/déplacement/recentrage/liste compacte | OUVERT (B3-05) ; grille et liste responsives livrées, sans défilement horizontal (e2e 390 px) |
 | A-22 | Diagnostic Docker : un seul test global « conteneurs » | agent / authentification / moteur / remontée / exploitabilité confondus | **CORRIGÉ** (implémenté, testé localement) : cinq contrôles distincts, étapes dépendantes « ignorées » en cas d'échec amont, verdict global issu de tous les contrôles du même passage (`tests/diagnostics-docker.test.ts`, agent factice local — **pas** une qualification contre un agent réel) |
+| A-23 | `update.sh` de la bêta 2 ignore `--rev` (et tirerait la tête de branche) : mise à jour épinglée impossible directement | l'option n'existe que dans les scripts livrés avec int.1 | **CORRIGÉ côté procédure** : amorçage documenté (`docs/LIVRAISON-INT1.md` § 4), révision courante préservée jusqu'à la sauvegarde ; vérifié localement, **à qualifier à la première exécution réelle** |
 
 ## 5. Écarts structurants (analyse)
 
