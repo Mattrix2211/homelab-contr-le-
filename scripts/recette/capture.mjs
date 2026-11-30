@@ -119,9 +119,10 @@ const MODALS = [
   { name: "aide-infobutton", route: "/administration", click: { css: ".info-btn" }, module: "administration" },
   { name: "finances-revue-suppression-compte", route: "/finances", tab: "Comptes", module: "finance", steps: async (page) => {
       await page.getByRole("button", { name: "Gérer", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Supprimer", exact: true }).first().click(); await page.getByText("Revue de").waitFor(); } },
+      await page.getByRole("dialog").getByRole("button", { name: "Supprimer", exact: true }).first().click(); await page.getByText("Revue de").waitFor();
+      await page.locator(".dlg__content").evaluate((el) => { el.scrollTop = el.scrollHeight; }); await page.waitForTimeout(300); } },
   { name: "administration-diagnostic", route: "/administration", module: "administration", steps: async (page) => {
-      await page.getByRole("button", { name: "Lancer le diagnostic" }).click(); await page.getByRole("status").filter({ hasText: "ignoré" }).first().waitFor({ timeout: 30000 }); } },
+      await page.getByRole("button", { name: "Lancer le diagnostic" }).click(); const done = page.getByRole("status").filter({ hasText: "ignoré" }).first(); await done.waitFor({ timeout: 30000 }); await done.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); } },
 ];
 for (const dev of Object.keys(DEVICES)) {
   const { ctx, page } = await open("admin", dev, "dark");
