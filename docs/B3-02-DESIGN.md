@@ -52,12 +52,12 @@ Données de toutes les captures : **synthétiques** (graine de démonstration ; 
 
 ## 5. Qualification de ce point de contrôle (réellement exécutée)
 - `npm run qualify` (lint, typecheck, build, vitest) ; e2e Playwright dont **design-system.spec.ts** (modale à la place du formulaire, focus, un seul envoi sur double clic, menu « ⋯ » au clavier, segments aux flèches, plein écran mobile).
-- Balayage axe + débordement sur 192 contrôles (routes et onglets, clair/sombre, 320/390/1280 px) : **1 écart restant**, composant tiers `calendar-card-pro` (contraste du titre d'un évènement en thème clair) — voir § 6.
+- Balayage axe + débordement sur 192 contrôles (routes et onglets, clair/sombre, 320/390/1280 px) : **1 écart restant**, composant tiers `calendar-card-pro` (contraste du titre d'un évènement en thème clair) ; **le même écart existe à l'identique avant la refonte** (balayage rejoué sur `3ae104c`) — voir § 6.
 - Captures avant/après : desktop 1440×900, mobile 390×844 @2x, sombre et clair, pages, modales, menus, états vides/erreur/chargement ; mesure de débordement par capture (0 px partout).
 
 ## 6. Limites et réserves
 - Les données sont synthétiques ; le rendu Homelab avec mesures réelles reste à voir sur l'infrastructure du PO.
-- Le contraste du titre d'évènement du Calendrier (thème clair, couleur de source par défaut) est un composant tiers : à traiter avec les couleurs de sources en B3-07 (ne pas dégrader la référence).
+- Le contraste du titre d'évènement du Calendrier (thème clair, couleur de source par défaut) est un composant tiers, **antérieur à B3-02** (présent à l'identique sur `3ae104c`) : à traiter avec les couleurs de sources en B3-07 (ne pas dégrader la référence).
 - Les jauges d'anneau ne montrent que des mesures instantanées ; le mini-graphe 24 h n'apparaît que si Prometheus répond (sinon rien n'est dessiné).
 - Les e2e n'ont pas de capture de référence visuelle automatique pour ces pages : la comparaison est relue par l'humain (archive).
 
