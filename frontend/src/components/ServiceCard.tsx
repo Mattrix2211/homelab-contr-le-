@@ -10,10 +10,10 @@ export function ServiceCard({ service, onClick }: { service: ServiceStatus; onCl
           <div className="host-card__name">{service.name}</div>
           <div className="host-card__role">{formatCategory(service.category)}</div>
         </div>
-        <StateBadge state={service.state} status={service.status} />
+        <StateBadge state={service.state} status={service.status} confirmed={service.confirmed} expected={service.expected} />
       </div>
 
-      {service.status !== "online" && (service.stateReason ?? service.unavailableReason) ? (
+      {(service.status !== "online" || service.confirmed === false) && (service.stateReason ?? service.unavailableReason) ? (
         <div className="text-tertiary" style={{ fontSize: 12 }}>
           {service.stateReason ?? service.unavailableReason}
           {service.lastSeenAt && <div>Dernière remontée : {new Date(service.lastSeenAt).toLocaleString("fr-FR")}</div>}

@@ -13,7 +13,9 @@ import { listEdges, listNodes, activeHostDefs } from "./infra.js";
 import { VERSION } from "../version.js";
 
 export type CheckStatus = "ok" | "warn" | "fail" | "skipped";
-export interface Check { id: string; group: "integration" | "pipeline" | "authorization" | "topology"; label: string; status: CheckStatus; detail: string; durationMs?: number }
+// kind: "real" = a request / a read of the real system now; "simulated" = a computation on synthetic data (e.g. authorisation filters
+// applied to synthetic grants). A simulation proves the rule, never that the real infrastructure answers.
+export interface Check { id: string; group: "integration" | "pipeline" | "authorization" | "topology"; kind: "real" | "simulated"; label: string; status: CheckStatus; detail: string; durationMs?: number }
 export interface Report { generatedAt: string; version: string; summary: Record<CheckStatus, number>; checks: Check[]; counts: Record<string, number>; states: Record<string, number> }
 
 const timed = async <T>(fn: () => Promise<T>): Promise<[T | undefined, number, string | null]> => {
@@ -23,7 +25,7 @@ const timed = async <T>(fn: () => Promise<T>): Promise<[T | undefined, number, s
 
 export async function runDiagnostics(now = Date.now()): Promise<Report> {
   const checks: Check[] = [];
-  const push = (c: Check) => checks.push(c);
+  const push = (c: Omit<Check, "kind"> & { kind?: Check["kind"] }) => checks.push({ kind: c.group === "authorization" ? "simulated" : "real", ...c } as Check);
 
   // 1. integrations: configured? reachable? and does it actually return data (a successful connection test is not enough)
   for (const def of INTEGRATIONS) {
@@ -101,6 +103,10 @@ export async function runDiagnostics(now = Date.now()): Promise<Report> {
 
 // ---- anonymised export ----
 const SENSITIVE = [
+  [/\b(?:Bearer|Basic|Token)\s+[A-Za-z0-9+/=._~-]{6,}/gi, "<secret>"],
+  [/\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|identity|username|user)\b(\s*[=:]\s*|\s+)(?:"[^"]*"|'[^']*'|[^\s,;)]+)/gi, "$1=<secret>"],
+  [/[\w.-]+@(?:pam|pve|pbs|ldap|ad)\b(?:![\w-]+)?/gi, "<user>"],
+  [/'[^']*[@!][^']*'/g, "'<user>'"],
   [/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, "<ip>"],
   [/\b[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){3,7}\b/gi, "<ip6>"],
   [/https?:\/\/[^\s)"']+/gi, "<url>"],
@@ -108,6 +114,17 @@ const SENSITIVE = [
   [/\b(?:[a-z0-9-]+\.)+(?:lan|local|home|internal|net|org|com|fr|io)\b/gi, "<hostname>"],
   [/\b[A-Za-z0-9+/_-]{32,}={0,2}\b/g, "<secret>"],
 ] as [RegExp, string][];
+
+// Non-secret AND secret configuration values of the enabled integrations (user names, addresses, tokens...) : removed verbatim from
+// any text coming back from a third-party service.
+export function integrationValues(): string[] {
+  const out: string[] = [];
+  for (const def of INTEGRATIONS) {
+    const sec = (env as any)[def.id] as Record<string, unknown> | undefined; if (!sec) continue;
+    for (const f of def.fields) { const v = sec[f.key]; if (typeof v === "string" && v.length >= 3) { out.push(v); try { out.push(new URL(v).host); } catch { /* not a URL */ } } }
+  }
+  return out;
+}
 
 export function scrub(text: string, names: string[] = []): string {
   let t = text;
@@ -121,7 +138,7 @@ export function anonymize(report: Report, names: string[]): Record<string, unkno
   return {
     note: "Diagnostic anonymisé : aucun nom, adresse, e-mail, URL ni secret. Les libellés d'intégration sont ceux du catalogue.",
     generatedAt: report.generatedAt, version: report.version, summary: report.summary, counts: report.counts, states: report.states,
-    checks: report.checks.map((c) => ({ id: c.id, group: c.group, label: c.group === "integration" ? c.label : scrub(c.label, names), status: c.status, detail: scrub(c.detail, names), durationMs: c.durationMs })),
+    checks: report.checks.map((c) => ({ id: c.id, group: c.group, kind: c.kind, label: c.group === "integration" ? c.label : scrub(c.label, names), status: c.status, detail: scrub(c.detail, names), durationMs: c.durationMs })),
     topology: listNodes({ includeInactive: true }).map((n) => ({ ref: pseudo("node", n.id), type: n.type, kind: n.kind, review: n.review, source: n.source, expected: n.expected })),
     resources: [...getSnapshot().hosts, ...getSnapshot().services].map((r) => ({ ref: pseudo("res", r.id), state: (r as any).state ?? "unknown", reasonCode: (r as any).reasonCode ?? null, hasLastSeen: !!(r as any).lastSeenAt })),
   };

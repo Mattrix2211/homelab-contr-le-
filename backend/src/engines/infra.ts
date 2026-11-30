@@ -9,14 +9,14 @@ export type Review = "proposed" | "accepted" | "hidden" | "archived";
 export interface InfraNode {
   id: string; type: NodeType; kind: string; name: string; icon: string | null; role: string; address: string;
   source: "registry" | "discovered" | "manual"; externalRef: string | null; review: Review; expected: "running" | "stopped";
-  maintenanceUntil: string | null; parentId: string | null; critical: boolean; meta: Record<string, any>; layout: { x: number; y: number } | null;
+  maintenanceUntil: string | null; maintenanceReason: string | null; parentId: string | null; critical: boolean; meta: Record<string, any>; layout: { x: number; y: number } | null;
   firstSeenAt: string; lastSeenAt: string | null;
 }
 export interface InfraEdge { id: string; from: string; to: string; kind: "depends_on" | "hosted_on" | "connected_to" }
 
 const rowToNode = (r: any): InfraNode => ({
   id: r.id, type: r.type, kind: r.kind, name: r.name, icon: r.icon, role: r.role, address: r.address, source: r.source, externalRef: r.external_ref,
-  review: r.review, expected: r.expected, maintenanceUntil: r.maintenance_until, parentId: r.parent_id, critical: !!r.critical,
+  review: r.review, expected: r.expected, maintenanceUntil: r.maintenance_until, maintenanceReason: r.maintenance_reason ?? null, parentId: r.parent_id, critical: !!r.critical,
   meta: JSON.parse(r.meta || "{}"), layout: r.layout ? JSON.parse(r.layout) : null, firstSeenAt: r.first_seen_at, lastSeenAt: r.last_seen_at,
 });
 
@@ -71,7 +71,7 @@ export function isExpectedStopped(id: string, now = Date.now()): boolean {
 }
 
 export interface NodeInput { type?: NodeType; kind?: string; name?: string; icon?: string | null; role?: string; address?: string; parentId?: string | null; critical?: boolean;
-  expected?: "running" | "stopped"; maintenanceUntil?: string | null; layout?: { x: number; y: number } | null; review?: Review; meta?: Record<string, any> }
+  expected?: "running" | "stopped"; maintenanceUntil?: string | null; maintenanceReason?: string | null; layout?: { x: number; y: number } | null; review?: Review; meta?: Record<string, any> }
 
 export function createManualNode(i: Required<Pick<NodeInput, "type" | "kind" | "name">> & NodeInput): string {
   const id = `manual:${randomUUID()}`;
@@ -82,10 +82,10 @@ export function createManualNode(i: Required<Pick<NodeInput, "type" | "kind" | "
 }
 export function updateNode(id: string, i: NodeInput): boolean {
   const cur = getNode(id); if (!cur) return false;
-  db.prepare(`UPDATE infra_nodes SET name = ?, icon = ?, role = ?, address = ?, kind = ?, parent_id = ?, critical = ?, expected = ?, maintenance_until = ?, layout = ?, review = ?, meta = ?, updated_at = datetime('now') WHERE id = ?`)
+  db.prepare(`UPDATE infra_nodes SET name = ?, icon = ?, role = ?, address = ?, kind = ?, parent_id = ?, critical = ?, expected = ?, maintenance_until = ?, maintenance_reason = ?, layout = ?, review = ?, meta = ?, updated_at = datetime('now') WHERE id = ?`)
     .run((i.name ?? cur.name).trim(), i.icon === undefined ? cur.icon : i.icon, i.role ?? cur.role, i.address ?? cur.address, i.kind ?? cur.kind,
       i.parentId === undefined ? cur.parentId : i.parentId, (i.critical ?? cur.critical) ? 1 : 0, i.expected ?? cur.expected,
-      i.maintenanceUntil === undefined ? cur.maintenanceUntil : i.maintenanceUntil, i.layout === undefined ? (cur.layout ? JSON.stringify(cur.layout) : null) : (i.layout ? JSON.stringify(i.layout) : null),
+      i.maintenanceUntil === undefined ? cur.maintenanceUntil : i.maintenanceUntil, i.maintenanceUntil === null ? null : (i.maintenanceReason === undefined ? cur.maintenanceReason : i.maintenanceReason), i.layout === undefined ? (cur.layout ? JSON.stringify(cur.layout) : null) : (i.layout ? JSON.stringify(i.layout) : null),
       i.review ?? cur.review, JSON.stringify({ ...cur.meta, ...(i.meta ?? {}) }), id);
   return true;
 }

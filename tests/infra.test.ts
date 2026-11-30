@@ -74,9 +74,29 @@ describe('voluntary stop and maintenance are not incidents', () => {
     expect(hosts[0]).toMatchObject({ state: 'stopped', expected: 'stopped' }); expect(services[0].state).toBe('stopped');
     updateNode('m710q', { expected: 'running' });
   });
+  it('maintenance carries a reason and an end, is its own state, is logged in the history when it suppresses an alert, and ends by itself', async () => {
+    updateNode('m710q', { maintenanceUntil: new Date(Date.now() + 3600_000).toISOString(), maintenanceReason: 'Remplacement du disque' });
+    const r = applyStates([offline('m710q')])[0];
+    expect(r).toMatchObject({ state: 'maintenance' }); expect(r.stateReason).toMatch(/Remplacement du disque/); expect(r.timestamps.lastChangeAt).toBeTruthy();
+    reconcileAlerts([{ ...offline('m710q'), state: 'maintenance', stateReason: r.stateReason }] as any, []);
+    const ev = db.prepare("SELECT message, metadata FROM events WHERE source = 'suppressed:host:m710q' ORDER BY created_at DESC LIMIT 1").get() as any;
+    expect(ev.message).toMatch(/Alerte non levée pour .* Remplacement du disque/); expect(JSON.parse(ev.metadata).state).toBe('maintenance');
+    reconcileAlerts([{ ...offline('m710q'), state: 'maintenance', stateReason: r.stateReason }] as any, []);   // same episode: no duplicate history line
+    expect((db.prepare("SELECT COUNT(*) n FROM events WHERE source = 'suppressed:host:m710q'").get() as any).n).toBe(1);
+    updateNode('m710q', { maintenanceUntil: new Date(Date.now() - 1000).toISOString() });
+    expect(applyStates([offline('m710q')])[0].state).toBe('down'); updateNode('m710q', { maintenanceUntil: null });
+  });
+  it('the five dates are kept apart: collection cycle, last success, last sample (unknown), last change, last confirmed up', () => {
+    const a = applyStates([{ id: 'ts1', status: 'online', freshness: 'unverified' } as any], { now: 1_000_000 })[0];
+    expect(a.confirmed).toBe(false); expect(a.timestamps).toMatchObject({ lastSampleAt: null }); expect(a.timestamps.lastConfirmedUpAt).toBe(new Date(1_000_000).toISOString());
+    const b = applyStates([{ id: 'ts1', status: 'unknown', reasonCode: 'unreachable' } as any], { now: 2_000_000 })[0];
+    expect(b.timestamps.collectedAt).toBe(new Date(2_000_000).toISOString());        // the cycle moved on...
+    expect(b.timestamps.lastSuccessAt).toBe(new Date(1_000_000).toISOString());      // ...the last success did not
+    expect(b.timestamps.lastChangeAt).toBe(new Date(2_000_000).toISOString());       // the state changed at this cycle
+  });
   it('maintenance windows end by themselves', () => {
     updateNode('m710q', { maintenanceUntil: new Date(Date.now() + 3600_000).toISOString() });
-    expect(applyStates([offline('m710q')])[0].state).toBe('stopped');
+    expect(applyStates([offline('m710q')])[0].state).toBe('maintenance');
     updateNode('m710q', { maintenanceUntil: new Date(Date.now() - 1000).toISOString() });
     expect(applyStates([offline('m710q')])[0].state).toBe('down'); updateNode('m710q', { maintenanceUntil: null });
   });
@@ -99,6 +119,17 @@ describe('authorization applies to names, addresses, relations and metadata, not
     expect((await api('carla').patch('/infra/nodes/m83', { name: 'x' })).status).toBe(403);
     expect((await api('admin').post('/infra/nodes', { type: 'device', kind: 'switch', name: 'Switch salon', address: '192.0.2.5' })).status).toBe(201);
     expect((await api('admin').patch('/infra/nodes/nope', { name: 'x' })).status).toBe(404);
+  });
+  it('maintenance via the API: an end date in the future and a reason are required; it is audited; voluntary stop is a separate action', async () => {
+    const soon = new Date(Date.now() + 3600_000).toISOString();
+    expect((await api('admin').patch('/infra/nodes/m710q', { maintenanceUntil: soon })).body.error).toBe('maintenance_reason_required');
+    expect((await api('admin').patch('/infra/nodes/m710q', { maintenanceUntil: new Date(Date.now() - 1000).toISOString(), maintenanceReason: 'x' })).body.error).toBe('maintenance_end_in_past');
+    expect((await api('admin').patch('/infra/nodes/m710q', { maintenanceUntil: soon, maintenanceReason: 'Changement de disque' })).status).toBe(200);
+    expect(getNode('m710q')).toMatchObject({ maintenanceReason: 'Changement de disque' });
+    const a = db.prepare("SELECT params FROM audit_log WHERE action = 'infra.node.update' ORDER BY rowid DESC LIMIT 1").get() as { params: string };
+    expect(JSON.parse(a.params)).toMatchObject({ maintenanceReason: 'Changement de disque' });
+    expect((await api('admin').patch('/infra/nodes/m710q', { maintenanceUntil: null })).status).toBe(200);
+    expect(getNode('m710q')!.maintenanceReason).toBeNull();
   });
   it('a restricted viewer with nothing granted sees an empty topology (no name, no address, no edge)', async () => {
     const r = await api('carla').get('/infra');

@@ -5,6 +5,19 @@ const base = { criticalAlerts: 0, warnings: 0, restrictedScope: false };
 const on = { status: 'online' as const }; const off = { status: 'offline' as const };
 const unk = { status: 'unknown' as const }; const deg = { status: 'degraded' as const };
 
+describe('freshness and maintenance in the verdict', () => {
+  const op = (confirmed?: boolean) => ({ status: 'online' as const, state: 'operational' as const, confirmed });
+  it('online but not verifiably fresh is NOT "tout va bien" (never fully confirmed without freshness)', () => {
+    const r = overallHealth({ ...base, hosts: [op(true), op(false)], services: [op(true)] });
+    expect(r.kind).toBe('unverified'); expect(r.label).toBe('EN LIGNE · NON CONFIRMÉ'); expect(r.reason).toMatch(/1 élément/);
+    expect(overallHealth({ ...base, hosts: [op(true)], services: [op(true), op(undefined)] }).kind).toBe('healthy');   // live queries: confirmed
+  });
+  it('maintenance is told apart from voluntary stop in the note and does not degrade the verdict', () => {
+    const r = overallHealth({ ...base, hosts: [op(true), { status: 'offline', state: 'maintenance' }, { status: 'offline', state: 'stopped' }], services: [op(true)] });
+    expect(r.kind).toBe('healthy'); expect(r.note).toMatch(/1 élément\(s\) arrêté\(s\) volontairement · 1 en maintenance/);
+  });
+});
+
 describe('Cockpit overall health uses the server-presented states', () => {
   const st = (state: any, status: any = 'unknown') => ({ status, state });
   it('voluntary stops do not make the verdict worse, and are told (note), never hidden', () => {

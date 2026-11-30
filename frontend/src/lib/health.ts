@@ -10,6 +10,7 @@ export type OverallKind =
   | "incomplete"     // some resources have unknown / unavailable state
   | "stale"          // data older than the freshness window
   | "error"          // the collection API itself failed: unknown, never "empty"
+  | "unverified"     // everything is online but the freshness of some measures cannot be verified: never "fully confirmed"
   | "unauthorized"   // restricted technical scope with nothing granted
   | "empty";         // nothing configured / reported
 
@@ -22,8 +23,8 @@ export interface OverallHealth {
 }
 
 export interface HealthInput {
-  hosts: { status: Status; state?: ResourceState }[];
-  services: { status: Status; state?: ResourceState }[];
+  hosts: { status: Status; state?: ResourceState; confirmed?: boolean }[];
+  services: { status: Status; state?: ResourceState; confirmed?: boolean }[];
   criticalAlerts: number;
   warnings: number;
   fetchError?: boolean;          // hosts/services/containers request failed
@@ -55,8 +56,9 @@ export function overallHealth(i: HealthInput): OverallHealth {
   const st = (r: { status: Status; state?: ResourceState }): ResourceState =>
     r.state ?? (r.status === "online" ? "operational" : r.status === "offline" ? "down" : r.status === "unknown" ? "unknown" : "degraded");
   const stopped = all.filter((r) => st(r) === "stopped").length;
-  const active = all.filter((r) => st(r) !== "stopped");
-  const note = stopped > 0 ? `${stopped} élément(s) arrêté(s) volontairement.` : undefined;
+  const maint = all.filter((r) => st(r) === "maintenance").length;
+  const active = all.filter((r) => st(r) !== "stopped" && st(r) !== "maintenance");
+  const note = [stopped > 0 ? `${stopped} élément(s) arrêté(s) volontairement` : "", maint > 0 ? `${maint} en maintenance` : ""].filter(Boolean).join(" · ") || undefined;
   if (active.length === 0) {
     return { kind: "incomplete", status: "unknown", label: "DONNÉES INCOMPLÈTES", reason: "Tous les éléments sont arrêtés volontairement : aucun état en direct.", note };
   }
@@ -71,6 +73,10 @@ export function overallHealth(i: HealthInput): OverallHealth {
   const unknown = active.filter((r) => ["unknown", "unavailable", "not_configured", "stale"].includes(st(r))).length;
   if (unknown > 0) {
     return { kind: "incomplete", status: "unknown", label: "DONNÉES INCOMPLÈTES", reason: `${unknown} sur ${active.length} sans état fiable (non configuré, indisponible, inconnu ou ancien).`, note };
+  }
+  const unconfirmed = active.filter((r) => (r as { confirmed?: boolean }).confirmed === false).length;
+  if (unconfirmed > 0) {
+    return { kind: "unverified", status: "warning", label: "EN LIGNE · NON CONFIRMÉ", reason: `${unconfirmed} élément(s) en ligne dont la fraîcheur des mesures n'est pas vérifiable (la source ne donne pas l'heure de l'échantillon).`, note };
   }
   return { kind: "healthy", status: "online", label: "TOUT VA BIEN", reason: null, note };
 }

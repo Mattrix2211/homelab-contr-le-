@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveState, isHealthy, raisesIncident } from '../backend/src/engines/health/resourceState.js';
+import { deriveState, isDeliberate, isHealthy, raisesIncident } from '../backend/src/engines/health/resourceState.js';
 import type { Status, ReasonCode } from '../backend/src/types.js';
 
 describe('presented state of a resource (pure, exhaustive)', () => {
@@ -35,8 +35,25 @@ describe('presented state of a resource (pure, exhaustive)', () => {
     expect(deriveState({ status: 'online', expectedStopped: true }).state).toBe('operational');          // running although marked stopped: told, not hidden
     expect(deriveState({ status: 'online', expectedStopped: true }).stateReason).toMatch(/marqué arrêté/);
   });
+  it('online without a verifiable freshness is operational but NOT confirmed (A-17: Prometheus gives no sample time)', () => {
+    expect(deriveState({ status: 'online', freshness: 'unverified' })).toMatchObject({ state: 'operational', confirmed: false });
+    expect(deriveState({ status: 'online', freshness: 'unverified' }).stateReason).toMatch(/fraîcheur/);
+    expect(deriveState({ status: 'online', freshness: 'live' })).toMatchObject({ state: 'operational', confirmed: true });
+    expect(deriveState({ status: 'online' }).confirmed).toBe(true);                       // a live query: the measure is the answer
+    expect(deriveState({ status: 'online', freshness: 'unverified', dataAgeMs: 999_999 }).state).toBe('stale');   // a known age wins
+  });
+  it('maintenance (temporary, with a reason) is a distinct state from a voluntary stop, and neither is an incident', () => {
+    expect(deriveState({ status: 'offline', expectedStopped: true, maintenance: true, reason: 'Maintenance : mise à jour BIOS' })).toMatchObject({ state: 'maintenance', stateReason: 'Maintenance : mise à jour BIOS' });
+    expect(deriveState({ status: 'offline', expectedStopped: true })).toMatchObject({ state: 'stopped', stateReason: 'Arrêt volontaire' });
+    expect(isDeliberate('maintenance')).toBe(true); expect(isDeliberate('stopped')).toBe(true); expect(isDeliberate('down')).toBe(false);
+    expect(raisesIncident('maintenance')).toBe(false);
+  });
+  it('an expected-running resource that is down or unavailable stays an incident (unexpected unavailability is never hidden)', () => {
+    expect(raisesIncident(deriveState({ status: 'offline', expectedStopped: false }).state)).toBe(true);
+    expect(deriveState({ status: 'unknown', reasonCode: 'unreachable', expectedStopped: false }).state).toBe('unavailable');
+  });
   it('only down / degraded raise an incident', () => {
-    expect(['operational', 'stopped', 'not_configured', 'unknown', 'unavailable', 'stale'].some((s) => raisesIncident(s as any))).toBe(false);
+    expect(['operational', 'stopped', 'maintenance', 'not_configured', 'unknown', 'unavailable', 'stale'].some((s) => raisesIncident(s as any))).toBe(false);
     expect(raisesIncident('down')).toBe(true); expect(raisesIncident('degraded')).toBe(true);
   });
 });

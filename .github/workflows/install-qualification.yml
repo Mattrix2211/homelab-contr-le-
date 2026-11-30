@@ -53,6 +53,11 @@ jobs:
           if scripts/rollback.sh --yes --env-file .env.demo backups/md-2000-01-01T00-00-00.000Z.mdbak; then echo "tampered archive was ACCEPTED"; exit 1; fi
           api_login "$URL" "$EMAIL" "$PW"
           api GET "/org/$SPACE/tasks" | grep -q T-AFTER-SNAPSHOT   # data untouched by the refused rollback
+          # update pinned to ONE revision: an unknown revision is refused before anything is touched; the checked-out one is accepted
+          if scripts/update.sh --env-file .env.demo --rev 0000000000000000000000000000000000000001; then echo "unknown revision was ACCEPTED"; exit 1; fi
+          api_login "$URL" "$EMAIL" "$PW"; api GET "/org/$SPACE/tasks" | grep -q T-AFTER-SNAPSHOT
+          scripts/update.sh --env-file .env.demo --rev "$(git rev-parse HEAD)"
+          api_login "$URL" "$EMAIL" "$PW"; api GET "/org/$SPACE/tasks" | grep -q T-AFTER-SNAPSHOT   # data kept by a pinned update
           # real rollback
           scripts/rollback.sh --yes --env-file .env.demo "$ARCH"
           api_login "$URL" "$EMAIL" "$PW"

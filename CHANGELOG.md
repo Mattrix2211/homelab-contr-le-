@@ -1,5 +1,12 @@
 # Notes de version
 
+## 2.0.0-beta.3-int.1 — livraison INTERMÉDIAIRE (B3-00, B3-01, B3-01b) — n'est pas la bêta 3
+Identification : version `2.0.0-beta.3-int.1` (affichée en bas de la barre latérale et dans `/api/health`) ; révision précise à installer : voir `docs/LIVRAISON-INT1.md`.
+**Migrations (additives)** : `020_finance_ops.sql` (clés d'idempotence), `021_infra.sql` (topologie), `022_infra_maintenance.sql` (motif de maintenance). Aucune migration destructive.
+**Mise à jour** : `scripts/update.sh --rev <commit>` cible une révision précise (avance rapide exacte, jamais plus loin).
+Ajouts de cette livraison par rapport à la bêta 2 : voir ci-dessous (comptes financiers, foyer, supervision, topologie, diagnostic, archive de recette). Réserves traitées avant livraison : fraîcheur « non confirmée » (A-17 reste ouverte), maintenance distincte de l'arrêt volontaire
+(motif, fin, historique des alertes non levées), confidentialité testée sur API/WebSocket/recherche/topologie/alertes/notifications (fuites trouvées et corrigées : type, motifs et mesures d'un hôte vu par contexte), diagnostic « réel » / « simulé », export anonymisé durci contre les messages d'erreur tiers.
+
 ## 2.0.0-beta.3 — en cours (programme B3, voir `docs/B3-AUDIT.md`)
 Livré à ce jour (non publié) : Cockpit honnête (jamais « tout va bien » sans données) ; comptes financiers sans doublon (idempotence, renommer/clôturer/supprimer avec revue, correction d'un solde initial dupliqué sans virement) ;
 gestion du foyer (homonymes refusés, copropriétaire, transfert, suppression d'un foyer vide) ; **modèle d'état par ressource** (arrêt volontaire sans alerte, non configuré/indisponible/inconnu/périmé distingués) ; **fondations de la topologie dynamique** ;

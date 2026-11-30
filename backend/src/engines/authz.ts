@@ -79,6 +79,12 @@ export function computeScope(grants: ResourceGrantRow[], snap: SnapshotLike): Vi
   return v;
 }
 
+// A host visible ONLY to show where a granted service runs keeps its name and presented state, nothing else: no address, role, type
+// (which would reveal "Proxmox", "TrueNAS"...), measures, last-seen date, nor reason text (reasons name the integrations behind it).
+function contextHost(h: HostStatus): HostStatus {
+  return { id: h.id, name: h.name, role: "", ip: "", kind: "standalone", status: h.status, state: h.state } as HostStatus;
+}
+
 export function filterSnapshot<T extends SnapshotLike>(p: Principal, snap: T): T {
   if (isFullTech(p)) return snap;
   return filterSnapshotWith(grantsRepo.listForUser(p.id), snap);
@@ -90,7 +96,7 @@ export function filterSnapshotWith<T extends SnapshotLike>(grants: ResourceGrant
   return {
     ...snap,
     // Metadata is protected like metrics: a host visible only as context loses its address and Prometheus instance.
-    hosts: snap.hosts.filter((h) => v.hosts.has(h.id)).map((h) => (v.contextHosts.has(h.id) ? { ...h, ip: "", promInstance: undefined, role: "" } : h)),
+    hosts: snap.hosts.filter((h) => v.hosts.has(h.id)).map((h) => (v.contextHosts.has(h.id) ? contextHost(h) : h)),
     services: snap.services.filter((s) => v.services.has(s.id)),
     containers: snap.containers.filter((c) => v.containers.has(c.name) || v.containers.has(c.id)),
   };
@@ -138,18 +144,18 @@ export function canActOnTarget(p: Principal, actionKey: string, target: string, 
 // Topology nodes/edges for a principal: full technical users see everything (including proposals, hidden and archived nodes, with
 // their review state); restricted users only see granted hosts/services, with names and relations between VISIBLE nodes only.
 // Devices (routers, switches, VMs...) have no per-resource grant model yet: they are denied by default for restricted users.
-export function filterTopologyWith<N extends { id: string; type: string; address: string; meta: Record<string, any>; layout: any; review: string }, E extends { from: string; to: string }>(
+export function filterTopologyWith<N extends { id: string; type: string; kind: string; role: string; icon: string | null; parentId: string | null; address: string; meta: Record<string, any>; layout: any; review: string }, E extends { from: string; to: string }>(
   grants: ResourceGrantRow[], nodes: N[], edges: E[], snap: SnapshotLike
 ): { nodes: (N & { contextOnly?: boolean })[]; edges: E[] } {
   const v = computeScope(grants, snap);
   const out = nodes.filter((n) => n.review === "accepted" && ((n.type === "host" && v.hosts.has(n.id)) || (n.type === "service" && v.services.has(n.id))))
     .map((n) => (n.type === "host" && v.contextHosts.has(n.id)
-      ? { ...n, address: "", meta: {}, layout: null, contextOnly: true }
+      ? { ...n, address: "", role: "", kind: "host", icon: null, meta: {}, layout: null, parentId: null, contextOnly: true }
       : { ...n, meta: {}, layout: null }));
   const ids = new Set(out.map((n) => n.id));
   return { nodes: out, edges: edges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
 }
-export function filterTopology<N extends { id: string; type: string; address: string; meta: Record<string, any>; layout: any; review: string }, E extends { from: string; to: string }>(
+export function filterTopology<N extends { id: string; type: string; kind: string; role: string; icon: string | null; parentId: string | null; address: string; meta: Record<string, any>; layout: any; review: string }, E extends { from: string; to: string }>(
   p: Principal, nodes: N[], edges: E[], snap: SnapshotLike
 ): { nodes: (N & { contextOnly?: boolean })[]; edges: E[] } {
   if (isFullTech(p)) return { nodes, edges };

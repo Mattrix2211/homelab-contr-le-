@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { auditRepo } from "../db/repo.js";
 import { requireRole } from "../middleware/auth.js";
-import { filterTopology, isFullTech } from "../engines/authz.js";
+import { filterSnapshot, filterTopology, isFullTech } from "../engines/authz.js";
 import { getSnapshot } from "../engines/monitoring.js";
 import { addEdge, containerCandidates, createManualNode, dockerHostId, getNode, guestCandidates, listEdges, listNodes, reconcileDiscovery, removeEdge, updateNode } from "../engines/infra.js";
 import { listGuests, proxmoxAvailable } from "../integrations/proxmox.js";
@@ -13,8 +13,9 @@ const audit = (req: any, action: string, target: string, params?: Record<string,
 
 // Topology, filtered per user: names, addresses, relations and metadata follow the same grants as the metrics.
 infraRouter.get("/", (req, res) => {
-  const snap = getSnapshot(); const user = req.auth!.user;
-  const { nodes, edges } = filterTopology(user, listNodes({ includeInactive: isFullTech(user) }), listEdges(), snap);
+  const user = req.auth!.user; const full = getSnapshot();
+  const { nodes, edges } = filterTopology(user, listNodes({ includeInactive: isFullTech(user) }), listEdges(), full);
+  const snap = filterSnapshot(user, full);   // live data is filtered like the nodes: a context host exposes its state only
   const live = (n: { id: string; type: string }) => {
     const r: any = n.type === "host" ? snap.hosts.find((h) => h.id === n.id) : n.type === "service" ? snap.services.find((s) => s.id === n.id) : undefined;
     return r ? { status: r.status, state: r.state, stateReason: r.stateReason, lastSeenAt: r.lastSeenAt, cpuPercent: r.cpuPercent, ramPercent: r.ramPercent, uptimeSeconds: r.uptimeSeconds }
@@ -36,13 +37,15 @@ infraRouter.post("/nodes", requireRole("admin"), (req, res) => {
   res.status(201).json({ id });
 });
 const patchSchema = nodeSchema.partial().extend({
-  maintenanceUntil: z.string().datetime().nullable().optional(), review: z.enum(["accepted", "hidden", "archived"]).optional(),
+  maintenanceUntil: z.string().datetime().nullable().optional(), maintenanceReason: z.string().trim().max(200).nullable().optional(), review: z.enum(["accepted", "hidden", "archived"]).optional(),
 });
 infraRouter.patch("/nodes/:id", requireRole("admin"), (req, res) => {
   const p = patchSchema.safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
   const cur = getNode(req.params.id); if (!cur) return res.status(404).json({ error: "not_found" });
   if (p.data.parentId && !getNode(p.data.parentId)) return res.status(404).json({ error: "parent_not_found" });
-  updateNode(cur.id, p.data as any); audit(req, "infra.node.update", cur.id, { fields: Object.keys(p.data) });
+  if (p.data.maintenanceUntil && !p.data.maintenanceReason && !cur.maintenanceReason) return res.status(400).json({ error: "maintenance_reason_required" });
+  if (p.data.maintenanceUntil && new Date(p.data.maintenanceUntil).getTime() <= Date.now()) return res.status(400).json({ error: "maintenance_end_in_past" });
+  updateNode(cur.id, p.data as any); audit(req, "infra.node.update", cur.id, { fields: Object.keys(p.data), maintenanceReason: p.data.maintenanceReason ?? undefined, maintenanceUntil: p.data.maintenanceUntil ?? undefined, expected: p.data.expected });
   res.json({ ok: true });
 });
 infraRouter.post("/edges", requireRole("admin"), (req, res) => {

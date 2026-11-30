@@ -4,7 +4,8 @@ import bcrypt from '../backend/node_modules/bcryptjs/index.js';
 import { createApp } from '../backend/src/app.js';
 import { runMigrations } from '../backend/src/db/client.js';
 import { usersRepo } from '../backend/src/db/repo.js';
-import { anonymize, runDiagnostics, scrub, type Report } from '../backend/src/engines/diagnostics.js';
+import { anonymize, integrationValues, runDiagnostics, scrub, type Report } from '../backend/src/engines/diagnostics.js';
+import { env } from '../backend/src/config/env.js';
 import { refreshSnapshot } from '../backend/src/engines/monitoring.js';
 
 const app = createApp(); const pw = 'fictional-password';
@@ -31,6 +32,36 @@ describe('diagnostic of the collection chain', () => {
     const r = await runDiagnostics();
     const c = r.checks.find((x) => x.id === 'pipe:content')!;
     expect(c.status).not.toBe('ok');                                          // all integrations disabled: nothing operational → warn/fail, never ok
+  });
+});
+
+describe('real checks and simulations are told apart', () => {
+  it('authorisation checks are marked simulated; integration, collection and topology checks are real', async () => {
+    const r = await runDiagnostics();
+    expect(r.checks.filter((c) => c.group === 'authorization').every((c) => c.kind === 'simulated')).toBe(true);
+    expect(r.checks.filter((c) => c.group !== 'authorization').every((c) => c.kind === 'real')).toBe(true);
+  });
+});
+
+describe('anonymised export: error messages coming back from third-party services', () => {
+  it('removes tokens, auth headers, user names, hosts and configured values, whatever the service wrote', () => {
+    Object.assign(env.adguard, { enabled: true, baseUrl: 'http://dns-interne.lan:3001', username: 'svc-squale', password: 'Zq9-pass-W0rd' });
+    Object.assign(env.proxmox, { tokenId: 'root@pam!squale', host: 'pve-cave' } as any);
+    const msgs = [
+      "Proxmox API 401: authentication failure for 'root@pam!squale' at https://pve.home.lan:8006/api2/json/access/ticket",
+      'Prometheus http 500: dial tcp 10.0.3.15:9090: connect: connection refused (instance m83.home.lan:9100)',
+      'adguard http 401 : identifiants refusés pour svc-squale sur dns-interne.lan:3001 (password=Zq9-pass-W0rd)',
+      'Grocy API 401 GROCY-API-KEY: abcdef0123456789abcdef0123456789abcd rejected; Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig',
+      'Basic dXNlcjpwYXNzd29yZA== refused; token=abcd1234 api_key: 9f8e7d6c; user admin@example.com; hôte NAS-Salon',
+      'agent 403: container nginx-proxy-manager on 192.168.1.24 not in scope',
+    ];
+    const known = [...integrationValues(), 'NAS-Salon', 'nginx-proxy-manager'];
+    for (const m of msgs) {
+      const out = scrub(m, known);
+      for (const leak of ['root@pam', 'squale', 'pve.home.lan', 'pve-cave', '10.0.3.15', 'm83.home.lan', 'svc-squale', 'Zq9-pass', 'dns-interne', 'abcdef0123', 'eyJhbGci', 'dXNlcjpw', 'abcd1234', '9f8e7d6c', 'admin@example', 'NAS-Salon', 'nginx-proxy', '192.168', '8006', '3001'])
+        expect(out, `${leak} in: ${out}`).not.toContain(leak);
+    }
+    env.adguard.enabled = false;
   });
 });
 

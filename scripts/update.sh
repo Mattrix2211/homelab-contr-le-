@@ -2,14 +2,16 @@
 # Safe update. Order matters and every step is re-runnable:
 #   1 verify the running stack  2 ENCRYPTED backup with the app's own engine, copied out and re-verified  3 git (errors are shown)
 #   4 rebuild + restart  5 health + smoke before announcing success (with --auto-rollback a failed update is rolled back)
-#   scripts/update.sh [--env-file F] [--no-pull] [--auto-rollback]
+#   scripts/update.sh [--env-file F] [--rev <commit>] [--no-pull] [--auto-rollback]
+#   --rev pins the update to ONE qualified commit (fast-forward to exactly that revision, never further, even if the branch moved on).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib.sh
 . scripts/lib.sh
-PULL=1; AUTO=0
+PULL=1; AUTO=0; TARGET=""
 while [ $# -gt 0 ]; do case "$1" in
-  --env-file) ENVF="$2"; shift 2 ;; --no-pull) PULL=0; shift ;; --auto-rollback) AUTO=1; shift ;; *) die "unknown option $1" ;; esac; done
+  --env-file) ENVF="$2"; shift 2 ;; --rev) TARGET="${2:?--rev needs a commit}"; shift 2 ;; --no-pull) PULL=0; shift ;; --auto-rollback) AUTO=1; shift ;; *) die "unknown option $1" ;; esac; done
+[ -z "$TARGET" ] || [ "$PULL" = 1 ] || die "--rev and --no-pull are mutually exclusive"
 need docker; init_compose; ensure_passphrase
 umask 077; mkdir -p backups; chmod 700 backups
 MARK="backups/.update-in-progress.${PROJECT}"
@@ -36,7 +38,17 @@ echo "      backups/$NAME (verified; revision $REV)"
 echo "[3/5] Sources..."
 if [ "$PULL" = 1 ]; then
   git rev-parse --git-dir >/dev/null 2>&1 || die "not a git checkout: use --no-pull to rebuild the current sources"
-  git pull --ff-only   # errors stay visible and stop the update (set -e): nothing has been touched yet
+  if [ -n "$TARGET" ]; then
+    # Pinned revision: fetch, check the commit exists and is a fast-forward of the current one, then move to EXACTLY that commit.
+    git fetch origin || die "git fetch failed: nothing has been touched"
+    FULL="$(git rev-parse --verify "$TARGET^{commit}" 2>/dev/null)" || die "revision $TARGET not found (after fetch): nothing has been touched"
+    git merge-base --is-ancestor HEAD "$FULL" || die "revision $FULL is not a fast-forward of the current checkout $(git rev-parse --short HEAD): refusing (nothing touched)"
+    git merge --ff-only "$FULL"
+    [ "$(git rev-parse HEAD)" = "$FULL" ] || die "checkout is not at $FULL after the merge"
+    echo "      pinned to $FULL"
+  else
+    git pull --ff-only   # errors stay visible and stop the update (set -e): nothing has been touched yet
+  fi
 else echo "      --no-pull: rebuilding the current sources"; fi
 
 echo "[4/5] Rebuild and restart..."

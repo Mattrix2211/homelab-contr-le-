@@ -18,9 +18,14 @@ declare global {
 
 export type Status = "online" | "degraded" | "warning" | "offline" | "unknown";
 // WHY a resource has no usable value (set where the status is built, never guessed from a message).
+// The five dates that must not be confused: end of the last collection cycle, last successful request, last real measure
+// (sample time, null when the source does not give it), last state change, last confirmation that the resource is up.
+export interface ResourceTimestamps { collectedAt: string; lastSuccessAt: string | null; lastSampleAt: string | null; lastChangeAt: string | null; lastConfirmedUpAt: string | null }
 export type ReasonCode = "not_configured" | "unreachable" | "no_data" | "unconfirmed";
 // Presented state of a resource (computed server-side, after authorization filtering).
-export type ResourceState = "operational" | "degraded" | "down" | "stopped" | "unavailable" | "unknown" | "not_configured" | "stale";
+export type ResourceState = "operational" | "degraded" | "down" | "stopped" | "maintenance" | "unavailable" | "unknown" | "not_configured" | "stale";
+// Basis of an "online" status: a live query answered now (the measure IS fresh), or a value read from Prometheus whose sample time is unknown.
+export type Freshness = "live" | "unverified";
 
 export interface HostStatus {
   id: string;
@@ -37,6 +42,9 @@ export interface HostStatus {
   dataAge?: number; // ms since last successful sync, if stale
   unavailableReason?: string;
   reasonCode?: ReasonCode;
+  freshness?: Freshness;
+  confirmed?: boolean;        // false: online but freshness not verifiable (never "fully confirmed")
+  timestamps?: ResourceTimestamps;
   state?: ResourceState;      // presented state (see engines/health/resourceState.ts)
   stateReason?: string;
   lastSeenAt?: string | null; // last time the resource was seen online
@@ -58,6 +66,9 @@ export interface ServiceStatus {
   containerName?: string;
   unavailableReason?: string;
   reasonCode?: ReasonCode;
+  freshness?: Freshness;
+  confirmed?: boolean;        // false: online but freshness not verifiable (never "fully confirmed")
+  timestamps?: ResourceTimestamps;
   state?: ResourceState;      // presented state (see engines/health/resourceState.ts)
   stateReason?: string;
   lastSeenAt?: string | null; // last time the resource was seen online

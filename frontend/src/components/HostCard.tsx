@@ -12,10 +12,10 @@ export function HostCard({ host, onClick }: { host: HostStatus; onClick?: () => 
           <div className="host-card__name">{host.name}</div>
           <div className="host-card__role">{host.role}</div>
         </div>
-        <StateBadge state={host.state} status={host.status} />
+        <StateBadge state={host.state} status={host.status} confirmed={host.confirmed} expected={host.expected} />
       </div>
 
-      {host.status !== "online" && (host.stateReason ?? host.unavailableReason) ? (
+      {(host.status !== "online" || host.confirmed === false) && (host.stateReason ?? host.unavailableReason) ? (
         <div className="text-tertiary" style={{ fontSize: 12 }}>
           {host.stateReason ?? host.unavailableReason}
           {host.lastSeenAt && <div>Dernière remontée : {new Date(host.lastSeenAt).toLocaleString("fr-FR")}</div>}

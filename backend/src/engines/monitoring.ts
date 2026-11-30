@@ -1,13 +1,14 @@
 import { type HostDef, type ServiceDef } from "../config/registry.js";
+import { db } from "../db/client.js";
 import { activeHostDefs, activeServiceDefs, dockerHostId, isExpectedStopped, getNode, containerCandidates, reconcileDiscovery } from "./infra.js";
-import { deriveState } from "./health/resourceState.js";
+import { deriveState, isDeliberate } from "./health/resourceState.js";
 import { dockerAvailable, dockerLastError, listContainers } from "../integrations/docker.js";
 import { getNodeStatus, proxmoxAvailable, proxmoxLastError } from "../integrations/proxmox.js";
 import { promInstanceFor, promMetrics, prometheusAvailable } from "../integrations/prometheus.js";
 import { truenasAvailable, truenasLastError, listPools } from "../integrations/truenas.js";
 import { getStatus as getHaStatus, homeAssistantAvailable, homeAssistantLastError } from "../integrations/homeassistant.js";
 import { eventsRepo } from "../db/repo.js";
-import type { ContainerInfo, HostStatus, ServiceStatus, Status } from "../types.js";
+import type { ContainerInfo, HostStatus, ResourceTimestamps, ServiceStatus, Status } from "../types.js";
 
 export interface Snapshot {
   hosts: HostStatus[];
@@ -57,6 +58,8 @@ async function buildHostStatusFromPrometheus(host: HostDef, reason: string): Pro
   return {
     ...base,
     status: "online",
+    // Prometheus gives a value but not WHEN it was sampled: the status is "up" at query time, the measures' age is unknown (A-17).
+    freshness: "unverified" as const,
     cpuPercent: cpu === null ? undefined : Math.round(cpu * 10) / 10,
     ramPercent: ram === null ? undefined : Math.round(ram * 10) / 10,
     tempC: temp === null ? undefined : temp,
@@ -260,7 +263,7 @@ export function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) 
   for (const h of hosts) {
     const source = `host:${h.id}`;
     const def = activeHostDefs().find((x) => x.id === h.id);
-    if (h.state === "stopped") { eventsRepo.resolveAlertsBySource(source); continue; } // voluntary stop / maintenance: never an incident
+    if (isDeliberate(h.state)) { logSuppressed(source, h.name, h.state!, h.stateReason, h.status); eventsRepo.resolveAlertsBySource(source); continue; } // voluntary stop / maintenance: never an incident
     if (def?.critical && CRITICAL_STATUSES.includes(h.status)) {
       downHostIds.add(h.id);
       const affected = services.filter((s) => s.hostId === h.id && s.critical).map((s) => s.name);
@@ -293,7 +296,7 @@ export function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) 
 
   for (const s of services) {
     const source = `service:${s.id}`;
-    if (s.state === "stopped") { eventsRepo.resolveAlertsBySource(source); continue; }
+    if (isDeliberate(s.state)) { logSuppressed(source, s.name, s.state!, s.stateReason, s.status); eventsRepo.resolveAlertsBySource(source); continue; }
     const suppressed = downHostIds.has(s.hostId) || (dockerDown && s.hostId === dockerHostId());
     if (suppressed) {
       // Already covered by the host/docker rollup alert above.
@@ -309,23 +312,47 @@ export function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) 
 }
 
 // Last time each resource was seen online (kept in memory: a restart simply starts "never seen", which is displayed as such).
-const lastSeen = new Map<string, number>();
+const lastSeen = new Map<string, number>();        // last confirmation that the resource was up
+const lastSuccess = new Map<string, number>();     // last request that returned data (online / degraded)
+const lastState = new Map<string, { state: string; at: number }>();   // last state change
 
-// Adds the presented state, the voluntary-stop flag and the last-seen date. Pure with respect to its arguments (except lastSeen bookkeeping).
-export function applyStates<T extends { id: string; status: Status; reasonCode?: any; unavailableReason?: string; dataAge?: number }>(
+// Adds the presented state, the voluntary-stop / maintenance flags and the five dates (cycle, last success, last sample, last change,
+// last confirmed up). Pure with respect to its arguments (except the in-memory bookkeeping maps).
+export function applyStates<T extends { id: string; status: Status; reasonCode?: any; unavailableReason?: string; dataAge?: number; freshness?: "live" | "unverified"; sampleAt?: string | null }>(
   items: T[], opts: { hostOf?: (x: T) => string | undefined; hostState?: Map<string, string>; now?: number } = {}
-): (T & { state: any; stateReason?: string; lastSeenAt: string | null; expected: "running" | "stopped" })[] {
+): (T & { state: any; stateReason?: string; confirmed?: boolean; timestamps: ResourceTimestamps; lastSeenAt: string | null; expected: "running" | "stopped" })[] {
   const now = opts.now ?? Date.now();
+  const iso = (n: number | undefined) => (n ? new Date(n).toISOString() : null);
   return items.map((x) => {
     if (x.status === "online") lastSeen.set(x.id, now);
+    if (x.status === "online" || x.status === "degraded" || x.status === "warning") lastSuccess.set(x.id, now);
     const node = getNode(x.id);
     const maintenance = !!node?.maintenanceUntil && new Date(node.maintenanceUntil).getTime() > now;
-    const hostStopped = !!opts.hostOf && opts.hostState?.get(opts.hostOf(x) ?? "") === "stopped";
+    const hostSt = opts.hostOf ? opts.hostState?.get(opts.hostOf(x) ?? "") : undefined;
+    const hostStopped = hostSt === "stopped" || hostSt === "maintenance";
+    const hostMaint = hostSt === "maintenance";
     const expectedStopped = isExpectedStopped(x.id, now) || hostStopped;
-    const st = deriveState({ status: x.status, reasonCode: x.reasonCode, reason: x.unavailableReason, expectedStopped, maintenance, dataAgeMs: x.dataAge });
-    const seen = lastSeen.get(x.id);
-    return { ...x, state: st.state, stateReason: hostStopped && st.state === "stopped" ? "Hôte arrêté volontairement" : st.stateReason, lastSeenAt: seen ? new Date(seen).toISOString() : null, expected: node?.expected ?? "running" };
+    const maint = maintenance || hostMaint;
+    const motif = maintenance ? `Maintenance${node?.maintenanceReason ? ` : ${node.maintenanceReason}` : ""} (jusqu'au ${new Date(node!.maintenanceUntil!).toLocaleString("fr-FR")})` : hostMaint ? "Hôte en maintenance" : undefined;
+    const st = deriveState({ status: x.status, reasonCode: x.reasonCode, reason: maint ? motif : x.unavailableReason, expectedStopped, maintenance: maint, freshness: x.status === "online" ? (x.freshness ?? "live") : undefined, dataAgeMs: x.dataAge });
+    const prev = lastState.get(x.id);
+    if (!prev || prev.state !== st.state) lastState.set(x.id, { state: st.state, at: now });
+    const timestamps: ResourceTimestamps = {
+      collectedAt: new Date(now).toISOString(), lastSuccessAt: iso(lastSuccess.get(x.id)), lastSampleAt: x.sampleAt ?? null,
+      lastChangeAt: iso(lastState.get(x.id)?.at), lastConfirmedUpAt: iso(lastSeen.get(x.id)),
+    };
+    return { ...x, state: st.state, stateReason: hostStopped && !maint ? "Hôte arrêté volontairement" : st.stateReason, confirmed: st.confirmed, timestamps,
+      lastSeenAt: timestamps.lastConfirmedUpAt, expected: node?.expected ?? "running" };
   });
+}
+
+// A deliberately absent resource raises no alert; the suppression itself stays consultable (history) with its reason.
+function logSuppressed(source: string, name: string, state: string, reason: string | undefined, status: Status) {
+  if (status === "online") return;
+  const message = `Alerte non levée pour ${name} : ${reason ?? state}`;
+  const last = db.prepare("SELECT message FROM events WHERE source = ? ORDER BY created_at DESC LIMIT 1").get(`suppressed:${source}`) as { message: string } | undefined;
+  if (last?.message === message) return;
+  eventsRepo.record({ category: "system", severity: "info", source: `suppressed:${source}`, message, metadata: { state, reason } });
 }
 
 export async function refreshSnapshot(): Promise<Snapshot> {

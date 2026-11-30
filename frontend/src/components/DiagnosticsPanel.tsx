@@ -4,7 +4,7 @@ import { InfoButton } from "./InfoButton";
 import { useToast } from "../store/toast";
 
 type CheckStatus = "ok" | "warn" | "fail" | "skipped";
-interface Check { id: string; group: "integration" | "pipeline" | "authorization" | "topology"; label: string; status: CheckStatus; detail: string; durationMs?: number }
+interface Check { id: string; group: "integration" | "pipeline" | "authorization" | "topology"; kind: "real" | "simulated"; label: string; status: CheckStatus; detail: string; durationMs?: number }
 interface Report { generatedAt: string; version: string; summary: Record<CheckStatus, number>; checks: Check[]; counts: Record<string, number> }
 
 const GROUPS: Record<Check["group"], string> = { integration: "Intégrations", pipeline: "Collecte", authorization: "Autorisations (simulation)", topology: "Topologie" };
@@ -22,7 +22,7 @@ export function DiagnosticsPanel() {
   return (
     <div className="card">
       <div className="page__header" style={{ marginBottom: 8 }}>
-        <div className="section-title">Diagnostic<InfoButton title="Diagnostic non destructif">Vérifie en lecture seule la chaîne complète : intégrations, remontée des machines et conteneurs, fraîcheur, autorisations (par simulation, sans toucher aux comptes) et cohérence de la topologie. L’export anonymisé ne contient ni nom, ni adresse, ni e-mail, ni URL, ni secret.</InfoButton></div>
+        <div className="section-title">Diagnostic<InfoButton title="Diagnostic non destructif">Vérifie en lecture seule la chaîne complète : intégrations, remontée des machines et conteneurs, fraîcheur, autorisations et cohérence de la topologie. Les contrôles « simulé » appliquent les règles d’autorisation à des droits synthétiques (aucun compte n’est touché) : ils prouvent la règle, pas le fonctionnement réel de votre infrastructure. L’export anonymisé ne contient ni nom, ni adresse, ni e-mail, ni URL, ni secret.</InfoButton></div>
         <div style={{ display: "flex", gap: 8 }}>
           <button className="btn btn--sm btn--primary" onClick={() => run.mutate()} disabled={run.isPending}>{run.isPending ? "Diagnostic en cours…" : "Lancer le diagnostic"}</button>
           <a className="btn btn--sm btn--ghost" href="/api/diagnostics/export" download>Exporter (anonymisé)</a>
@@ -42,7 +42,7 @@ export function DiagnosticsPanel() {
               <div className="row-list">
                 {items.map((c) => (
                   <div className="row" key={c.id} style={{ alignItems: "flex-start" }}>
-                    <span className="row__primary">{c.label}<div className="row__secondary">{c.detail}{c.durationMs !== undefined ? ` · ${c.durationMs} ms` : ""}</div></span>
+                    <span className="row__primary">{c.label}{c.kind === "simulated" && <span className="text-tertiary" style={{ marginLeft: 8, fontSize: 11 }} title="Calcul sur des données synthétiques : prouve la règle, pas le fonctionnement de votre infrastructure">· simulé</span>}<div className="row__secondary">{c.detail}{c.durationMs !== undefined ? ` · ${c.durationMs} ms` : ""}</div></span>
                     <strong style={{ color: MARK[c.status].color, whiteSpace: "nowrap" }}>{MARK[c.status].text}</strong>
                   </div>
                 ))}

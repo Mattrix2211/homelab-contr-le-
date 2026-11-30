@@ -2,14 +2,14 @@ import { Router } from "express";
 import { auditRepo } from "../db/repo.js";
 import { requireRole } from "../middleware/auth.js";
 import { requireFullTech } from "../engines/authz.js";
-import { anonymize, runDiagnostics, type Report } from "../engines/diagnostics.js";
+import { anonymize, integrationValues, runDiagnostics, type Report } from "../engines/diagnostics.js";
 import { getSnapshot } from "../engines/monitoring.js";
 import { listNodes } from "../engines/infra.js";
 
 export const diagnosticsRouter = Router();
 let last: Report | null = null; let lastAt = 0;
 const audit = (req: any, action: string) => auditRepo.record({ userId: req.auth.user.id, userDisplayName: req.auth.user.display_name, action, target: "diagnostics", result: "success" });
-const names = () => { const s = getSnapshot(); return [...s.hosts.map((h) => h.name), ...s.services.map((x) => x.name), ...s.containers.map((c) => c.name), ...listNodes({ includeInactive: true }).flatMap((n) => [n.name, n.address])].filter(Boolean) as string[]; };
+const names = () => { const s = getSnapshot(); return [...integrationValues(), ...s.hosts.map((h) => h.name), ...s.services.map((x) => x.name), ...s.containers.map((c) => c.name), ...listNodes({ includeInactive: true }).flatMap((n) => [n.name, n.address])].filter(Boolean) as string[]; };
 
 diagnosticsRouter.use(requireRole("admin"), requireFullTech);
 diagnosticsRouter.get("/", (_req, res) => res.json({ report: last }));
