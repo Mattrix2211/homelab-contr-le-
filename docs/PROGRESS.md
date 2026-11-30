@@ -183,3 +183,4 @@ Audit, matrice de couverture (≈ 70 exigences), inventaire des anomalies A-01�
 - **Ordre validé par le PO (2026-11-30)** : B3-02 design system → B3-03 moteur de widgets (commun Accueil + Cockpit) → B3-05 Homelab → B3-04 Finances → B3-06 → B3-07 → B3-08 → B3-09. Branche : `develop/master-dashboard`. Pièces jointes : stockage local chiffré, composant transversal (B3-08).
 - A-02 : cas du solde initial dupliqué corrigé (`35dc8c6`) ; A-04/A-05 : **ouvertes jusqu'à la recette réelle**.
 - Les trois travaux du « lot correctif suivant » (NPM/WireGuard, Zigbee2MQTT, init Grocy) restent inscrits ci-dessus ; Zigbee2MQTT est repris dans B3-05 (qualification MQTT).
+- Archive de recette visuelle : générée localement (`scripts/recette/run-local.sh`) et publiée en artefact CI (workflow `Recette visuelle`, run 3 validé) ; dispatch manuel disponible seulement après fusion du workflow dans `main`.

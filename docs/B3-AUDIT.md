@@ -218,3 +218,10 @@ Défauts trouvés *par la relecture de l'archive* et corrigés : la `Modal` part
 
 **Plan de reprise** : migration `021_infra.sql` additive (rollback = `scripts/rollback.sh` vers la sauvegarde pré-mise à jour) ; l'amorçage depuis `config/registry.ts` est idempotent et conserve les ids historiques (les droits `resource_grants` restent valides) ;
 si la topologie est jugée incorrecte, un nœud se masque/archive sans perte ; la découverte ne supprime jamais rien. Prometheus reste la source des historiques ; permissions `PVEAuditor` et agent Docker inchangés.
+
+## 14. Archive de recette visuelle — exigence permanente (état)
+- Génération reproductible : `scripts/recette/run-local.sh <label>` (simulateurs, backend, front, seed **synthétique**, capture) ; 235 captures : pages et onglets, profils administrateur/opérateur/viewer restreint/compte vide, modales, états vides/erreur/chargement, desktop 1440×900 et mobile 390×844, clair et sombre, `INDEX.md`, `MANIFEST.json` (version, commit, branche, date, route, module, profil, thème, résolution, état), `RAPPORT-RECETTE.md`, SHA-256.
+- **Publication en artefact CI** : workflow `Recette visuelle` (`recette-visuelle.yml`), validé à distance (run 3, artefact `squale-recette-visuelle`, 26 Mo, 30 jours). Déclenchement : tag `v*`, push dont le message contient `[recette]`, ou *Run workflow* — **cette dernière option n'apparaît qu'une fois le workflow présent sur la branche par défaut (`main`, non fusionnée)** ; l'intégration GitHub de cette session ne peut pas lancer de workflow (403).
+- La construction CI reproduit la construction locale (mêmes 235 captures) : reproductibilité constatée.
+- Comparatifs avant/après : dossier `comparatifs/` vide tant qu'aucune archive de même matrice n'existe ; la première comparaison sera produite à la prochaine livraison.
+- Limite : l'environnement de recette n'a ni Proxmox, ni Prometheus, ni agent Docker : les pages Homelab y montrent les états « non configuré / inconnu » et le diagnostic y signale à juste titre « Docker activé mais aucun conteneur remonté ».
