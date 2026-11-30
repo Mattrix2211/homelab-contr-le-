@@ -245,3 +245,4 @@ a.ds-chip { text-decoration: none; display: inline-flex; align-items: center; }
 .ds-recv { display: grid; grid-template-columns: minmax(100px, 1fr) 90px auto; gap: var(--space-3); align-items: end; padding: var(--space-2) 0; border-top: 1px solid var(--color-border); } .ds-recv__name { align-self: center; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .ds-recv { grid-template-columns: 1fr 1fr; } .ds-recv__name { grid-column: 1 / -1; font-weight: 600; } }
 .ds-perms { display: grid; gap: 6px; width: 100%; padding: 4px 0 8px; } .ds-perm { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; font-size: var(--fs-sm); } .ds-perm > span { color: var(--color-text-secondary); }
+.ds-perm .ds-seg { flex-wrap: wrap; overflow: visible; max-width: 100%; border-radius: 18px; } .ds-perm { min-width: 0; }
