@@ -25,7 +25,7 @@ function TaskRow({ spaceId, t, canWrite, projects }: { spaceId: string; t: OrgTa
   const due = dueInfo(t);
   const meta = [t.recurrence !== "none" ? REC[t.recurrence] : "", t.projectId ? projects.get(t.projectId) ?? "" : ""].filter(Boolean).join(" · ");
   return (
-    <div className={`ds-item${t.doneAt ? " is-done" : ""}`}>
+    <div className={`ds-item ds-item--task${t.doneAt ? " is-done" : ""}`}>
       <input type="checkbox" className="ds-check" checked={!!t.doneAt} disabled={!canWrite} aria-label={`${t.title} fait`}
         onChange={(e) => e.target.checked ? m.complete.mutate({ id: t.id, dueDate: t.dueDate }, { onSuccess: (r) => r.nextDue && push("success", `Prochaine occurrence : ${formatDay(r.nextDue)}`), onError: fail }) : m.reopen.mutate(t.id, { onError: fail })} />
       <div className="ds-item__main"><span className="ds-item__title">{t.title}</span>{meta && <span className="ds-item__meta">{meta}</span>}</div>

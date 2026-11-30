@@ -6,15 +6,16 @@ cd "$(dirname "$0")/../.."
 LABEL="${1:-beta3}"
 WORK="$(mktemp -d)"
 PIDS=()
-cleanup() { for p in "${PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done; rm -rf "$WORK"; }
+# every service runs in its own session (setsid): killing the whole process group leaves no orphan backend / vite / worker behind
+cleanup() { for p in "${PIDS[@]:-}"; do kill -- "-$p" 2>/dev/null || kill "$p" 2>/dev/null || true; done; rm -rf "$WORK"; }
 trap cleanup EXIT
 [ -f finance-worker/dist/index.js ] || (cd finance-worker && npm run build >/dev/null)
-for f in fake-food fake-caldav fake-ha; do node "scripts/demo/$f.mjs" >"$WORK/$f.log" 2>&1 & PIDS+=($!); done
-(cd backend && DB_PATH="$WORK/app.db" PORT=4000 API_RATE_LIMIT_PER_MIN=100000 FINANCE_WORKER_PATH="$PWD/../finance-worker/dist/index.js" \
+for f in fake-food fake-caldav fake-ha; do setsid node "scripts/demo/$f.mjs" >"$WORK/$f.log" 2>&1 & PIDS+=($!); done
+(cd backend && exec setsid env DB_PATH="$WORK/app.db" PORT=4000 API_RATE_LIMIT_PER_MIN=100000 FINANCE_WORKER_PATH="$PWD/../finance-worker/dist/index.js" \
   JWT_SECRET=recette-secret-recette-secret-recette ADMIN_EMAIL=admin@example.invalid ADMIN_PASSWORD=admin-pass-123 \
   GROCY_ENABLED=true GROCY_URL=http://127.0.0.1:3101 GROCY_API_KEY=grocy-key MEALIE_ENABLED=true MEALIE_URL=http://127.0.0.1:3102 MEALIE_API_TOKEN=mealie-token \
   HOMEASSISTANT_ENABLED=true HOMEASSISTANT_URL=http://127.0.0.1:3103 npx tsx src/index.ts >"$WORK/backend.log" 2>&1) & PIDS+=($!)
-(cd frontend && npx vite --port 5173 >"$WORK/vite.log" 2>&1) & PIDS+=($!)
+(cd frontend && exec setsid npx vite --port 5173 >"$WORK/vite.log" 2>&1) & PIDS+=($!)
 for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1 && break; sleep 2; done
 BASE_URL=http://127.0.0.1:4000 ADMIN_EMAIL=admin@example.invalid ADMIN_PASSWORD=admin-pass-123 node scripts/demo/seed.mjs >"$WORK/seed.log" 2>&1 || { cat "$WORK/seed.log"; exit 1; }
 export BASE_URL=http://127.0.0.1:5173 ADMIN_EMAIL=admin@example.invalid ADMIN_PASSWORD=admin-pass-123

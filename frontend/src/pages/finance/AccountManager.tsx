@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Modal } from "../../components/Modal";
 import { EmptyState } from "../../components/EmptyState";
+import { MenuButton, Segmented } from "../../ds";
 import { useAccountDuplicates, useAccountReview, useFinanceAccountsAll, useFinanceMutations } from "../../api/hooks";
 import { formatEuro, parseEuro } from "../../lib/money";
 import { useToast } from "../../store/toast";
@@ -28,10 +29,7 @@ export function NewAccountDialog({ spaceId, onClose }: { spaceId: string; onClos
       <form onSubmit={(e) => { e.preventDefault(); submit(); }} style={{ display: "grid", gap: 12 }}>
         <label className="field">Nom<input required autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
         <label className="field">Solde initial (€)<input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} /></label>
-        <div className="seg" role="group" aria-label="Type de compte">
-          <button type="button" aria-pressed={!savings} onClick={() => setSavings(false)}>Budget</button>
-          <button type="button" aria-pressed={savings} onClick={() => setSavings(true)}>Épargne</button>
-        </div>
+        <Segmented label="Type de compte" value={savings ? "savings" : "budget"} onChange={(v) => setSavings(v === "savings")} options={[{ value: "budget", label: "Budget" }, { value: "savings", label: "Épargne" }]} />
       </form>
     </Modal>
   );
@@ -53,7 +51,7 @@ export function AccountManagerDialog({ spaceId, onClose }: { spaceId: string; on
   return (
     <Modal title="Gérer les comptes" onClose={onClose} wide>
       {(dups?.duplicates.length ?? 0) > 0 && (
-        <div className="card" role="alert" style={{ borderColor: "var(--color-amber)" }}>
+        <div className="ds-review__block" role="alert" style={{ borderColor: "var(--tone-warn)", background: "var(--tint-warning)" }}>
           <strong>Doublons détectés</strong>
           {dups!.duplicates.map((g) => (
             <div key={g.name} style={{ marginTop: 8 }}>
@@ -68,24 +66,26 @@ export function AccountManagerDialog({ spaceId, onClose }: { spaceId: string; on
           <div className="text-tertiary" style={{ fontSize: 12, marginTop: 8 }}>Un doublon qui ne contient que son solde initial se supprime après revue (sans virement) ; un compte avec de vraies opérations se renomme puis se clôture.</div>
         </div>
       )}
-      {accounts.length === 0 ? <EmptyState title="Aucun compte" /> : (
-        <div className="row-list">
+      {!(action && cur) && (accounts.length === 0 ? <EmptyState title="Aucun compte" /> : (
+        <div className="ds-list">
           {accounts.map((a) => (
-            <div key={a.id} className="row" style={{ opacity: a.closed ? 0.65 : 1 }}>
-              <span className="row__primary">{a.name}{a.offbudget ? " · épargne" : ""}{a.closed ? " · clôturé" : ""}</span>
+            <div key={a.id} className="ds-item" style={{ gridTemplateColumns: "minmax(0,1fr) auto auto", opacity: a.closed ? 0.65 : 1 }}>
+              <div className="ds-item__main"><span className="ds-item__title">{a.name}</span><span className="ds-item__meta">{[a.offbudget ? "Épargne" : "Budget", a.closed ? "clôturé" : ""].filter(Boolean).join(" · ")}</span></div>
               <span className="num">{formatEuro(a.balance)}</span>
-              <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => { setAction({ kind: "rename", id: a.id }); setText(a.name); }}>Renommer</button>
-              {a.closed
-                ? <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => m.reopenAccount.mutate(a.id, { onSuccess: done("Compte rouvert"), onError: fail })}>Rouvrir</button>
-                : <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => { setAction({ kind: "close", id: a.id }); setTarget(""); }}>Clôturer</button>}
-              <button className="btn btn--sm btn--ghost" disabled={busy} onClick={() => { setAction({ kind: "delete", id: a.id }); setText(""); }}>Supprimer</button>
+              <MenuButton label={`Actions pour ${a.name}`} items={[
+                { label: "Renommer", disabled: busy, onSelect: () => { setAction({ kind: "rename", id: a.id }); setText(a.name); } },
+                a.closed ? { label: "Rouvrir", disabled: busy, onSelect: () => m.reopenAccount.mutate(a.id, { onSuccess: done("Compte rouvert"), onError: fail }) }
+                         : { label: "Clôturer", disabled: busy, onSelect: () => { setAction({ kind: "close", id: a.id }); setTarget(""); } },
+                { label: "Supprimer…", danger: true, disabled: busy, onSelect: () => { setAction({ kind: "delete", id: a.id }); setText(""); } },
+              ]} />
             </div>
           ))}
         </div>
-      )}
+      ))}
 
       {action && cur && (
-        <div className="card" style={{ display: "grid", gap: 10 }}>
+        <div style={{ display: "grid", gap: 12 }}>
+          <button className="btn btn--sm btn--ghost" style={{ justifySelf: "start" }} onClick={() => setAction(null)}>← Retour aux comptes</button>
           {action.kind === "rename" && (<>
             <label className="field">Nouveau nom<input autoFocus value={text} maxLength={80} onChange={(e) => setText(e.target.value)} /></label>
             <div className="row" style={{ justifyContent: "flex-end" }}>

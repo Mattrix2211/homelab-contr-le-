@@ -6,6 +6,8 @@ import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { installHomelabFixtures } from "./fixtures-homelab.mjs";
+import { scenarios, setBase } from "./scenarios.mjs";
+setBase(process.env.BASE_URL ?? "http://127.0.0.1:5173");
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const STAGE = arg("--stage", "after"); const OUT = resolve(arg("--out", `recette-out/prototypes-${STAGE}`));
@@ -24,7 +26,9 @@ const PAGES = [
 ];
 const r = await fetch(BASE + "/api/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(ADMIN) });
 if (r.status !== 200) throw new Error("login " + r.status);
-const [cn, ...cv] = r.headers.get("set-cookie").split(";")[0].split("=");
+const loginJson = await r.json(); const cookie = r.headers.get("set-cookie").split(";")[0];
+const [cn, ...cv] = cookie.split("=");
+const CTX = { base: BASE, cookie, csrf: loginJson.csrfToken };
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] });
 const report = [];
 for (const dev of Object.keys(DEVICES)) for (const theme of ["dark", "light"]) {
@@ -41,11 +45,23 @@ for (const dev of Object.keys(DEVICES)) for (const theme of ["dark", "light"]) {
     if (pg.tab) await p.getByRole("tab", { name: pg.tab }).click();
     if (pg.steps) await pg.steps(p);
     await p.waitForTimeout(1200);
-    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await p.evaluate((w) => document.documentElement.scrollWidth - w, DEVICES[dev].viewport.width);   // vs the DEVICE width: mobile emulation widens innerWidth with the content
     const dir = join(OUT, `${dev}-${theme}`); mkdirSync(dir, { recursive: true });
+    await p.addStyleTag({ content: ".bottom-nav{display:none!important}" });   // fixed bar would be repeated mid-page in a full-page capture
     await p.screenshot({ path: join(dir, `${pg.id}.png`), fullPage: true });
     report.push({ page: pg.id, device: dev, theme, horizontalOverflowPx: overflow });
     await p.close();
+  }
+  // before/after scenarios (modals, journeys, states)
+  for (const sc of scenarios(STAGE)) {
+    try {
+      if (sc.setup) await sc.setup(CTX);
+      const p = await ctx.newPage();
+      if (sc.fixtures) await installHomelabFixtures(p);
+      const dir = join(OUT, `${dev}-${theme}`, "scenarios"); mkdirSync(dir, { recursive: true });
+      await sc.steps(p, async (name) => { await p.screenshot({ path: join(dir, `${sc.id}-${name}.png`), fullPage: false }); report.push({ page: `${sc.id}-${name}`, device: dev, theme, horizontalOverflowPx: await p.evaluate((w) => document.documentElement.scrollWidth - w, DEVICES[dev].viewport.width) }); });
+      await p.close();
+    } catch (e) { report.push({ page: sc.id, device: dev, theme, error: String(e.message).split("\n").slice(0, 4).join(" | ") }); }
   }
   await ctx.close();
 }
