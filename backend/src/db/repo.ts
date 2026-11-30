@@ -348,6 +348,7 @@ export interface UserPreferencesRow {
   appearance: string | null;
   calendar_prefs: string | null;
   home_layout: string | null;
+  space_choice: string | null;
   cockpit_layout: string | null;
   display_settings: string | null;
   notifications_last_seen_at: string | null;
@@ -389,6 +390,12 @@ export const userPreferencesRepo = {
     db.prepare(
       `INSERT INTO user_preferences (user_id, calendar_prefs, updated_at) VALUES (?, ?, datetime('now'))
        ON CONFLICT(user_id) DO UPDATE SET calendar_prefs = excluded.calendar_prefs, updated_at = datetime('now')`
+    ).run(userId, JSON.stringify(v));
+  },
+  setSpaceChoice(userId: string, v: unknown) {
+    db.prepare(
+      `INSERT INTO user_preferences (user_id, space_choice, updated_at) VALUES (?, ?, datetime('now'))
+       ON CONFLICT(user_id) DO UPDATE SET space_choice = excluded.space_choice, updated_at = datetime('now')`
     ).run(userId, JSON.stringify(v));
   },
   setHomeLayout(userId: string, v: unknown) {

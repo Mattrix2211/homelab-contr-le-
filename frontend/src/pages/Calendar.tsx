@@ -1,5 +1,4 @@
 import { useSpacesInActiveHousehold } from "../lib/activeHousehold";
-import { SpaceSelect } from "../components/SpaceSelect";
 import { InfoButton } from "../components/InfoButton";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -11,7 +10,7 @@ import { EmptyState } from "../components/EmptyState";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { useToast } from "../store/toast";
 import { Modal } from "../components/Modal";
-import { Field, PageHeader, Segmented, Switch } from "../ds";
+import { Field, PageHeader, Segmented, SpaceSwitch, Switch, useSpacePick } from "../ds";
 
 function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean }) {
   const { data } = useCalendarAccounts(spaceId);
@@ -86,8 +85,7 @@ function ProSettings({ prefs, set }: { prefs: CalendarPrefs; set: (p: CalendarPr
 export function CalendarPage() {
   const { data: sp, isLoading } = useOrgSpaces();
   const spaces = useSpacesInActiveHousehold(sp?.spaces ?? []);
-  const [spaceId, setSpaceId] = useState<string | undefined>();
-  const space = spaces.find((s) => s.spaceId === spaceId) ?? spaces.find((s) => s.kind === "common") ?? spaces[0];
+  const { space, setSpaceId } = useSpacePick("calendrier", spaces, "common");
   const prefsQ = useCalendarPrefs();
   const setPrefs = useSetCalendarPrefs();
   const prefs = prefsQ.data ?? DEFAULT_CALENDAR_PREFS;
@@ -97,7 +95,7 @@ export function CalendarPage() {
   return (
     <div className="page">
       <PageHeader title="Calendrier" actions={<>
-        <SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />
+        <SpaceSwitch spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />
         {space && <button className="btn btn--sm btn--ghost" onClick={() => setManage(true)}>Calendriers connectés</button>}
         {space && <button className="btn btn--sm btn--ghost" aria-haspopup="dialog" onClick={() => setCustomize(true)}>Personnaliser</button>}
       </>} />

@@ -1,5 +1,4 @@
 import { useSpacesInActiveHousehold } from "../lib/activeHousehold";
-import { SpaceSelect } from "../components/SpaceSelect";
 import { InfoButton } from "../components/InfoButton";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,7 +9,7 @@ import {
 import { EmptyState } from "../components/EmptyState";
 import { formatEuro, monthBounds, monthKey, monthLabel, parseEuro, shiftMonth } from "../lib/money";
 import { useToast } from "../store/toast";
-import { PageHeader, Segmented } from "../ds";
+import { PageHeader, Segmented, SpaceSwitch, useSpacePick } from "../ds";
 import { Overview } from "./finance/Overview";
 import { Goals, Recurring, Rules, Transactions } from "./finance/Manage";
 
@@ -231,13 +230,12 @@ function ImportView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
 export function Finance() {
   const { data, isLoading } = useFinanceSpaces();
   const spaces = useSpacesInActiveHousehold(data?.spaces ?? []);
-  const [spaceId, setSpaceId] = useState<string | undefined>();
   const [tab, setTab] = useState<Tab>("overview");
-  const space = spaces.find((s) => s.spaceId === spaceId) ?? spaces.find((s) => s.kind === "private") ?? spaces[0];
+  const { space, setSpaceId } = useSpacePick("finance", spaces, "private");
 
   return (
     <div className="page">
-      <PageHeader title="Finances" actions={<SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />} />
+      <PageHeader title="Finances" actions={<SpaceSwitch spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />} />
       {!isLoading && !space && (
         <div className="card">
           <EmptyState title="Module Finances non disponible" description="Le responsable du foyer doit l’activer et vous donner accès." />

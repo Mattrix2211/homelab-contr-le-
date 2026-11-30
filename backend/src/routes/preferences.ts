@@ -83,6 +83,22 @@ preferencesRouter.put("/appearance", (req, res) => {
   res.json({ ok: true });
 });
 
+// Space the user last chose in each module (personal / common / future consolidated "global"): a UI convenience, per user and per module.
+// It grants nothing: the server still authorises every request with canAccessSpace.
+const spaceChoiceSchema = z.record(z.string().regex(/^[a-z][a-z0-9-]{0,29}$/), z.enum(["private", "common", "global"])).refine((v) => Object.keys(v).length <= 30);
+preferencesRouter.get("/space-choice", (req, res) => {
+  const prefs = userPreferencesRepo.get(req.auth!.user.id);
+  res.json({ choice: prefs?.space_choice ? JSON.parse(prefs.space_choice) : {} });
+});
+preferencesRouter.put("/space-choice", (req, res) => {
+  const parsed = spaceChoiceSchema.safeParse(req.body?.choice);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
+  const prev = userPreferencesRepo.get(req.auth!.user.id);
+  const merged = { ...(prev?.space_choice ? JSON.parse(prev.space_choice) : {}), ...parsed.data };   // one module at a time never erases the others
+  userPreferencesRepo.setSpaceChoice(req.auth!.user.id, merged);
+  res.json({ ok: true, choice: merged });
+});
+
 // Home dashboard: ordered widget list. Widget ids are opaque strings so that
 // a widget removed later does not invalidate saved layouts.
 const homeLayoutSchema = z.object({

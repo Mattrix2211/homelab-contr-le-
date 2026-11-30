@@ -120,6 +120,17 @@ describe('appearance and home layout preferences', () => {
     const alice = api(await login('alice@example.invalid'));
     const bob = api(await login('bob@example.invalid'));
     const ap = { theme: 'light', accent: '#6366f1', density: 'compact', navHidden: ['events'], navOrder: [] };
+    // space selection preference (UI only): per user and per module, merged, validated, grants nothing
+    expect((await alice.get('/preferences/space-choice')).body.choice).toEqual({});
+    expect((await alice.put('/preferences/space-choice', { choice: { finance: 'common' } })).status).toBe(200);
+    expect((await alice.put('/preferences/space-choice', { choice: { organisation: 'private' } })).status).toBe(200);
+    expect((await alice.get('/preferences/space-choice')).body.choice).toEqual({ finance: 'common', organisation: 'private' });  // second module did not erase the first
+    expect((await bob.get('/preferences/space-choice')).body.choice).toEqual({});                                                // another user: untouched
+    expect((await alice.put('/preferences/space-choice', { choice: { finance: 'everyone' } })).status).toBe(400);
+    expect((await alice.put('/preferences/space-choice', { choice: { 'Bad Module!': 'common' } })).status).toBe(400);
+    // choosing a space in the preference does not open it: authorisation stays server-side
+    const eveSpace = (db.prepare("SELECT s.id id FROM spaces s JOIN household_members m ON m.household_id = s.household_id WHERE s.kind='private' AND s.owner_user_id <> ? LIMIT 1").get(aliceId) as any)?.id;
+    if (eveSpace) expect((await alice.get(`/finance/${eveSpace}/accounts`)).status).not.toBe(200);
     expect((await alice.put('/preferences/appearance', ap)).status).toBe(200);
     expect((await alice.get('/preferences/appearance')).body.appearance).toEqual(ap);
     expect((await bob.get('/preferences/appearance')).body.appearance).toBeNull();

@@ -1054,14 +1054,6 @@ p a, .info-pop__content a, .text-secondary a { text-decoration: underline; text-
 @media (prefers-reduced-motion: reduce) { .react-grid-item { transition: none !important; } }
 
 /* ---------- Space indicator ---------- */
-.space-select__row { display: flex; align-items: center; gap: 8px; }
-.space-select__row select { flex: 1; min-width: 0; }
-.space-badge { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.space-badge--private { background: color-mix(in srgb, var(--color-amber) 18%, transparent); color: var(--color-text-primary); }
-.space-badge--common { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--color-text-primary); }
-@media (max-width: 520px) { .space-select { width: 100%; } }
-@media (pointer: coarse), (max-width: 860px) { .space-badge { min-height: 44px; } }
-.page__header .space-select { align-self: flex-end; }
 
 /* ---------- Loading / error states ---------- */
 .skeleton { display: grid; gap: 10px; padding: 6px 0; }

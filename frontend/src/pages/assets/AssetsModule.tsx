@@ -1,8 +1,7 @@
 import { useSpacesInActiveHousehold } from "../../lib/activeHousehold";
-import { SpaceSelect } from "../../components/SpaceSelect";
 import { useState } from "react";
 import { mdiPlus } from "@mdi/js";
-import { Icon, Kpi, KpiGrid, PageHeader, Switch } from "../../ds";
+import { Icon, Kpi, KpiGrid, PageHeader, SpaceSwitch, Switch, useSpacePick } from "../../ds";
 import { Modal } from "../../components/Modal";
 import { Link } from "react-router-dom";
 import { useAssetMutations, useAssetRecords, useAssetSpaces, useAssetSummary, useAssets, type Asset, type AssetKind, type AssetRecord, type AssetSpace, type AssetSummary, type DueItem } from "../../api/assets";
@@ -213,11 +212,10 @@ export function AssetsModule({ kind }: { kind: AssetKind }) {
   const cfg = KINDS[kind];
   const { data, isLoading } = useAssetSpaces(kind);
   const spaces = useSpacesInActiveHousehold(data?.spaces ?? []);
-  const [spaceId, setSpaceId] = useState<string | undefined>();
   const [openId, setOpenId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [adding, setAdding] = useState(false);
-  const space = spaces.find((s) => s.spaceId === spaceId) ?? spaces.find((s) => s.kind === "common") ?? spaces[0];
+  const { space, setSpaceId } = useSpacePick(kind, spaces, "common");
   const { data: list, isLoading: loadingList } = useAssets(space?.spaceId, kind, showArchived);
   const m = useAssetMutations(space?.spaceId ?? "");
   const { push } = useToast();
@@ -227,7 +225,7 @@ export function AssetsModule({ kind }: { kind: AssetKind }) {
     <div className="page">
       {!(space && open) && (
         <PageHeader title={cfg.title} actions={<>
-          <SpaceSelect spaces={spaces} value={space?.spaceId} onChange={(id) => { setSpaceId(id); setOpenId(null); }} />
+          <SpaceSwitch spaces={spaces} value={space?.spaceId} onChange={(id) => { setSpaceId(id); setOpenId(null); }} />
           {space?.canWrite && <button className="btn btn--primary btn--sm" onClick={() => setAdding(true)}><Icon path={mdiPlus} size={16} /> {cfg.addLabel}</button>}
         </>} />
       )}

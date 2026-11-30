@@ -1,16 +1,18 @@
 import { test, expect, type Page } from '@playwright/test';
 // B3-02 design system behaviours on a real page (Organisation, synthetic data): creation dialog instead of a permanent form,
 // first-field focus, double-submit protection, "⋯" menu keyboard + focus return, segmented control keyboard, full-screen dialog on phones.
-let posts = 0;
+let posts = 0; let puts: unknown[] = []; let saved: Record<string, string> = {};
 async function mount(page: Page) {
- posts = 0;
+ posts = 0; puts = [];
  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
  await page.routeWebSocket('**/*', s => s.close());
  const tasks = [{ id: 't1', projectId: null, title: 'Tâche fictive', notes: '', dueDate: null, priority: 1, recurrence: 'none', remindDays: 0, assigneeId: null, doneAt: null }];
  await page.route(url => url.pathname.startsWith('/api/'), async route => {
   const req = route.request(); const p = new URL(req.url()).pathname; let body: unknown = {};
   if (p === '/api/auth/me') body = { user: { id: 'u1', email: 'a@example.invalid', displayName: 'Fictif', role: 'admin', techScope: 'all' }, csrfToken: 'c' };
-  else if (p === '/api/org/spaces') body = { spaces: [{ spaceId: 's1', household: 'Foyer fictif', kind: 'common', canWrite: true }] };
+  else if (p === '/api/preferences/space-choice' && req.method() === 'PUT') { const c = req.postDataJSON().choice; puts.push(c); saved = { ...saved, ...c }; body = { ok: true, choice: saved }; }
+  else if (p === '/api/preferences/space-choice') body = { choice: saved };
+  else if (p === '/api/org/spaces') body = { spaces: [{ spaceId: 's1', household: 'Foyer fictif', kind: 'common', canWrite: true }, { spaceId: 's2', household: 'Foyer fictif', kind: 'private', canWrite: true }] };
   else if (p === '/api/org/s1/tasks' && req.method() === 'POST') { posts++; await new Promise(r => setTimeout(r, 400)); return route.fulfill({ status: 201, json: { id: 't2' } }); }
   else if (p === '/api/org/s1/tasks') body = { tasks };
   else if (p === '/api/org/s1/overview') body = { overdue: 0, today: 0, next7: 1, open: 1 };
@@ -68,4 +70,22 @@ test('phone: the dialog takes the full screen and keeps the actions reachable', 
  await expect(dlg.getByRole('button', { name: 'Annuler' })).toBeInViewport();
  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
  await ctx.close();
+});
+
+test('space selector: segmented Personnel / Commun (no drop-down, no badge), remembered per module, same on a phone', async ({ page }) => {
+ saved = {};
+ await mount(page);
+ const group = page.getByRole('radiogroup', { name: 'Espace' });
+ await expect(group.getByRole('radio')).toHaveText(['Personnel', 'Commun']);
+ await expect(page.locator('select[aria-label="Espace"]')).toHaveCount(0);
+ await expect(page.getByText('Personnel', { exact: true })).toHaveCount(1);          // the old redundant badge is gone
+ await expect(group.getByRole('radio', { name: 'Commun' })).toBeChecked();           // module default
+ await group.getByRole('radio', { name: 'Personnel' }).click();
+ await expect(group.getByRole('radio', { name: 'Personnel' })).toBeChecked();
+ await expect.poll(() => puts.length).toBe(1);
+ expect(puts[0]).toEqual({ organisation: 'private' });                               // saved for THIS module only
+ await page.reload();                                                                // the choice survives a reload
+ await expect(page.getByRole('radiogroup', { name: 'Espace' }).getByRole('radio', { name: 'Personnel' })).toBeChecked();
+ await page.setViewportSize({ width: 320, height: 700 });
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= 320)).toBe(true);
 });

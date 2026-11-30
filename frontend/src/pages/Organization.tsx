@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { mdiPlus } from "@mdi/js";
 import { useSpacesInActiveHousehold } from "../lib/activeHousehold";
-import { SpaceSelect } from "../components/SpaceSelect";
 import { useOrgMutations, useOrgOverview, useOrgProjects, useOrgSpaces, useOrgTasks, type OrgTask } from "../api/hooks";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { formatDay, formatEuro, parseEuro } from "../lib/money";
 import { useToast } from "../store/toast";
-import { Card, DateQuick, Field, FormDialog, Icon, Kpi, KpiGrid, MenuButton, PageHeader, ProgressBar, Segmented } from "../ds";
+import { Card, DateQuick, Field, FormDialog, Icon, Kpi, KpiGrid, MenuButton, PageHeader, ProgressBar, Segmented, SpaceSwitch, useSpacePick } from "../ds";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const REC: Record<string, string> = { none: "Une fois", daily: "Chaque jour", weekly: "Chaque semaine", monthly: "Chaque mois", yearly: "Chaque année" };
@@ -149,12 +148,11 @@ function Projects({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
 export function Organization() {
   const { data, isLoading } = useOrgSpaces();
   const spaces = useSpacesInActiveHousehold(data?.spaces ?? []);
-  const [spaceId, setSpaceId] = useState<string | undefined>();
   const [tab, setTab] = useState<"tasks" | "projects">("tasks");
-  const space = spaces.find((s) => s.spaceId === spaceId) ?? spaces.find((s) => s.kind === "common") ?? spaces[0];
+  const { space, setSpaceId } = useSpacePick("organisation", spaces, "common");
   return (
     <div className="page">
-      <PageHeader title="Organisation" actions={<SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />} />
+      <PageHeader title="Organisation" actions={<SpaceSwitch spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />} />
       {!isLoading && !space && <Card><div className="ds-empty"><strong>Module Organisation non disponible</strong><span>Le responsable du foyer doit l’activer et vous donner accès.</span></div></Card>}
       {space && (
         <>

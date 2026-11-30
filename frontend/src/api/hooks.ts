@@ -996,3 +996,17 @@ export function useChangePassword() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["setup"] }),
   });
 }
+
+// ---- space selection (personal / common / future consolidated view), per user and per module ----
+export type SpaceKind = "private" | "common";
+export type SpaceChoiceValue = SpaceKind | "global";
+export function useSpaceChoice() {
+  return useQuery({ queryKey: ["preferences", "space-choice"], queryFn: () => api.get<{ choice: Record<string, SpaceChoiceValue> }>("/preferences/space-choice"), staleTime: 5 * 60_000 });
+}
+export function useSetSpaceChoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { module: string; value: SpaceChoiceValue }) => api.put<{ ok: boolean; choice: Record<string, SpaceChoiceValue> }>("/preferences/space-choice", { choice: { [v.module]: v.value } }),
+    onSuccess: (r) => qc.setQueryData(["preferences", "space-choice"], { choice: r.choice }),
+  });
+}

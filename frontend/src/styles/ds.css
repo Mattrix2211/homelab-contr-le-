@@ -15,8 +15,6 @@
 .ds-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; min-height: 44px; }
 .ds-head__title { margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; }
 .ds-head__actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.space-select--inline { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; max-width: 100%; }
-.space-select--inline select { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-pill); padding: 7px 12px; color: var(--color-text-primary); font: inherit; font-size: var(--fs-sm); max-width: min(190px, 100%); min-width: 0; }
 
 /* ---- cards ---- */
 .ds-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4) var(--space-5); box-shadow: var(--shadow-card); min-width: 0; }
@@ -201,3 +199,7 @@ a.ds-chip { text-decoration: none; display: inline-flex; align-items: center; }
   .ds-item--task > span:nth-of-type(1) { grid-column: 2; grid-row: 2; flex-wrap: wrap; }
   .ds-item--task > .ds-menu { grid-column: 3; grid-row: 1; }
 }
+
+/* ---- space switch ---- */
+.ds-spaceopt { display: inline-flex; align-items: center; gap: 6px; }
+.ds-spaceselect { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-pill); padding: 7px 14px; color: var(--color-text-primary); font: inherit; font-size: var(--fs-sm); max-width: min(220px, 100%); min-width: 0; }

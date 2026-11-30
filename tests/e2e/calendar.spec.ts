@@ -56,7 +56,7 @@ test('switching space refetches that space only; no event of the previous space 
  await mockApi(page, m);
  await page.goto('/calendrier');
  await expect(card(page).getByText('Tâche commune')).toBeVisible();
- await page.getByLabel('Espace').selectOption('s2');
+ await page.getByRole('radiogroup', { name: 'Espace' }).getByRole('radio', { name: 'Personnel' }).click();
  await expect(card(page).getByText('Tâche privée')).toBeVisible();
  await expect(page.getByText('Tâche commune')).toHaveCount(0);
  expect(m.ranges.some(r => r.startsWith('s2 '))).toBe(true);
