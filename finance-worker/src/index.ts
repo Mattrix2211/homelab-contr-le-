@@ -67,11 +67,30 @@ const ops: Record<string, (p: any) => Promise<unknown>> = {
     const name = String(p.name).trim().slice(0, 80);
     // Server-side duplicate guard (ops are serialised, so two concurrent identical requests cannot both pass this check).
     const existing = (await actual.getAccounts()).find((a: any) => !a.closed && String(a.name).trim().toLowerCase() === name.toLowerCase());
-    if (existing) throw new Error(`account_exists:${existing.id}`);
+    if (existing && !p.allowDuplicate) throw new Error(`account_exists:${existing.id}`);
     const id = await actual.createAccount({ name, offbudget: !!p.offbudget }, int(p.openingBalance ?? 0));
     return { id };
   },
-  // Transactions of an account: total and "real" ones (the starting-balance entry is not a user operation).
+  // Review of an account before a correction: every entry classified, so a starting balance is never mistaken for a real operation.
+  async accountReview(p) {
+    const accounts = await actual.getAccounts();
+    const acc: any = accounts.find((a: any) => a.id === p.id);
+    if (!acc) throw new Error("account_not_found");
+    const tx: any[] = await actual.getTransactions(String(p.id), "1900-01-01", "2999-12-31");
+    const payees = new Map((await actual.getPayees()).map((x: any) => [x.id, x.name]));
+    const entries = tx.map((t) => ({
+      id: t.id, date: t.date, amount: t.amount, payee: payees.get(t.payee) ?? t.imported_payee ?? "", notes: t.notes ?? "",
+      kind: payees.get(t.payee) === STARTING ? "starting" : t.transfer_id ? "transfer" : "operation",
+    }));
+    const schedules = ((await actual.getSchedules?.().catch(() => [])) ?? []).filter((s: any) => (s._account ?? s.account) === p.id).length;
+    const others = accounts.filter((a: any) => !a.closed && a.id !== p.id && !a.offbudget);
+    const budgetTotal = (await Promise.all(others.map((a: any) => actual.getAccountBalance(a.id)))).reduce((x: number, y: number) => x + y, 0);
+    return {
+      id: acc.id, name: acc.name, offbudget: !!acc.offbudget, closed: !!acc.closed, balance: await actual.getAccountBalance(acc.id),
+      entries, schedules, startingCents: entries.filter((e) => e.kind === "starting").reduce((x, e) => x + e.amount, 0),
+      budgetTotalWithout: budgetTotal,   // what the on-budget total becomes without this account
+    };
+  },
   async accountUsage(p) {
     const tx = await actual.getTransactions(String(p.id), "1900-01-01", "2999-12-31");
     const payees = new Map((await actual.getPayees()).map((x: any) => [x.id, x.name]));
@@ -100,15 +119,18 @@ const ops: Record<string, (p: any) => Promise<unknown>> = {
     return { ok: true };
   },
   async reopenAccount(p) { await actual.reopenAccount(String(p.id)); return { ok: true }; },
-  // Permanent deletion is only for an account created by mistake: nothing but its starting balance may remain.
+  // Permanent deletion is only for an account created by mistake: nothing but starting-balance entries may remain, and the caller must
+  // echo the exact starting amount it reviewed (so a balance that changed in the meantime is never deleted blindly).
   async deleteAccount(p) {
     const tx = await actual.getTransactions(String(p.id), "1900-01-01", "2999-12-31");
     const payees = new Map((await actual.getPayees()).map((x: any) => [x.id, x.name]));
     if (tx.some((t: any) => payees.get(t.payee) !== STARTING)) throw new Error("account_has_transactions");
+    const starting = tx.reduce((x: number, t: any) => x + t.amount, 0);
+    if (starting !== int(p.startingCents ?? 0)) throw new Error("account_changed");
     const schedules = (await actual.getSchedules?.().catch(() => [])) ?? [];
     if (schedules.some((s: any) => (s._account ?? s.account) === p.id)) throw new Error("account_linked");
     await actual.deleteAccount(String(p.id));
-    return { ok: true };
+    return { ok: true, removedStartingCents: starting };
   },
   async categories() {
     const groups = await actual.getCategoryGroups();

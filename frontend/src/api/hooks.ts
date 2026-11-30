@@ -763,6 +763,15 @@ export function useFinanceAccountsAll(spaceId: string | undefined, enabled = tru
   return useQuery({ queryKey: ["finance", spaceId, "accounts-all"], enabled: !!spaceId && enabled, queryFn: () => api.get<{ accounts: (FinanceAccount & { closed: boolean })[] }>(`/finance/${spaceId}/accounts?closed=1`) });
 }
 export interface AccountDuplicateGroup { name: string; accounts: (FinanceAccount & { usage: { transactions: number; userTransactions: number; schedules: number }; links: string[] })[] }
+export interface AccountReview {
+  account: { id: string; name: string; balance: number; offbudget: boolean; closed: boolean };
+  entries: { id: string; date: string; amount: number; payee: string; kind: "starting" | "operation" | "transfer" }[];
+  operations: number; startingCents: number; links: string[]; schedules: number; eligible: boolean; reasons: string[];
+  budgetTotalBefore: number; budgetTotalAfter: number;
+}
+export function useAccountReview(spaceId: string | undefined, id: string | undefined) {
+  return useQuery({ queryKey: ["finance", spaceId, "account-review", id], enabled: !!spaceId && !!id, queryFn: () => api.get<AccountReview>(`/finance/${spaceId}/accounts/${id}/review`) });
+}
 export function useAccountDuplicates(spaceId: string | undefined) {
   return useQuery({ queryKey: ["finance", spaceId, "account-duplicates"], enabled: !!spaceId, queryFn: () => api.get<{ duplicates: AccountDuplicateGroup[] }>(`/finance/${spaceId}/accounts/duplicates`) });
 }
@@ -787,7 +796,7 @@ export function useFinanceMutations(spaceId: string) {
     updateAccount: useMutation({ mutationFn: (v: { id: string; name?: string; offbudget?: boolean }) => { const { id, ...body } = v; return api.patch(`/finance/${spaceId}/accounts/${id}`, body); }, onSuccess: refresh }),
     closeAccount: useMutation({ mutationFn: (v: { id: string; transferAccountId?: string }) => api.post(`/finance/${spaceId}/accounts/${v.id}/close`, v.transferAccountId ? { transferAccountId: v.transferAccountId } : {}), onSuccess: refresh }),
     reopenAccount: useMutation({ mutationFn: (id: string) => api.post(`/finance/${spaceId}/accounts/${id}/reopen`, {}), onSuccess: refresh }),
-    deleteAccount: useMutation({ mutationFn: (v: { id: string; confirmName: string }) => api.delete(`/finance/${spaceId}/accounts/${v.id}`, { confirmName: v.confirmName }), onSuccess: refresh }),
+    deleteAccount: useMutation({ mutationFn: (v: { id: string; confirmName: string; startingCents: number }) => api.delete(`/finance/${spaceId}/accounts/${v.id}`, { confirmName: v.confirmName, startingCents: v.startingCents }), onSuccess: refresh }),
     createCategory: useMutation({ mutationFn: (v: { group: string; name: string }) => api.post(`/finance/${spaceId}/categories`, v), onSuccess: refresh }),
     addTransaction: useMutation({
       mutationFn: (v: { accountId: string; date: string; amount: number; payee: string; categoryId: string | null }) => api.post(`/finance/${spaceId}/transactions`, v),

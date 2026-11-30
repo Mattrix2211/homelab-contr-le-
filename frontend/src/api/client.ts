@@ -83,7 +83,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   same_user: "Choisissez une autre personne",
   account_has_transactions: "Ce compte contient des opérations : clôturez-le plutôt que de le supprimer",
   account_linked: "Ce compte est utilisé par un objectif, un crédit, un échéancier ou un relevé : retirez ce lien d’abord",
-  confirmation_required: "Saisissez le nom du compte pour confirmer",
+  confirmation_required: "Confirmation incomplète : nom du compte et montant revu requis",
+  account_changed: "Le compte a changé depuis la revue : rouvrez la revue avant de supprimer",
   confirmation_mismatch: "Le nom saisi ne correspond pas",
   invalid_transfer_required: "Ce compte a un solde : choisissez le compte qui le reçoit",
 };

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Modal } from "../../components/Modal";
 import { EmptyState } from "../../components/EmptyState";
-import { useAccountDuplicates, useFinanceAccountsAll, useFinanceMutations } from "../../api/hooks";
+import { useAccountDuplicates, useAccountReview, useFinanceAccountsAll, useFinanceMutations } from "../../api/hooks";
 import { formatEuro, parseEuro } from "../../lib/money";
 import { useToast } from "../../store/toast";
 
@@ -60,12 +60,12 @@ export function AccountManagerDialog({ spaceId, onClose }: { spaceId: string; on
               « {g.name} » existe {g.accounts.length} fois :
               <ul style={{ margin: "4px 0 0 18px" }}>
                 {g.accounts.map((a) => (
-                  <li key={a.id}>{formatEuro(a.balance)} · {a.usage.userTransactions} opération(s){a.usage.userTransactions === 0 && a.links.length === 0 ? " · vide : supprimable" : a.links.length ? ` · utilisé par ${a.links.join(", ")}` : ""}</li>
+                  <li key={a.id}>{formatEuro(a.balance)} · {a.usage.userTransactions} opération(s){a.usage.userTransactions === 0 && a.links.length === 0 ? " · solde initial seul : suppression possible après revue" : a.links.length ? ` · utilisé par ${a.links.join(", ")}` : ""}</li>
                 ))}
               </ul>
             </div>
           ))}
-          <div className="text-tertiary" style={{ fontSize: 12, marginTop: 8 }}>Supprimez le doublon vide, ou renommez-le puis clôturez-le s’il contient des opérations.</div>
+          <div className="text-tertiary" style={{ fontSize: 12, marginTop: 8 }}>Un doublon qui ne contient que son solde initial se supprime après revue (sans virement) ; un compte avec de vraies opérations se renomme puis se clôture.</div>
         </div>
       )}
       {accounts.length === 0 ? <EmptyState title="Aucun compte" /> : (
@@ -105,16 +105,43 @@ export function AccountManagerDialog({ spaceId, onClose }: { spaceId: string; on
               <button className="btn btn--sm btn--primary" disabled={busy || (cur.balance !== 0 && !target)} onClick={() => m.closeAccount.mutate({ id: cur.id, transferAccountId: target || undefined }, { onSuccess: done("Compte clôturé"), onError: fail })}>Clôturer</button>
             </div>
           </>)}
-          {action.kind === "delete" && (<>
-            <div style={{ color: "var(--color-red)" }}><strong>Suppression définitive.</strong> Réservée à un compte créé par erreur (aucune opération autre que son solde initial). Pour garder l’historique, clôturez-le.</div>
-            <label className="field">Saisissez « {cur.name} » pour confirmer<input autoFocus value={text} onChange={(e) => setText(e.target.value)} /></label>
-            <div className="row" style={{ justifyContent: "flex-end" }}>
-              <button className="btn btn--sm btn--ghost" onClick={() => setAction(null)}>Annuler</button>
-              <button className="btn btn--sm btn--danger" disabled={busy || text.trim() !== cur.name.trim()} onClick={() => m.deleteAccount.mutate({ id: cur.id, confirmName: text }, { onSuccess: done("Compte supprimé"), onError: fail })}>Supprimer définitivement</button>
-            </div>
-          </>)}
+          {action.kind === "delete" && <DeletePanel spaceId={spaceId} account={cur} text={text} setText={setText} busy={busy} onCancel={() => setAction(null)}
+            onConfirm={(startingCents) => m.deleteAccount.mutate({ id: cur.id, confirmName: text, startingCents }, { onSuccess: done("Compte supprimé"), onError: fail })} />}
         </div>
       )}
     </Modal>
   );
+}
+
+// Correction of an account created by mistake: shows every entry (starting balance vs real operations), the effect on the totals and
+// asks for an explicit confirmation. Only an account holding nothing but its starting balance can be removed; otherwise: close it.
+function DeletePanel({ spaceId, account, text, setText, busy, onCancel, onConfirm }: { spaceId: string; account: { id: string; name: string }; text: string; setText: (v: string) => void; busy: boolean; onCancel: () => void; onConfirm: (startingCents: number) => void }) {
+  const { data: r, isLoading, isError } = useAccountReview(spaceId, account.id);
+  const [ack, setAck] = useState(false);
+  if (isLoading) return <div role="status">Analyse du compte…</div>;
+  if (isError || !r) return <div role="alert" style={{ color: "var(--color-red)" }}>Analyse impossible : rien n’a été modifié.</div>;
+  const KIND = { starting: "Solde initial", operation: "Opération", transfer: "Virement" } as const;
+  return (<>
+    <strong>Revue de « {account.name} » avant suppression</strong>
+    <div className="row-list">
+      {r.entries.length === 0 && <div className="row"><span className="row__primary">Aucune écriture</span></div>}
+      {r.entries.map((e) => (
+        <div key={e.id} className="row"><span className="row__primary">{KIND[e.kind]}{e.payee && e.kind !== "starting" ? ` · ${e.payee}` : ""}<div className="row__secondary">{e.date}</div></span><span className="num">{formatEuro(e.amount)}</span></div>
+      ))}
+    </div>
+    <div>Solde du budget : <strong className="num">{formatEuro(r.budgetTotalBefore)}</strong> → <strong className="num">{formatEuro(r.budgetTotalAfter)}</strong></div>
+    {!r.eligible ? (
+      <div role="alert" style={{ color: "var(--color-red)" }}>
+        Suppression impossible : {r.reasons.join(" ; ")}. Un compte contenant de vraies opérations ne se supprime jamais automatiquement : clôturez-le pour conserver son historique.
+      </div>
+    ) : (<>
+      <div style={{ color: "var(--color-red)" }}><strong>Suppression définitive.</strong> Le solde initial de {formatEuro(r.startingCents)} disparaît avec le compte ; aucun virement n’est créé.</div>
+      <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />Je confirme que ce solde initial de {formatEuro(r.startingCents)} est une duplication erronée</label>
+      <label className="field">Saisissez « {account.name} » pour confirmer<input value={text} onChange={(e) => setText(e.target.value)} /></label>
+    </>)}
+    <div className="row" style={{ justifyContent: "flex-end" }}>
+      <button className="btn btn--sm btn--ghost" onClick={onCancel}>Annuler</button>
+      {r.eligible && <button className="btn btn--sm btn--danger" disabled={busy || !ack || text.trim() !== account.name.trim()} onClick={() => onConfirm(r.startingCents)}>Supprimer définitivement</button>}
+    </div>
+  </>);
 }

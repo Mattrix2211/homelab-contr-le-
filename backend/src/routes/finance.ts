@@ -46,7 +46,8 @@ function fail(res: Response, err: unknown) {
   const exists = /^account_exists:(.+)$/.exec(message);
   if (exists) return res.status(409).json({ error: "account_exists", accountId: exists[1] });
   const status = /^(invalid_|import_failed)/.test(message) ? 400
-    : message === "account_has_transactions" || message === "account_linked" ? 409
+    : message === "account_has_transactions" || message === "account_linked" || message === "account_changed" ? 409
+    : message === "account_not_found" ? 404
     : message === "worker_timeout" ? 504 : 502;
   res.status(status).json({ error: message });
 }
@@ -131,21 +132,43 @@ financeRouter.post("/:spaceId/accounts/:accountId/reopen", guard("write"), async
   catch (e) { fail(res, e); }
 });
 
-// Permanent deletion: only an account created by mistake (nothing but its starting balance, no schedule, no link to a goal,
-// loan or asset record), and only with the exact account name typed back as confirmation.
+// Review before correcting an account created by mistake: classified entries (starting balance vs real operations vs transfers),
+// links, and the consequence on the on-budget total. Read-only.
+financeRouter.get("/:spaceId/accounts/:accountId/review", guard("read"), async (req, res) => {
+  try {
+    const r = (await engine(req, "accountReview", { id: req.params.accountId })) as any;
+    const links = accountLinks(req.params.spaceId, r.id);
+    const operations = r.entries.filter((e: any) => e.kind !== "starting").length;
+    const eligible = operations === 0 && r.schedules === 0 && links.length === 0;
+    const reasons: string[] = [];
+    if (operations > 0) reasons.push(`${operations} opération(s) réelle(s) : ne jamais supprimer, clôturer le compte`);
+    if (r.schedules > 0) reasons.push(`${r.schedules} échéancier(s) lié(s)`);
+    for (const l of links) reasons.push(`Lié à : ${l}`);
+    const onBudget = !r.offbudget && !r.closed;
+    res.json({
+      account: { id: r.id, name: r.name, balance: r.balance, offbudget: r.offbudget, closed: r.closed },
+      entries: r.entries, operations, startingCents: r.startingCents, links, schedules: r.schedules, eligible, reasons,
+      // consequence on the on-budget total: before = total including this account, after = without it
+      budgetTotalBefore: r.budgetTotalWithout + (onBudget ? r.balance : 0), budgetTotalAfter: r.budgetTotalWithout,
+    });
+  } catch (e) { fail(res, e); }
+});
+
+// Permanent deletion: only an account created by mistake (nothing but starting-balance entries, no schedule, no link), only with the
+// exact account name AND the exact starting amount that was reviewed. Real transactions are never deleted automatically.
 financeRouter.delete("/:spaceId/accounts/:accountId", guard("write"), async (req, res) => {
-  const p = z.object({ confirmName: z.string().min(1).max(80) }).safeParse(req.body);
+  const p = z.object({ confirmName: z.string().min(1).max(80), startingCents: z.number().int() }).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "confirmation_required" });
   try {
-    const accounts = (await engine(req, "accounts", { includeClosed: true })) as { id: string; name: string }[];
+    const accounts = (await engine(req, "accounts", { includeClosed: true })) as { id: string; name: string; balance: number }[];
     const acc = accounts.find((a) => a.id === req.params.accountId);
     if (!acc) return res.status(404).json({ error: "not_found" });
     if (acc.name.trim() !== p.data.confirmName.trim()) return res.status(400).json({ error: "confirmation_mismatch" });
     const links = accountLinks(req.params.spaceId, acc.id);
     if (links.length) return res.status(409).json({ error: "account_linked", links });
-    await engine(req, "deleteAccount", { id: acc.id });
-    audit(req, "finance.account.delete", { accountId: acc.id, name: acc.name });
-    res.json({ ok: true });
+    const out = (await engine(req, "deleteAccount", { id: acc.id, startingCents: p.data.startingCents })) as { removedStartingCents: number };
+    audit(req, "finance.account.delete", { accountId: acc.id, name: acc.name, balanceBeforeCents: acc.balance, removedStartingCents: out.removedStartingCents });
+    res.json({ ok: true, removedStartingCents: out.removedStartingCents });
   } catch (e) { fail(res, e); }
 });
 
