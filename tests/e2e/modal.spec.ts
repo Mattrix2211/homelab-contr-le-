@@ -14,7 +14,7 @@ test('household rename dialog opens, stays open, and closes on Cancel, Escape an
   await route.fulfill({ json: body });
  });
  await page.goto('/foyer');
- const open = () => page.getByRole('button', { name: 'Renommer', exact: true }).click();
+ const open = async () => { await page.getByRole('button', { name: 'Actions pour le foyer Foyer fictif' }).click(); await page.getByRole('menuitem', { name: 'Renommer' }).click(); };
  await open();
  const dlg = page.getByRole('dialog', { name: 'Renommer le foyer' });
  await expect(dlg).toBeVisible();

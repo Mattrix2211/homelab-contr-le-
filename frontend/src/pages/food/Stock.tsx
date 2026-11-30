@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Segmented } from "../../ds";
 import { useFoodMutations, useFoodShopping, useFoodStock, type StockItem } from "../../api/hooks";
 import { EmptyState, ErrorState, Skeleton } from "../../components/EmptyState";
 import { formatDay } from "../../lib/money";
@@ -60,11 +61,9 @@ export function Stock({ h, canWrite }: { h: string; canWrite: boolean }) {
   const counts = { soon: data?.items.filter((i) => i.status === "due_soon" || i.status === "overdue").length ?? 0, low: data?.items.filter((i) => i.status === "low" || i.status === "out").length ?? 0 };
   return (
     <div className="card">
-      <div className="page__header" style={{ marginBottom: 8 }}>
-        <div className="section-title">Stock · {data?.items.length ?? 0} produits</div>
-        <div className="seg" role="group" aria-label="Filtre">
-          {FILTERS.map(([id, label]) => <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}{id === "soon" && counts.soon ? ` (${counts.soon})` : id === "low" && counts.low ? ` (${counts.low})` : ""}</button>)}
-        </div>
+      <div className="ds-card__head">
+        <h2 className="ds-card__title">Stock · {data?.items.length ?? 0} produits</h2>
+        <Segmented label="Filtre" size="sm" value={filter} onChange={setFilter} options={FILTERS.map(([value, label]) => ({ value, label, count: value === "soon" ? counts.soon || undefined : value === "low" ? counts.low || undefined : undefined }))} />
       </div>
       <label className="field" style={{ marginBottom: 12 }}>Rechercher<input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Produit…" /></label>
       {isLoading ? <Skeleton rows={6} /> : isError ? <ErrorState onRetry={() => refetch()} /> : items.length === 0 ? <EmptyState title="Aucun produit" description="Ajustez le filtre, ou ajoutez des produits via le scanner ou la réception des courses." /> : (

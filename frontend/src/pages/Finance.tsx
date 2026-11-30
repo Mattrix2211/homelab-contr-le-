@@ -9,7 +9,8 @@ import {
 import { EmptyState } from "../components/EmptyState";
 import { formatEuro, monthBounds, monthKey, monthLabel, parseEuro, shiftMonth } from "../lib/money";
 import { useToast } from "../store/toast";
-import { PageHeader, Segmented, SpaceSwitch, useSpacePick } from "../ds";
+import { mdiChevronLeft, mdiChevronRight, mdiPlus } from "@mdi/js";
+import { Card, Field, FormDialog, Icon, IconButton, Kpi, KpiGrid, PageHeader, Segmented, SpaceSwitch, useSpacePick } from "../ds";
 import { Overview } from "./finance/Overview";
 import { Goals, Recurring, Rules, Transactions } from "./finance/Manage";
 
@@ -20,9 +21,9 @@ const tone = (c: number) => (c < 0 ? "var(--color-red)" : c > 0 ? "var(--color-g
 function MonthNav({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <button className="btn btn--sm btn--ghost" aria-label="Mois précédent" onClick={() => onChange(shiftMonth(month, -1))}>‹</button>
-      <span style={{ minWidth: 130, textAlign: "center", textTransform: "capitalize" }}>{monthLabel(month)}</span>
-      <button className="btn btn--sm btn--ghost" aria-label="Mois suivant" onClick={() => onChange(shiftMonth(month, 1))}>›</button>
+      <IconButton path={mdiChevronLeft} label="Mois précédent" onClick={() => onChange(shiftMonth(month, -1))} />
+      <span style={{ minWidth: 120, textAlign: "center", textTransform: "capitalize", fontWeight: 600 }}>{monthLabel(month)}</span>
+      <IconButton path={mdiChevronRight} label="Mois suivant" onClick={() => onChange(shiftMonth(month, 1))} />
     </div>
   );
 }
@@ -43,18 +44,18 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
   const [name, setName] = useState("");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const fail = (e: unknown) => push("error", e instanceof Error ? e.message : "Action impossible");
+  const [catDlg, setCatDlg] = useState(false);
   return (
-    <div className="card">
-      <div className="page__header" style={{ marginBottom: 8 }}>
-        <div className="section-title">Budget<InfoButton title="Méthode de calcul">« Dépensé » inclut les dépenses non catégorisées ; soldes initiaux et virements sont exclus.</InfoButton></div>
-        <MonthNav month={month} onChange={setMonth} />
-      </div>
+    <Card title={<>Budget<InfoButton title="Méthode de calcul">« Dépensé » inclut les dépenses non catégorisées ; soldes initiaux et virements sont exclus.</InfoButton></>}
+      actions={<><MonthNav month={month} onChange={setMonth} />{canWrite && <button className="btn btn--sm btn--ghost" onClick={() => setCatDlg(true)}><Icon path={mdiPlus} size={16} /> Catégorie</button>}</>}>
       {data && cur && (
-        <div className="stat-row" style={{ marginBottom: 16 }}>
-          <div><div className="stat" style={{ color: "var(--color-green-tech)" }}>{formatEuro(cur.income)}</div><div className="stat__label">revenus du mois</div></div>
-          <div><div className="stat">{formatEuro(Math.abs(data.totalBudgeted))}</div><div className="stat__label">budgété</div></div>
-          <div><div className="stat" style={{ color: "var(--color-red)" }}>{formatEuro(cur.expenses)}</div><div className="stat__label">dépensé{cur.expensesUncategorized > 0 ? ` (dont ${formatEuro(cur.expensesUncategorized)} non catégorisé)` : ""}</div></div>
-          <div><div className="stat" style={{ color: tone(remaining) }}>{formatEuro(remaining)}</div><div className="stat__label">reste du budget{unallocated !== 0 ? ` · ${unallocated > 0 ? "non affecté" : "sur-affecté"} ${formatEuro(Math.abs(unallocated))}` : ""}</div></div>
+        <div style={{ marginBottom: 16 }}>
+          <KpiGrid cols={4}>
+            <Kpi label="Revenus du mois" value={formatEuro(cur.income)} tone="ok" />
+            <Kpi label="Budgété" value={formatEuro(Math.abs(data.totalBudgeted))} />
+            <Kpi label="Dépensé" value={formatEuro(cur.expenses)} tone="crit" sub={cur.expensesUncategorized > 0 ? `dont ${formatEuro(cur.expensesUncategorized)} non catégorisé` : undefined} />
+            <Kpi label="Reste du budget" value={formatEuro(remaining)} tone={remaining < 0 ? "crit" : remaining > 0 ? "ok" : undefined} sub={unallocated !== 0 ? `${unallocated > 0 ? "non affecté" : "sur-affecté"} ${formatEuro(Math.abs(unallocated))}` : undefined} />
+          </KpiGrid>
         </div>
       )}
       {data?.groups.map((g) => (
@@ -89,21 +90,15 @@ function BudgetView({ spaceId, canWrite }: { spaceId: string; canWrite: boolean 
           </div>
         </div>
       ))}
-      {canWrite && (
-        <form
-          style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            m.createCategory.mutate({ group, name }, { onSuccess: () => setName(""), onError: fail });
-          }}
-        >
-          <label className="field">Groupe<input required list="groups" value={group} onChange={(e) => setGroup(e.target.value)} maxLength={60} />
-            <datalist id="groups">{data?.groups.map((g) => <option key={g.id} value={g.name} />)}</datalist></label>
-          <label className="field">Nouvelle catégorie<input required value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></label>
-          <button className="btn btn--sm btn--ghost" type="submit" style={{ alignSelf: "end" }}>Ajouter la catégorie</button>
-        </form>
+      {catDlg && (
+        <FormDialog title="Nouvelle catégorie" submitLabel="Ajouter" disabled={!group.trim() || !name.trim()} onClose={() => setCatDlg(false)}
+          onSubmit={() => m.createCategory.mutateAsync({ group: group.trim(), name: name.trim() }).then(() => { setName(""); setCatDlg(false); }, fail)}>
+          <Field label="Groupe"><input required list="groups" value={group} onChange={(e) => setGroup(e.target.value)} maxLength={60} />
+            <datalist id="groups">{data?.groups.map((g) => <option key={g.id} value={g.name} />)}</datalist></Field>
+          <Field label="Nom de la catégorie"><input required value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></Field>
+        </FormDialog>
       )}
-    </div>
+    </Card>
   );
 }
 

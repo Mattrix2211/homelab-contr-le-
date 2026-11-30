@@ -4,6 +4,7 @@ import { idemKey, useFoodMutations, useFoodShopping, useFoodStock, type Shopping
 import { EmptyState } from "../../components/EmptyState";
 import { useToast } from "../../store/toast";
 import { fmtAmount } from "./Stock";
+import { DateQuick, Field, FormDialog } from "../../ds";
 
 export function Shopping({ h, canWrite }: { h: string; canWrite: boolean }) {
   const { data } = useFoodShopping(h);
@@ -62,33 +63,22 @@ export function Shopping({ h, canWrite }: { h: string; canWrite: boolean }) {
         )}
       </div>
       {receipt && (
-        <div className="overlay" onClick={() => setReceipt(null)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="receipt-title" className="modal" style={{ maxWidth: 560, width: "94vw" }} onClick={(e) => e.stopPropagation()}>
-            <div id="receipt-title" className="modal__title">Réceptionner les courses</div>
-            <div className="modal__body">
-              <p style={{ marginBottom: 10 }}>{receivable.length} article(s) entrent en stock, une seule fois même en cas de nouvel essai. Ajustez les quantités achetées si besoin.</p>
-              <div style={{ maxHeight: "45vh", overflow: "auto", display: "grid", gap: 8 }}>
-                {receivable.map((i) => (
-                  <div key={i.id} style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
-                    <span style={{ flex: 1, minWidth: 120 }}>{i.name}</span>
-                    <label className="field" style={{ width: 80 }}>Qté<input inputMode="decimal" value={receipt.lines[i.id].amount} onChange={(e) => setReceipt({ ...receipt, lines: { ...receipt.lines, [i.id]: { ...receipt.lines[i.id], amount: e.target.value } } })} /></label>
-                    <label className="field">Date limite<input type="date" value={receipt.lines[i.id].bestBefore} onChange={(e) => setReceipt({ ...receipt, lines: { ...receipt.lines, [i.id]: { ...receipt.lines[i.id], bestBefore: e.target.value } } })} /></label>
-                  </div>
-                ))}
+        <FormDialog title="Réceptionner les courses" submitLabel="Ajouter au stock" wide onClose={() => setReceipt(null)}
+          onSubmit={() => m.receive.mutateAsync({
+            receiptId: receipt.id,
+            lines: receivable.map((i) => ({ itemId: i.id, amount: Number(receipt.lines[i.id].amount.replace(",", ".")) || i.amount, bestBefore: receipt.lines[i.id].bestBefore || undefined })),
+          }).then((r) => { if (r.failed.length === 0) { setReceipt(null); push("success", `${r.received} article(s) ajouté(s) au stock`); } else push("error", `${r.failed.length} ligne(s) en échec : réessayez, les autres ne seront pas recomptées`); }, fail)}>
+          <p className="ds-note" style={{ margin: 0 }}>{receivable.length} article(s) entrent en stock, une seule fois même en cas de nouvel essai. Ajustez les quantités achetées si besoin.</p>
+          <div style={{ display: "grid", gap: 10 }}>
+            {receivable.map((i) => (
+              <div key={i.id} className="ds-recv">
+                <span className="ds-recv__name">{i.name}</span>
+                <Field label="Quantité"><input inputMode="decimal" value={receipt.lines[i.id].amount} onChange={(e) => setReceipt({ ...receipt, lines: { ...receipt.lines, [i.id]: { ...receipt.lines[i.id], amount: e.target.value } } })} /></Field>
+                <Field label="Date limite" group><DateQuick label={`Date limite de ${i.name}`} value={receipt.lines[i.id].bestBefore} onChange={(v) => setReceipt({ ...receipt, lines: { ...receipt.lines, [i.id]: { ...receipt.lines[i.id], bestBefore: v } } })} /></Field>
               </div>
-            </div>
-            <div className="modal__actions">
-              <button className="btn btn--ghost" onClick={() => setReceipt(null)} disabled={m.receive.isPending}>Annuler</button>
-              <button className="btn btn--primary" disabled={m.receive.isPending} onClick={() => m.receive.mutate({
-                receiptId: receipt.id,
-                lines: receivable.map((i) => ({ itemId: i.id, amount: Number(receipt.lines[i.id].amount.replace(",", ".")) || i.amount, bestBefore: receipt.lines[i.id].bestBefore || undefined })),
-              }, {
-                onSuccess: (r) => { if (r.failed.length === 0) { setReceipt(null); push("success", `${r.received} article(s) ajouté(s) au stock`); } else push("error", `${r.failed.length} ligne(s) en échec : réessayez, les autres ne seront pas recomptées`); },
-                onError: fail,
-              })}>{m.receive.isPending ? "En cours…" : "Ajouter au stock"}</button>
-            </div>
+            ))}
           </div>
-        </div>
+        </FormDialog>
       )}
     </>
   );

@@ -1,4 +1,6 @@
-import { PageHeader } from "../ds";
+import { mdiPlus } from "@mdi/js";
+import { Field, FormDialog, Icon, MenuButton, PageHeader, Segmented, Switch } from "../ds";
+import { ConfirmModal } from "../components/ConfirmModal";
 import { InfoButton } from "../components/InfoButton";
 import { useState } from "react";
 import { useHouseholdMembers, useHouseholdMutations, useHouseholds } from "../api/hooks";
@@ -17,13 +19,15 @@ function Members({ household }: { household: HouseholdInfo }) {
   const m = useHouseholdMutations(household.id);
   const { push } = useToast();
   const [email, setEmail] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [removeMember, setRemoveMember] = useState<{ id: string; name: string } | null>(null);
   const owner = household.role === "owner";
   const enabledModules = household.modules.filter((x) => x.enabled);
   const fail = (e: unknown) => push("error", e instanceof Error ? e.message : "Action impossible");
 
   return (
     <div className="card">
-      <div className="section-title" style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}><span>Membres</span><InfoButton title="Espaces privé et commun">Chaque membre dispose d’un espace personnel privé : personne d’autre, pas même un administrateur technique, n’y accède. L’espace commun est partagé selon les accès de chaque membre.</InfoButton>{owner && (data?.members.length ?? 0) > 1 && <button className="btn btn--sm btn--ghost" style={{ marginLeft: "auto" }} onClick={() => setTransfer(true)}>Transférer la propriété</button>}</div>
+      <div className="section-title" style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}><span>Membres</span><InfoButton title="Espaces privé et commun">Chaque membre dispose d’un espace personnel privé : personne d’autre, pas même un administrateur technique, n’y accède. L’espace commun est partagé selon les accès de chaque membre.</InfoButton><span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>{owner && (data?.members.length ?? 0) > 1 && <button className="btn btn--sm btn--ghost" onClick={() => setTransfer(true)}>Transférer la propriété</button>}{owner && <button className="btn btn--sm btn--primary" onClick={() => setAddOpen(true)}><Icon path={mdiPlus} size={16} /> Membre</button>}</span></div>
       <div className="row-list">
         {data?.members.map((member) => (
           <div className="row" key={member.id} style={{ flexWrap: "wrap", gap: 8 }}>
@@ -31,46 +35,35 @@ function Members({ household }: { household: HouseholdInfo }) {
               {member.displayName}
               <div className="row__secondary">{member.role === "owner" ? "Responsable du foyer" : "Membre"}{member.email ? ` · ${member.email}` : ""}</div>
             </span>
-            {owner && member.permissions && enabledModules.map((mod) => (
-              <label key={mod.id} className="field" style={{ fontSize: 12 }}>
-                {mod.label}
-                <select
-                  value={member.permissions![mod.id] ?? "none"}
-                  onChange={(e) => m.setPermission.mutate({ userId: member.id, moduleId: mod.id, level: e.target.value as "none" | "read" | "write" }, { onError: fail })}
-                >
-                  <option value="none">Aucun accès</option>
-                  <option value="read">Lecture</option>
-                  <option value="write">Lecture et écriture</option>
-                </select>
-              </label>
-            ))}
-            {owner && member.id !== user?.id && (
-              <button className="btn btn--sm btn--ghost" disabled={m.setRole.isPending} onClick={() => m.setRole.mutate({ userId: member.id, role: member.role === "owner" ? "member" : "owner" }, { onError: fail })}>
-                {member.role === "owner" ? "Retirer la co-responsabilité" : "Copropriétaire"}
-              </button>
+            {owner && member.permissions && (
+              <div className="ds-perms">
+                {enabledModules.map((mod) => (
+                  <div key={mod.id} className="ds-perm">
+                    <span>{mod.label}</span>
+                    <Segmented size="sm" label={`Accès de ${member.displayName} à ${mod.label}`} value={member.permissions![mod.id] ?? "none"}
+                      onChange={(level) => m.setPermission.mutate({ userId: member.id, moduleId: mod.id, level }, { onError: fail })}
+                      options={[{ value: "none", label: "Aucun" }, { value: "read", label: "Lecture" }, { value: "write", label: "Écriture" }] as { value: "none" | "read" | "write"; label: string }[]} />
+                  </div>
+                ))}
+              </div>
             )}
             {owner && (
-              <button className="btn btn--sm btn--ghost" onClick={() => m.removeMember.mutate(member.id, { onError: fail })}>Retirer</button>
+              <MenuButton label={`Actions pour ${member.displayName}`} items={[
+                ...(member.id !== user?.id ? [{ label: member.role === "owner" ? "Retirer la co-responsabilité" : "Nommer copropriétaire", disabled: m.setRole.isPending, onSelect: () => m.setRole.mutate({ userId: member.id, role: member.role === "owner" ? "member" : "owner" }, { onError: fail }) }] : []),
+                { label: "Retirer du foyer…", danger: true, onSelect: () => setRemoveMember({ id: member.id, name: member.displayName }) },
+              ]} />
             )}
           </div>
         ))}
       </div>
       {transfer && user && data && <TransferDialog household={household} members={data.members} selfId={user.id} onClose={() => setTransfer(false)} />}
-      {owner && (
-        <form
-          style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            m.addMember.mutate(email, { onSuccess: () => { setEmail(""); push("success", "Membre ajouté"); }, onError: fail });
-          }}
-        >
-          <label className="field" style={{ flex: 1, minWidth: 220 }}>
-            Ajouter un membre (e-mail d’un compte existant)
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Ajouter</button>
-        </form>
+      {addOpen && (
+        <FormDialog title="Ajouter un membre" submitLabel="Ajouter" disabled={!email} onClose={() => setAddOpen(false)}
+          onSubmit={() => m.addMember.mutateAsync(email).then(() => { setEmail(""); setAddOpen(false); push("success", "Membre ajouté"); }, fail)}>
+          <Field label="E-mail d’un compte existant"><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></Field>
+        </FormDialog>
       )}
+      {removeMember && <ConfirmModal title="Retirer ce membre ?" body={`${removeMember.name} perdra l’accès aux espaces communs du foyer. Son espace personnel reste privé.`} confirmLabel="Retirer" critical onCancel={() => setRemoveMember(null)} onConfirm={() => m.removeMember.mutate(removeMember.id, { onSuccess: () => setRemoveMember(null), onError: fail })} />}
     </div>
   );
 }
@@ -125,29 +118,17 @@ function HouseholdSection({ household }: { household: HouseholdInfo }) {
       <div className="card">
         <div className="section-title" style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
           <span>{household.name} · modules</span>
-          {owner && <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-            <button className="btn btn--sm btn--ghost" onClick={() => setDialog("rename")}>Renommer</button>
-            <button className="btn btn--sm btn--ghost" onClick={() => setDialog("delete")}>Supprimer</button>
-          </span>}
+          {owner && <span style={{ marginLeft: "auto" }}><MenuButton label={`Actions pour le foyer ${household.name}`} items={[{ label: "Renommer", onSelect: () => setDialog("rename") }, { label: "Supprimer…", danger: true, onSelect: () => setDialog("delete") }]} /></span>}
         </div>
         {dialog === "rename" && <RenameHouseholdDialog household={household} onClose={() => setDialog(null)} />}
         {dialog === "delete" && <DeleteHouseholdDialog household={household} onClose={() => setDialog(null)} />}
-        <div className="row-list">
+        <div className="ds-list">
           {household.modules.map((mod) => (
-            <div className="row" key={mod.id}>
-              <label className="row__primary" style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <input
-                  type="checkbox"
-                  checked={mod.enabled}
-                  disabled={!owner || !mod.implemented}
-                  onChange={(e) => m.setModule.mutate({ moduleId: mod.id, enabled: e.target.checked }, { onError: (err) => push("error", err instanceof Error ? err.message : "Impossible") })}
-                />
-                <span>
-                  {mod.label}
-                  <div className="row__secondary">{mod.description}</div>
-                </span>
-              </label>
-              {!mod.implemented && <span className="text-tertiary" style={{ fontSize: 12 }}>Bientôt disponible</span>}
+            <div className="ds-item" key={mod.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+              <div className="ds-item__main"><span className="ds-item__title">{mod.label}</span><span className="ds-item__meta">{mod.description}</span></div>
+              {mod.implemented
+                ? <Switch checked={mod.enabled} disabled={!owner} label={`${mod.enabled ? "Désactiver" : "Activer"} le module ${mod.label}`} onChange={(v) => m.setModule.mutate({ moduleId: mod.id, enabled: v }, { onError: (err) => push("error", err instanceof Error ? err.message : "Impossible") })} />
+                : <span className="ds-pill">Bientôt disponible</span>}
             </div>
           ))}
         </div>
