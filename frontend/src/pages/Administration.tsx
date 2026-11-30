@@ -104,7 +104,7 @@ function AutomationRulesPanel() {
               <option value="host_down">Machine arrêtée</option>
             </select>
             <input
-              placeholder="id de la cible du déclencheur (ex. frigate, m83)"
+              placeholder="Identifiant de la cible du déclencheur"
               value={triggerTarget}
               onChange={(e) => setTriggerTarget(e.target.value)}
               style={inputStyle}

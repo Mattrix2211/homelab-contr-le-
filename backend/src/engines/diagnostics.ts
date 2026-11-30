@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { env } from "../config/env.js";
 import { INTEGRATIONS } from "../integrations/catalog.js";
 import { promMetrics, prometheusAvailable } from "../integrations/prometheus.js";
+import { probeDocker, type ProbeStage } from "../integrations/docker.js";
 import { listGuests, proxmoxAvailable } from "../integrations/proxmox.js";
 import { db } from "../db/client.js";
 import { getSnapshot } from "./monitoring.js";
@@ -16,7 +17,7 @@ export type CheckStatus = "ok" | "warn" | "fail" | "skipped";
 // kind: "real" = a request / a read of the real system now; "simulated" = a computation on synthetic data (e.g. authorisation filters
 // applied to synthetic grants). A simulation proves the rule, never that the real infrastructure answers.
 export interface Check { id: string; group: "integration" | "pipeline" | "authorization" | "topology"; kind: "real" | "simulated"; label: string; status: CheckStatus; detail: string; durationMs?: number }
-export interface Report { generatedAt: string; version: string; summary: Record<CheckStatus, number>; checks: Check[]; counts: Record<string, number>; states: Record<string, number> }
+export interface Report { generatedAt: string; version: string; overall: "ok" | "warn" | "fail"; summary: Record<CheckStatus, number>; checks: Check[]; counts: Record<string, number>; states: Record<string, number> }
 
 const timed = async <T>(fn: () => Promise<T>): Promise<[T | undefined, number, string | null]> => {
   const t = Date.now();
@@ -46,9 +47,21 @@ export async function runDiagnostics(now = Date.now()): Promise<Report> {
   const total = snap.hosts.length + snap.services.length;
   push({ id: "pipe:content", group: "pipeline", label: "Ressources remontées", status: total === 0 ? "fail" : (states.operational ?? 0) === 0 ? "warn" : "ok",
     detail: total === 0 ? "Aucune machine ni service remonté" : `${snap.hosts.length} machine(s), ${snap.services.length} service(s), ${snap.containers.length} conteneur(s) — ${Object.entries(states).map(([k, v]) => `${v} ${k}`).join(", ")}` });
-  const dockerOn = (env as any).docker?.enabled;
-  push({ id: "pipe:docker", group: "pipeline", label: "Conteneurs Docker (agent isolé)", status: !dockerOn ? "skipped" : snap.containers.length > 0 ? "ok" : "fail",
-    detail: !dockerOn ? "Désactivé" : snap.containers.length > 0 ? `${snap.containers.length} conteneur(s) visible(s)` : "Connecté mais aucun conteneur remonté (périmètre de l'agent ? agent arrêté ?)" });
+  // Docker chain, one question per check: reach the agent → accept our key → engine answers → containers reported → collection uses them.
+  if (!(env as any).docker?.enabled) {
+    for (const [id, label] of [["connect", "Agent Docker : joignable"], ["auth", "Agent Docker : authentification"], ["engine", "Moteur Docker : répond via l'agent"], ["containers", "Conteneurs remontés par l'agent"], ["usable", "Conteneurs exploitables dans Squale"]])
+      push({ id: `docker:${id}`, group: "pipeline", label, status: "skipped", detail: "Désactivé" });
+  } else {
+    const pr = await probeDocker();
+    const st = (x: ProbeStage): CheckStatus => (x === "ok" ? "ok" : x === "fail" ? "fail" : "skipped");
+    push({ id: "docker:connect", group: "pipeline", label: "Agent Docker : joignable", status: st(pr.connectivity.status), detail: pr.connectivity.detail });
+    push({ id: "docker:auth", group: "pipeline", label: "Agent Docker : authentification", status: st(pr.auth.status), detail: pr.auth.detail });
+    push({ id: "docker:engine", group: "pipeline", label: "Moteur Docker : répond via l'agent", status: st(pr.engine.status), detail: pr.engine.detail });
+    push({ id: "docker:containers", group: "pipeline", label: "Conteneurs remontés par l'agent", status: st(pr.containers.status), detail: pr.containers.detail });
+    const upstream = pr.containers.status === "ok";
+    push({ id: "docker:usable", group: "pipeline", label: "Conteneurs exploitables dans Squale", status: !upstream ? "skipped" : snap.containers.length > 0 ? "ok" : "fail",
+      detail: !upstream ? "Non vérifié : l'agent ne remonte aucun conteneur" : snap.containers.length > 0 ? `${snap.containers.length} conteneur(s) dans la collecte` : "L'agent remonte des conteneurs mais la collecte n'en contient aucun (attendre un cycle ou vérifier les droits)" });
+  }
   const hostsNoData = snap.hosts.filter((h) => (h as any).state === "not_configured" || (h as any).state === "unknown").length;
   push({ id: "pipe:hosts", group: "pipeline", label: "Machines avec des données exploitables", status: snap.hosts.length === 0 ? "fail" : hostsNoData === snap.hosts.length ? "warn" : "ok",
     detail: `${snap.hosts.length - hostsNoData}/${snap.hosts.length} avec un état connu` });
@@ -97,7 +110,9 @@ export async function runDiagnostics(now = Date.now()): Promise<Report> {
   const migrations = (db.prepare("SELECT COUNT(*) n FROM _migrations").get() as { n: number }).n;
   const summary = { ok: 0, warn: 0, fail: 0, skipped: 0 } as Record<CheckStatus, number>;
   for (const c of checks) summary[c.status]++;
-  return { generatedAt: new Date(now).toISOString(), version: VERSION, summary, checks, states,
+  // The global verdict reflects ALL checks of the same run: any failure → fail, otherwise any warning → warn.
+  const overall: Report["overall"] = summary.fail > 0 ? "fail" : summary.warn > 0 ? "warn" : "ok";
+  return { generatedAt: new Date(now).toISOString(), version: VERSION, overall, summary, checks, states,
     counts: { hosts: snap.hosts.length, services: snap.services.length, containers: snap.containers.length, nodes: nodes.length, proposals, migrations } };
 }
 
@@ -137,7 +152,7 @@ export function anonymize(report: Report, names: string[]): Record<string, unkno
   const pseudo = (kind: string, s: string) => `${kind}-${createHash("sha256").update(s).digest("hex").slice(0, 6)}`;
   return {
     note: "Diagnostic anonymisé : aucun nom, adresse, e-mail, URL ni secret. Les libellés d'intégration sont ceux du catalogue.",
-    generatedAt: report.generatedAt, version: report.version, summary: report.summary, counts: report.counts, states: report.states,
+    generatedAt: report.generatedAt, version: report.version, overall: report.overall, summary: report.summary, counts: report.counts, states: report.states,
     checks: report.checks.map((c) => ({ id: c.id, group: c.group, kind: c.kind, label: c.group === "integration" ? c.label : scrub(c.label, names), status: c.status, detail: scrub(c.detail, names), durationMs: c.durationMs })),
     topology: listNodes({ includeInactive: true }).map((n) => ({ ref: pseudo("node", n.id), type: n.type, kind: n.kind, review: n.review, source: n.source, expected: n.expected })),
     resources: [...getSnapshot().hosts, ...getSnapshot().services].map((r) => ({ ref: pseudo("res", r.id), state: (r as any).state ?? "unknown", reasonCode: (r as any).reasonCode ?? null, hasLastSeen: !!(r as any).lastSeenAt })),

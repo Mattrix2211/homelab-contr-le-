@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  useHost,
+  useHosts,
   usePools,
   useDatasets,
   useDisks,
@@ -201,7 +201,7 @@ function BackupsPanel() {
 }
 
 export function Storage() {
-  const { data: hostData, isLoading: hostLoading } = useHost("m710q");
+  const { data: hostsData, isLoading: hostLoading } = useHosts();
   const { data: available } = useTruenasAvailable();
   const { data: poolsData } = usePools();
   const { data: datasetsData } = useDatasets();
@@ -209,7 +209,7 @@ export function Storage() {
   const runScrub = useRunScrub();
   const { push } = useToast();
 
-  const host = hostData?.host;
+  const storageHosts = (hostsData?.hosts ?? []).filter((h) => h.kind === "truenas");
   const pools = poolsData?.pools ?? [];
   const datasets = datasetsData?.datasets ?? [];
   const disks = disksData?.disks ?? [];
@@ -225,9 +225,9 @@ export function Storage() {
 
       {hostLoading ? (
         <SkeletonGrid count={1} />
-      ) : host ? (
+      ) : storageHosts.length > 0 ? (
         <div className="grid grid--hosts">
-          <HostCard host={host} />
+          {storageHosts.map((h) => <HostCard key={h.id} host={h} />)}
         </div>
       ) : null}
 

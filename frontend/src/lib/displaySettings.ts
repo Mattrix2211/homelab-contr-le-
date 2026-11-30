@@ -5,7 +5,7 @@ import { useCockpitLayout } from "../api/hooks";
 // Per-user display settings edited on the Paramètres page and persisted in
 // user_preferences.display_settings (see backend routes/preferences.ts).
 export interface DisplaySettings {
-  /** null = use DEFAULT_CRITICAL_SERVICE_IDS */
+  /** null = services flagged critical by the backend topology */
   criticalServiceIds: string[] | null;
   hiddenHostIds: string[];
   /** Load (CPU/RAM %) at which a value turns amber / red */
@@ -13,7 +13,6 @@ export interface DisplaySettings {
   loadCrit: number;
 }
 
-export const DEFAULT_CRITICAL_SERVICE_IDS = ["home-assistant", "adguard", "frigate", "npm", "prometheus", "truenas"];
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   criticalServiceIds: null,

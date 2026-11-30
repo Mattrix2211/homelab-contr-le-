@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
+  InfraEdge, InfraNode,
   Role,
   TechScope,
   ResourceGrant,
@@ -113,10 +114,19 @@ export function useAuditLog(enabled: boolean) {
   });
 }
 
-export function useProxmoxGuests() {
+export function useProxmoxGuests(enabled = true) {
   return useQuery({
     queryKey: ["proxmox", "guests"],
     queryFn: () => api.get<{ guests: ProxmoxGuest[] }>("/proxmox/guests"),
+    refetchInterval: 15_000,
+    enabled,
+  });
+}
+// Topology (nodes + relations + live state), filtered server-side for the signed-in user.
+export function useInfra() {
+  return useQuery({
+    queryKey: ["infra"],
+    queryFn: () => api.get<{ nodes: InfraNode[]; edges: InfraEdge[]; generatedAt: string; canManage: boolean }>("/infra"),
     refetchInterval: 15_000,
   });
 }

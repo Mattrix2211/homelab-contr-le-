@@ -88,7 +88,8 @@ export function Monitoring() {
   const { data: hostsData } = useHosts();
   const { data: available } = usePrometheusAvailable();
   const hosts = hostsData?.hosts ?? [];
-  const [hostId, setHostId] = useState<string>("m83");
+  const [pickedHostId, setHostId] = useState<string | null>(null);
+  const hostId = pickedHostId ?? hosts[0]?.id ?? "";
   const [metricId, setMetricId] = useState<string>("cpu");
   const [period, setPeriod] = useState(PERIODS[1]);
 

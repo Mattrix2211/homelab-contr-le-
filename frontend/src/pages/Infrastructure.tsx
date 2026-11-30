@@ -1,138 +1,141 @@
-import { useState } from "react";
-import { useHosts, useServices, useProxmoxGuests } from "../api/hooks";
-import { HostCard } from "../components/HostCard";
-import { StatusBadge } from "../components/StatusBadge";
+import { useMemo, useState } from "react";
+import { useInfra, useProxmoxGuests } from "../api/hooks";
+import { StateBadge } from "../components/StatusBadge";
 import { ResourceDrawer, DrawerMetricRow } from "../components/ResourceDrawer";
 import { GuestRow } from "../components/GuestRow";
 import { EmptyState } from "../components/EmptyState";
+import { ErrorState } from "../components/ErrorState";
 import { SkeletonGrid } from "../components/Skeleton";
 import { formatPercent, formatUptime } from "../lib/format";
-import type { HostStatus } from "../api/types";
+import type { InfraEdge, InfraNode } from "../api/types";
 
-function TopologyNode({ label, status, sub }: { label: string; status?: HostStatus["status"]; sub?: string }) {
+const RELATION_LABEL: Record<InfraEdge["kind"], string> = { hosted_on: "hébergé sur", depends_on: "dépend de", connected_to: "relié à" };
+
+// Everything shown here (names, addresses, relations, states) comes from /api/infra, already filtered server-side for the signed-in user.
+// Nothing about the home lab is written in the frontend: a restricted account only ever receives what it is granted.
+function NodeCard({ node, children, onOpen }: { node: InfraNode; children?: InfraNode[]; onOpen: () => void }) {
   return (
-    <div className="card" style={{ padding: "10px 16px", display: "inline-flex", flexDirection: "column", gap: 4, alignItems: "center" }}>
-      <span style={{ fontFamily: "var(--font-display)", fontWeight: 600, fontSize: 13 }}>{label}</span>
-      {sub && <span className="text-tertiary" style={{ fontSize: 10.5 }}>{sub}</span>}
-      {status && <StatusBadge status={status} />}
+    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+      <button className="btn btn--ghost" onClick={onOpen} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, textAlign: "left", padding: 0 }}>
+        <span style={{ minWidth: 0 }}>
+          <span style={{ display: "block", fontFamily: "var(--font-display)", fontWeight: 600, fontSize: 14, overflowWrap: "anywhere" }}>{node.name}</span>
+          {(node.role || node.address) && (
+            <span className="text-tertiary mono" style={{ fontSize: 11, overflowWrap: "anywhere" }}>{[node.role, node.address].filter(Boolean).join(" · ")}</span>
+          )}
+        </span>
+        <StateBadge state={node.live.state} status={node.live.status} />
+      </button>
+      {!!children?.length && (
+        <div className="row-list">
+          {children.map((c) => (
+            <div className="row" key={c.id}>
+              <span className="row__primary">{c.name}</span>
+              <StateBadge state={c.live.state} status={c.live.status} />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 export function Infrastructure() {
-  const { data: hostsData, isLoading } = useHosts();
-  const { data: servicesData } = useServices();
-  const { data: guestsData } = useProxmoxGuests();
-  const [openHostId, setOpenHostId] = useState<string | null>(null);
-  const [view, setView] = useState<"topology" | "machines">("topology");
+  const { data, isLoading, error } = useInfra();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [view, setView] = useState<"topology" | "relations">("topology");
 
-  const hosts = hostsData?.hosts ?? [];
-  const services = servicesData?.services ?? [];
-  const guests = guestsData?.guests ?? [];
-  const openHost = hosts.find((h) => h.id === openHostId);
-  const openHostServices = services.filter((s) => s.hostId === openHostId);
-  // The registry only models one Proxmox node (M83) for now, so every
-  // guest returned by the API belongs to it.
-  const openHostGuests = openHostId === "m83" ? guests : [];
-
-  const m83 = hosts.find((h) => h.id === "m83");
-  const rpi = hosts.find((h) => h.id === "rpi");
-  const m710q = hosts.find((h) => h.id === "m710q");
+  const nodes = data?.nodes ?? [];
+  const edges = data?.edges ?? [];
+  const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const hosts = nodes.filter((n) => n.type === "host");
+  const others = nodes.filter((n) => n.type !== "host");
+  const childrenOf = (id: string) => nodes.filter((n) => n.type !== "host" && n.parentId === id);
+  // Resources whose parent host is not visible to this user (or absent) are listed on their own, never hidden.
+  const orphans = others.filter((n) => !n.parentId || !byId.has(n.parentId));
+  const open = openId ? byId.get(openId) : undefined;
+  const canGuests = !!data?.canManage && open?.kind === "proxmox";
+  const { data: guestsData } = useProxmoxGuests(canGuests);
+  const openRelations = open ? edges.filter((e) => e.from === open.id || e.to === open.id) : [];
 
   return (
     <div className="page">
       <div className="page__header">
-        <div>
-          <div className="page__title">Infrastructure</div>
-        </div>
+        <div className="page__title">Infrastructure</div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button className={`btn btn--sm ${view === "topology" ? "btn--primary" : "btn--ghost"}`} onClick={() => setView("topology")}>
-            Topologie
-          </button>
-          <button className={`btn btn--sm ${view === "machines" ? "btn--primary" : "btn--ghost"}`} onClick={() => setView("machines")}>
-            Machines
-          </button>
+          <button className={`btn btn--sm ${view === "topology" ? "btn--primary" : "btn--ghost"}`} onClick={() => setView("topology")}>Ressources</button>
+          <button className={`btn btn--sm ${view === "relations" ? "btn--primary" : "btn--ghost"}`} onClick={() => setView("relations")}>Relations</button>
         </div>
       </div>
 
-      {view === "topology" ? (
-        <div className="card" style={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="Machines (défilement horizontal)">
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24, minWidth: 560, padding: "16px 0" }}>
-            <TopologyNode label="INTERNET" />
-            <div className="text-tertiary mono">│</div>
-            <TopologyNode label="FREEBOX" />
-            <div className="text-tertiary mono">│</div>
-            <div style={{ display: "flex", gap: 48 }}>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }} onClick={() => setOpenHostId("rpi")}>
-                <TopologyNode label="RPI" status={rpi?.status} sub="Domotique" />
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-                <div onClick={() => setOpenHostId("m83")}>
-                  <TopologyNode label="M83" status={m83?.status} sub="Proxmox VE" />
-                </div>
-                <div className="text-tertiary mono">│</div>
-                <TopologyNode label="LXC 100" sub="Docker · 192.168.1.24" />
-                <div className="text-tertiary mono">│</div>
-                <div style={{ display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
-                  {services.filter((s) => s.hostId === "m83" && s.critical).slice(0, 4).map((s) => (
-                    <TopologyNode key={s.id} label={s.name} status={s.status} />
-                  ))}
-                </div>
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }} onClick={() => setOpenHostId("m710q")}>
-                <TopologyNode label="M710Q" status={m710q?.status} sub="TrueNAS Scale" />
-              </div>
-            </div>
-          </div>
-          <div className="text-tertiary" style={{ fontSize: 12, textAlign: "center", marginTop: 8 }}>
-            Cliquez sur un nœud pour l’inspecter. Les couleurs reflètent l’état en direct.
-          </div>
-        </div>
-      ) : isLoading ? (
+      {isLoading ? (
         <SkeletonGrid />
-      ) : (
+      ) : error ? (
+        <ErrorState title="Topologie indisponible" description="Impossible de charger la topologie. Réessayez dans un instant." />
+      ) : nodes.length === 0 ? (
+        <EmptyState
+          title={data?.canManage ? "Aucune ressource dans la topologie" : "Aucune ressource accordée à votre profil"}
+          description={data?.canManage ? "La découverte proposera les ressources détectées ; vous pourrez aussi en ajouter à la main." : "Demandez à un administrateur de vous accorder l’accès aux ressources utiles."}
+        />
+      ) : view === "topology" ? (
         <div className="grid grid--hosts">
           {hosts.map((h) => (
-            <HostCard key={h.id} host={h} onClick={() => setOpenHostId(h.id)} />
+            <NodeCard key={h.id} node={h} children={childrenOf(h.id)} onOpen={() => setOpenId(h.id)} />
           ))}
+          {orphans.map((n) => (
+            <NodeCard key={n.id} node={n} onOpen={() => setOpenId(n.id)} />
+          ))}
+        </div>
+      ) : edges.length === 0 ? (
+        <EmptyState title="Aucune relation" description="Aucune relation n’est visible avec vos accès." />
+      ) : (
+        <div className="card">
+          <div className="row-list">
+            {edges.map((e) => (
+              <div className="row" key={e.id}>
+                <span className="row__primary" style={{ overflowWrap: "anywhere" }}>
+                  {byId.get(e.from)?.name} <span className="text-tertiary">{RELATION_LABEL[e.kind]}</span> {byId.get(e.to)?.name}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
-      {openHost && (
+      {open && (
         <ResourceDrawer
-          title={openHost.name}
-          subtitle={`${openHost.role} · ${openHost.ip}`}
-          status={openHost.status}
-          onClose={() => setOpenHostId(null)}
+          title={open.name}
+          subtitle={[open.role, open.address].filter(Boolean).join(" · ")}
+          status={open.live.status}
+          onClose={() => setOpenId(null)}
         >
           <div className="drawer__section">
-            <DrawerMetricRow label="CPU" value={formatPercent(openHost.cpuPercent)} />
-            <DrawerMetricRow label="RAM" value={formatPercent(openHost.ramPercent)} />
-            <DrawerMetricRow label="Actif depuis" value={formatUptime(openHost.uptimeSeconds)} />
+            <DrawerMetricRow label="État" value={open.live.stateReason ?? "—"} />
+            <DrawerMetricRow label="CPU" value={formatPercent(open.live.cpuPercent)} />
+            <DrawerMetricRow label="RAM" value={formatPercent(open.live.ramPercent)} />
+            <DrawerMetricRow label="Actif depuis" value={formatUptime(open.live.uptimeSeconds)} />
           </div>
-          {openHostServices.length > 0 && (
+          {openRelations.length > 0 && (
             <div className="drawer__section">
-              <div className="section-title" style={{ marginBottom: 8 }}>Services sur cette machine</div>
+              <div className="section-title" style={{ marginBottom: 8 }}>Relations</div>
               <div className="row-list">
-                {openHostServices.map((s) => (
-                  <div className="row" key={s.id}>
-                    <span className="row__primary">{s.name}</span>
-                    <StatusBadge status={s.status} />
+                {openRelations.map((e) => (
+                  <div className="row" key={e.id}>
+                    <span className="row__primary" style={{ overflowWrap: "anywhere" }}>
+                      {byId.get(e.from)?.name} <span className="text-tertiary">{RELATION_LABEL[e.kind]}</span> {byId.get(e.to)?.name}
+                    </span>
                   </div>
                 ))}
               </div>
             </div>
           )}
-          {openHostId === "m83" && (
+          {canGuests && (
             <div className="drawer__section">
               <div className="section-title" style={{ marginBottom: 8 }}>Machines virtuelles et LXC</div>
-              {openHostGuests.length === 0 ? (
-                <EmptyState title="Aucune donnée VM/LXC" description="Configurez PROXMOX_ENABLED et les identifiants pour gérer les invités ici." />
+              {(guestsData?.guests ?? []).length === 0 ? (
+                <EmptyState title="Aucune donnée VM/LXC" description="Aucun invité remonté par l’hyperviseur." />
               ) : (
                 <div className="row-list">
-                  {openHostGuests.map((g) => (
-                    <GuestRow key={`${g.type}:${g.vmid}`} guest={g} />
-                  ))}
+                  {guestsData!.guests.map((g) => <GuestRow key={`${g.type}:${g.vmid}`} guest={g} />)}
                 </div>
               )}
             </div>

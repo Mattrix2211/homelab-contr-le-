@@ -1,4 +1,4 @@
-import { useHost, useHomeAssistantRestart, useHomeAssistantEntitiesSummary, useZigbeeDeviceCount } from "../api/hooks";
+import { useServices, useHomeAssistantRestart, useHomeAssistantEntitiesSummary, useZigbeeDeviceCount } from "../api/hooks";
 import { ServiceCard } from "../components/ServiceCard";
 import { OpenLinkButton } from "../components/OpenLinkButton";
 import { ActionButton } from "../components/ActionButton";
@@ -8,7 +8,7 @@ import { EmptyState } from "../components/EmptyState";
 const DOMOTIQUE_IDS = ["home-assistant", "mosquitto", "zigbee2mqtt", "matterbridge"];
 
 export function HomeAssistant() {
-  const { data } = useHost("rpi");
+  const { data } = useServices();
   const restart = useHomeAssistantRestart();
   const { data: entitiesData } = useHomeAssistantEntitiesSummary();
   const { data: zigbeeData } = useZigbeeDeviceCount();

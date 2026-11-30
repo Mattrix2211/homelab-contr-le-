@@ -69,3 +69,13 @@ export function formatClock(iso: string): string {
   const date = new Date(iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`);
   return date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
+
+/** Mean of the measured values only; `undefined` when nothing was measured (never a fake 0 %). */
+export function averageMeasured(values: Array<number | undefined | null>): number | undefined {
+  const v = values.filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined;
+}
+/** "x/y" counter, or "—" when the denominator is 0 (no data, not "0/0"). */
+export function formatRatio(part: number, total: number): string {
+  return total > 0 ? `${part}/${total}` : "—";
+}

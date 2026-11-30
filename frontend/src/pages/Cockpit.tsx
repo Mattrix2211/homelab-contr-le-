@@ -9,11 +9,10 @@ import { EventRow } from "../components/EventRow";
 import { EmptyState, ErrorState } from "../components/EmptyState";
 import { SkeletonGrid } from "../components/Skeleton";
 import { ResourceDrawer, DrawerMetricRow } from "../components/ResourceDrawer";
-import { formatPercent, formatUptime } from "../lib/format";
+import { formatPercent, formatUptime, averageMeasured, formatRatio } from "../lib/format";
 import { overallHealth } from "../lib/health";
 import { useAuth } from "../store/auth";
 import {
-  DEFAULT_CRITICAL_SERVICE_IDS,
   loadTone,
   useDisplaySettings,
   useOrderedSections,
@@ -70,17 +69,12 @@ export function Cockpit() {
     generatedAt: containersData?.generatedAt ?? null,
   });
 
-  const criticalIds = display.criticalServiceIds ?? DEFAULT_CRITICAL_SERVICE_IDS;
-  const criticalServices = services.filter((s) => criticalIds.includes(s.id));
+  const criticalServices = services.filter((s) => (display.criticalServiceIds ? display.criticalServiceIds.includes(s.id) : s.critical));
   const visibleHosts = hosts.filter((h) => !display.hiddenHostIds.includes(h.id));
 
   const runningContainers = containers.filter((c) => c.state === "running").length;
-  const avgCpu = hosts.length
-    ? hosts.reduce((sum, h) => sum + (h.cpuPercent ?? 0), 0) / hosts.filter((h) => h.cpuPercent !== undefined).length || 0
-    : 0;
-  const avgRam = hosts.length
-    ? hosts.reduce((sum, h) => sum + (h.ramPercent ?? 0), 0) / hosts.filter((h) => h.ramPercent !== undefined).length || 0
-    : 0;
+  const avgCpu = averageMeasured(hosts.map((h) => h.cpuPercent));
+  const avgRam = averageMeasured(hosts.map((h) => h.ramPercent));
 
   const openHost = hosts.find((h) => h.id === openHostId);
   const isVisible = (id: CockpitSectionId) => sections.find((s) => s.id === id)?.visible !== false;
@@ -128,8 +122,8 @@ export function Cockpit() {
           <div className="grid grid--metrics">
             <MetricCard label="CPU moyen" value={formatPercent(avgCpu)} tone={loadTone(avgCpu, display) || undefined} />
             <MetricCard label="RAM moyenne" value={formatPercent(avgRam)} tone={loadTone(avgRam, display) || undefined} />
-            <MetricCard label="Conteneurs" value={`${runningContainers}/${containers.length}`} />
-            <MetricCard label="Services" value={`${servicesOnline}/${services.length}`} />
+            <MetricCard label="Conteneurs" value={formatRatio(runningContainers, containers.length)} />
+            <MetricCard label="Services" value={formatRatio(servicesOnline, services.length)} />
           </div>
         </div>
 

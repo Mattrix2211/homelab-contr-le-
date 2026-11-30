@@ -47,17 +47,18 @@ test('authenticated settings persist a cockpit section change and survive reload
 
 test('switching account in the same browser never shows the previous account data', async ({page}) => {
  let current: 'A'|'B'|null = 'A';
- const host = (n: string) => ({id:'m83',name:`Machine-${n}`,role:'',ip:'10.0.0.1',kind:'standalone',status:'online'});
+ const node = (n: string) => ({id:'n1',type:'host',kind:'standalone',name:`Machine-${n}`,icon:null,role:'',address:'',review:'accepted',expected:'running',critical:false,parentId:null,live:{status:'online',state:'operational',lastSeenAt:null}});
  await page.route(url => url.pathname.startsWith('/api/'), async route => {
   const path = new URL(route.request().url()).pathname;
   const me = (n: string) => ({user:{id:n,email:`${n}@example.invalid`,displayName:n,role:'viewer',techScope:'restricted'},csrfToken:`csrf-${n}`});
   if (path==='/api/auth/me') return current ? route.fulfill({json:me(current)}) : route.fulfill({status:401,json:{error:'unauthenticated'}});
   if (path==='/api/auth/logout') { current=null; return route.fulfill({json:{ok:true}}); }
   if (path==='/api/auth/login') { current='B'; return route.fulfill({json:me('B')}); }
-  if (path==='/api/hosts') {
+  if (path==='/api/infra') {
    if (current==='B') await new Promise(r=>setTimeout(r,1500)); // B's data is slow: A's cache must not fill the gap
-   return route.fulfill({json:{hosts:[host(current ?? 'A')],generatedAt:'2026-01-01T00:00:00Z'}});
+   return route.fulfill({json:{nodes:[node(current ?? 'A')],edges:[],generatedAt:'2026-01-01T00:00:00Z',canManage:false}});
   }
+  if (path==='/api/hosts') return route.fulfill({json:{hosts:[],generatedAt:''}});
   if (path==='/api/services') return route.fulfill({json:{services:[],generatedAt:''}});
   if (path==='/api/preferences/display') return route.fulfill({json:{settings:null}});
   if (path==='/api/preferences/cockpit-layout') return route.fulfill({json:{layout:null}});
@@ -67,7 +68,6 @@ test('switching account in the same browser never shows the previous account dat
   return route.fulfill({json:{}});
  });
  await page.goto('/infrastructure');
- await page.getByRole('button',{name:'Machines',exact:true}).click();
  await expect(page.getByText('Machine-A').first()).toBeVisible();
  await page.getByRole('button',{name:'Déconnexion'}).click();
  await expect(page.getByLabel('E-mail')).toBeVisible();
@@ -77,7 +77,6 @@ test('switching account in the same browser never shows the previous account dat
  await expect(page.getByRole('button',{name:'Déconnexion'})).toBeVisible();
  // client-side navigation (no reload): only the cache clearing can protect here
  await page.getByRole('link',{name:/Infrastructure/}).click();
- await page.getByRole('button',{name:'Machines',exact:true}).click();
  await expect(page.getByText('Machine-A')).toHaveCount(0);
  await expect(page.getByText('Machine-B').first()).toBeVisible({timeout:8000});
 });

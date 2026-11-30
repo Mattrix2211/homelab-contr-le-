@@ -3,7 +3,6 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useChangePassword, useCockpitLayout, useHosts, useServices, useSetCockpitLayout } from "../api/hooks";
 import {
-  DEFAULT_CRITICAL_SERVICE_IDS,
   DEFAULT_DISPLAY_SETTINGS,
   useDisplaySettings,
   useOrderedSections,
@@ -174,7 +173,7 @@ export function Settings() {
 
   const hosts = hostsData?.hosts ?? [];
   const services = servicesData?.services ?? [];
-  const criticalIds = settings.criticalServiceIds ?? DEFAULT_CRITICAL_SERVICE_IDS;
+  const criticalIds = settings.criticalServiceIds ?? services.filter((s) => s.critical).map((s) => s.id);
 
   const [loadWarn, setLoadWarn] = useState<number | null>(null);
   const [loadCrit, setLoadCrit] = useState<number | null>(null);

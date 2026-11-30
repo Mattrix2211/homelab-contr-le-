@@ -5,9 +5,10 @@ import { useToast } from "../store/toast";
 
 type CheckStatus = "ok" | "warn" | "fail" | "skipped";
 interface Check { id: string; group: "integration" | "pipeline" | "authorization" | "topology"; kind: "real" | "simulated"; label: string; status: CheckStatus; detail: string; durationMs?: number }
-interface Report { generatedAt: string; version: string; summary: Record<CheckStatus, number>; checks: Check[]; counts: Record<string, number> }
+interface Report { generatedAt: string; version: string; overall: "ok" | "warn" | "fail"; summary: Record<CheckStatus, number>; checks: Check[]; counts: Record<string, number> }
 
 const GROUPS: Record<Check["group"], string> = { integration: "Intégrations", pipeline: "Collecte", authorization: "Autorisations (simulation)", topology: "Topologie" };
+const OVERALL: Record<Report["overall"], string> = { ok: "Tout est conforme", warn: "À vérifier", fail: "Échec détecté" };
 const MARK: Record<CheckStatus, { text: string; color: string }> = {
   ok: { text: "OK", color: "var(--color-green)" }, warn: { text: "À vérifier", color: "var(--color-amber)" },
   fail: { text: "Échec", color: "var(--color-red)" }, skipped: { text: "Ignoré", color: "var(--color-text-tertiary)" },
@@ -30,6 +31,7 @@ export function DiagnosticsPanel() {
       </div>
       {!report ? <div className="text-tertiary" style={{ fontSize: 13 }}>Aucun diagnostic lancé.</div> : (<>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 8 }} role="status">
+          <strong style={{ color: MARK[report.overall].color }}>Résultat global : {OVERALL[report.overall]}</strong>
           {(["ok", "warn", "fail", "skipped"] as CheckStatus[]).map((k) => <span key={k}><strong style={{ color: MARK[k].color }}>{report.summary[k]}</strong> {MARK[k].text.toLowerCase()}</span>)}
           <span className="text-tertiary">{new Date(report.generatedAt).toLocaleString("fr-FR")}</span>
         </div>

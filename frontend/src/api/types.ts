@@ -332,3 +332,12 @@ export interface HouseholdMember {
   email?: string;
   permissions?: Record<string, "none" | "read" | "write">;
 }
+
+// Topology as served by the backend, ALREADY filtered for the current user (names, addresses and relations follow the grants).
+export interface InfraLive { status: Status; state?: ResourceState; stateReason?: string; lastSeenAt?: string | null; cpuPercent?: number; ramPercent?: number; uptimeSeconds?: number }
+export interface InfraNode {
+  id: string; type: "host" | "service" | "device"; kind: string; name: string; icon: string | null; role: string; address: string;
+  review: "proposed" | "accepted" | "hidden" | "archived"; expected: "running" | "stopped"; critical: boolean; parentId: string | null;
+  contextOnly?: boolean; live: InfraLive;
+}
+export interface InfraEdge { id: string; from: string; to: string; kind: "depends_on" | "hosted_on" | "connected_to" }
