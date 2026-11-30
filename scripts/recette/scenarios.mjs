@@ -49,6 +49,29 @@ export function scenarios(stage) {
       await page.goto(ctxBase + "/vehicules"); await wait(page); await shot("liste");
       await page.getByRole("button", { name: /Ajouter un véhicule/ }).first().click(); await wait(page, 700); await shot("ajout");
     } },
+    { id: "administration-regle", steps: async (page, shot) => {
+      await page.goto(ctxBase + "/administration"); await wait(page, 1000);
+      await page.getByRole("button", { name: /Ajouter une règle/ }).first().click(); await wait(page, 600); await shot("formulaire");
+    } },
+    { id: "administration-utilisateur", steps: async (page, shot) => {
+      await page.goto(ctxBase + "/administration"); await wait(page, 1000);
+      await page.getByRole("button", { name: /Ajouter un utilisateur/ }).first().click(); await wait(page, 600); await shot("formulaire");
+    } },
+    { id: "finances-recurrents", steps: async (page, shot) => {
+      await page.goto(ctxBase + "/finances"); await page.getByRole("tab", { name: "Récurrents" }).click(); await wait(page, 900); await shot("liste");
+      if (NEW) { await page.getByRole("button", { name: /Ajouter/ }).first().click(); await wait(page, 600); await shot("ajout"); }
+    } },
+    { id: "foyer-membres", steps: async (page, shot) => {
+      await page.goto(ctxBase + "/foyer"); await wait(page, 1000); await shot("vue");
+      if (NEW) { await page.getByRole("button", { name: /Membre/ }).first().click(); await wait(page, 600); await shot("ajout-membre"); }
+    } },
+    { id: "clavier-mobile", mobileOnly: true, steps: async (page, shot) => {
+      // EMULATION of an on-screen keyboard: the viewport is shrunk (Chromium); a real iOS keyboard behaves differently (see docs/B3-02-DESIGN.md).
+      await page.goto(ctxBase + "/organisation"); await wait(page, 800);
+      if (!NEW) { await page.getByLabel("Nouvelle tâche").focus(); await page.setViewportSize({ width: 390, height: 430 }); await wait(page, 500); await shot("clavier-ouvert"); return; }
+      await page.getByRole("button", { name: "Nouvelle tâche" }).first().click(); await wait(page, 500);
+      await page.getByLabel("Titre").focus(); await page.setViewportSize({ width: 390, height: 430 }); await wait(page, 600); await shot("clavier-ouvert");
+    } },
     { id: "calendrier-reglages", steps: async (page, shot) => {
       await page.goto(ctxBase + "/calendrier"); await wait(page, 1200); await shot("vue");
       await page.getByRole("button", { name: "Personnaliser" }).click(); await wait(page, 600); await shot("reglages");

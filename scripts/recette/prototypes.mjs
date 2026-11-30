@@ -54,6 +54,7 @@ for (const dev of Object.keys(DEVICES)) for (const theme of ["dark", "light"]) {
   }
   // before/after scenarios (modals, journeys, states)
   for (const sc of scenarios(STAGE)) {
+    if (sc.mobileOnly && dev !== "mobile") continue;
     try {
       if (sc.setup) await sc.setup(CTX);
       const p = await ctx.newPage();

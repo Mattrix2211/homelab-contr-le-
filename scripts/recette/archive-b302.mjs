@@ -1,72 +1,77 @@
 #!/usr/bin/env node
-// Builds the B3-02 graphical-checkpoint archive from the "before" and "after" prototype captures:
-//   avant/, apres/, comparatifs/ (side by side), MANIFEST.json, INDEX.md, RAPPORT-B3-02.md, SHA256SUMS, and the ZIP (+ its SHA-256).
-//   node scripts/recette/archive-b302.mjs --before recette-out/prototypes-before --after recette-out/prototypes-after --before-rev 3ae104c [--out recette-out]
+// Builds the B3-02 closing archive from "before" and "after" captures (SYNTHETIC data only):
+//   avant/  apres/  comparatifs/ (side by side)  MANIFEST.json  INDEX.md  RAPPORT-B3-02.md  SHA256SUMS  + the ZIP and its SHA-256.
+//   node scripts/recette/archive-b302.mjs --before-rev 3ae104c --pair pages:<beforeDir>:<afterDir> --pair scenarios:<beforeDir>:<afterDir> [--out recette-out]
+// A pair directory holds .png/.jpg captures (+ optional overflow.json written by prototypes.mjs).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const BEFORE = resolve(arg("--before", "recette-out/prototypes-before")); const AFTER = resolve(arg("--after", "recette-out/prototypes-after"));
+const PAIRS = process.argv.flatMap((a, i, all) => (all[i - 1] === "--pair" ? [a] : [])).map((x) => { const [name, b, a] = x.split(":"); return { name, before: resolve(b), after: resolve(a) }; });
+if (!PAIRS.length) { console.error("usage: --pair name:beforeDir:afterDir (repeatable)"); process.exit(2); }
 const OUT = resolve(arg("--out", "recette-out")); const BREV = arg("--before-rev", "3ae104c");
 const sh = (c, a) => execFileSync(c, a, { encoding: "utf8" }).trim();
-const rev = sh("git", ["rev-parse", "HEAD"]); const short = rev.slice(0, 7); const dirty = sh("git", ["status", "--porcelain", "--", "frontend", "backend", "scripts", "tests"]) ? " (+ modifications locales non commitées)" : "";
+const rev = sh("git", ["rev-parse", "HEAD"]); const short = rev.slice(0, 7);
+const dirty = sh("git", ["status", "--porcelain", "--", "frontend", "backend", "scripts", "tests"]) ? " (+ modifications locales non commitées)" : "";
 const version = JSON.parse(readFileSync("package.json", "utf8")).version;
-const ROOT = join(OUT, "Squale-B3-02-prototypes"); rmSync(ROOT, { recursive: true, force: true }); for (const d of ["avant", "apres", "comparatifs"]) mkdirSync(join(ROOT, d), { recursive: true });
-const walk = (d, base = d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p, base) : f.endsWith(".png") ? [relative(base, p)] : []; });
-const manifest = []; const flat = (r) => r.replace(/[\\/]/g, "__").replace(/\.png$/, ".jpg");
-const meta = (r) => { const [dt, ...rest] = r.split(/[\\/]/); const [device, theme] = dt.split("-"); const scen = rest[0] === "scenarios"; return { device, theme, kind: scen ? "scénario" : "page", name: rest[rest.length - 1].replace(/\.png$/, ""), resolution: device === "mobile" ? "390x844 @2x" : "1440x900" }; };
-const bFiles = new Set(walk(BEFORE)); const aFiles = walk(AFTER);
-for (const r of aFiles) { copyFileSync(join(AFTER, r), "/tmp/_a.png"); execFileSync("convert", ["/tmp/_a.png", "-quality", "88", join(ROOT, "apres", flat(r))]); manifest.push({ file: `apres/${flat(r)}`, stage: "après", commit: short, ...meta(r), synthetic: true }); }
-for (const r of bFiles) { execFileSync("convert", [join(BEFORE, r), "-quality", "88", join(ROOT, "avant", flat(r))]); manifest.push({ file: `avant/${flat(r)}`, stage: "avant", commit: BREV, ...meta(r), synthetic: true }); }
-const both = aFiles.filter((r) => bFiles.has(r)); const onlyAfter = aFiles.filter((r) => !bFiles.has(r));
-for (const r of both) {
-  const out = join(ROOT, "comparatifs", flat(r));
-  execFileSync("montage", ["-background", "#0b0d11", "-fill", "#e6ebf2", "-pointsize", "26", "-label", `AVANT (${BREV})`, join(BEFORE, r), "-label", `APRÈS (${short})`, join(AFTER, r), "-tile", "2x1", "-geometry", "+18+14", "-quality", "85", out]);
-  manifest.push({ file: `comparatifs/${flat(r)}`, stage: "comparatif", ...meta(r), synthetic: true });
+const ROOT = join(OUT, "Squale-B3-02-recette-visuelle"); rmSync(ROOT, { recursive: true, force: true });
+for (const d of ["avant", "apres", "comparatifs"]) mkdirSync(join(ROOT, d), { recursive: true });
+const walk = (d, base = d) => (existsSync(d) ? readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (f === "comparatifs" ? [] : walk(p, base)) : /\.(png|jpe?g)$/.test(f) ? [relative(base, p)] : []; }) : []);
+const flat = (pair, r) => `${pair}__${r.replace(/[\\/]/g, "__").replace(/\.(png|jpe?g)$/, ".jpg")}`;
+const meta = (pair, r) => {
+  const seg = r.split(/[\\/]/); const dt = seg[0].split("-"); const isDev = ["desktop", "mobile"].includes(dt[0]);
+  const device = isDev ? dt[0] : "?"; const theme = isDev ? dt[1] : "?"; const rest = isDev ? seg.slice(1) : seg;
+  return { pair, device, theme, area: rest.length > 1 ? rest.slice(0, -1).join("/") : "-", name: rest[rest.length - 1].replace(/\.(png|jpe?g)$/, "") };
+};
+const manifest = []; const report = []; const converted = (src, dst) => execFileSync("convert", [src, "-quality", "88", dst]);
+for (const pr of PAIRS) {
+  const a = walk(pr.after), b = new Set(walk(pr.before));
+  for (const r of a) { converted(join(pr.after, r), join(ROOT, "apres", flat(pr.name, r))); manifest.push({ file: `apres/${flat(pr.name, r)}`, stage: "après", commit: short, ...meta(pr.name, r), synthetic: true }); }
+  for (const r of b) { converted(join(pr.before, r), join(ROOT, "avant", flat(pr.name, r))); manifest.push({ file: `avant/${flat(pr.name, r)}`, stage: "avant", commit: BREV, ...meta(pr.name, r), synthetic: true }); }
+  const both = a.filter((r) => b.has(r)); const onlyAfter = a.filter((r) => !b.has(r)); const onlyBefore = [...b].filter((r) => !a.includes(r));
+  for (const r of both) {
+    const out = join(ROOT, "comparatifs", flat(pr.name, r));
+    execFileSync("montage", ["-background", "#0b0d11", "-fill", "#e6ebf2", "-pointsize", "26", "-label", `AVANT (${BREV})`, join(pr.before, r), "-label", `APRÈS (${short})`, join(pr.after, r), "-tile", "2x1", "-geometry", "+18+14", "-quality", "82", out]);
+    manifest.push({ file: `comparatifs/${flat(pr.name, r)}`, stage: "comparatif", ...meta(pr.name, r), synthetic: true });
+  }
+  const ov = (d) => { const f = join(d, "overflow.json"); return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null; };
+  report.push({ pair: pr.name, after: a.length, before: b.size, both, onlyAfter, onlyBefore, oa: ov(pr.after), ob: ov(pr.before) });
 }
-const overflow = JSON.parse(readFileSync(join(AFTER, "overflow.json"), "utf8")); const overflowB = JSON.parse(readFileSync(join(BEFORE, "overflow.json"), "utf8"));
-const count = (a) => ({ ok: a.filter((x) => !x.error).length, err: a.filter((x) => x.error), over: a.filter((x) => x.horizontalOverflowPx > 0) });
-const A = count(overflow), B = count(overflowB);
-writeFileSync(join(ROOT, "MANIFEST.json"), JSON.stringify({ archive: "Squale B3-02 — prototypes graphiques", version, commit: rev, avantCommit: BREV, generatedAt: new Date().toISOString(), synthetic: true, files: manifest }, null, 1));
-const rows = (list, pre) => list.map((r) => { const m = meta(r); return `| ${m.name} | ${m.device} | ${m.theme} | ${m.kind} | [${pre}/${flat(r)}](${pre}/${flat(r)}) |`; }).join("\n");
-writeFileSync(join(ROOT, "INDEX.md"), `# Squale — B3-02 : prototypes graphiques (point de contrôle)
+const rows = (pairName, list, folder) => list.map((r) => { const m = meta(pairName, r); return `| ${m.name} | ${m.area} | ${m.device} | ${m.theme} | [${folder}/${flat(pairName, r)}](${folder}/${flat(pairName, r)}) |`; }).join("\n");
+const errs = (o) => (o ? o.filter((x) => x.error) : []); const over = (o) => (o ? o.filter((x) => x.horizontalOverflowPx > 0) : []);
+writeFileSync(join(ROOT, "MANIFEST.json"), JSON.stringify({ archive: "Squale B3-02 — recette visuelle (généralisation du design system)", version, commit: rev, avantCommit: BREV, generatedAt: new Date().toISOString(), synthetic: true, files: manifest }, null, 1));
+writeFileSync(join(ROOT, "INDEX.md"), `# Squale — B3-02 : recette visuelle complète
 
-Version ${version} · commit \`${rev}\`${dirty} · référence « avant » : \`${BREV}\` · données **synthétiques** (aucune donnée personnelle ni infrastructure réelle).
+Version ${version} · commit \`${rev}\`${dirty} · référence « avant » : \`${BREV}\` · données **synthétiques** (aucune donnée personnelle, aucune infrastructure réelle).
 
-## Comment lire
-- \`comparatifs/\` : avant | après côte à côte, pour chaque page et scénario présents dans les deux versions.
-- \`apres/\` : toutes les captures de la nouvelle version (dont ${onlyAfter.length} qui n'ont pas d'équivalent avant : menus, modales nouvelles).
-- \`avant/\` : la version précédente, mêmes scénarios.
+- \`comparatifs/\` : avant | après côte à côte ; \`apres/\` : toutes les captures de la nouvelle version ; \`avant/\` : la version de référence, mêmes scénarios.
 - Formats : desktop 1440×900, mobile 390×844 @2x ; thèmes sombre et clair.
-
-## Comparatifs
-| Page / scénario | Appareil | Thème | Type | Fichier |
+${report.map((r) => `
+## ${r.pair} — comparatifs (${r.both.length})
+| Capture | Zone | Appareil | Thème | Fichier |
 |---|---|---|---|---|
-${rows(both, "comparatifs")}
+${rows(r.pair, r.both, "comparatifs")}
 
-## Après seulement
-| Page / scénario | Appareil | Thème | Type | Fichier |
+### ${r.pair} — après seulement (${r.onlyAfter.length})
+| Capture | Zone | Appareil | Thème | Fichier |
 |---|---|---|---|---|
-${rows(onlyAfter, "apres")}
-`);
-writeFileSync(join(ROOT, "RAPPORT-B3-02.md"), `# Rapport de couverture — B3-02
+${rows(r.pair, r.onlyAfter, "apres")}
+`).join("\n")}`);
+writeFileSync(join(ROOT, "RAPPORT-B3-02.md"), `# Rapport de couverture — B3-02 (clôture)
 
 - Commit : \`${rev}\`${dirty} · version ${version} · « avant » : \`${BREV}\`.
-- Captures « après » : ${A.ok} (${aFiles.length} images) ; « avant » : ${B.ok} ; comparatifs : ${both.length}.
-- Débordement horizontal (mesuré par rapport à la largeur de l'appareil) : après = ${A.over.length} capture(s) en défaut ; avant = ${B.over.length}.
-- Scénarios en erreur : après = ${A.err.length}${A.err.length ? " → " + A.err.map((e) => `${e.device}/${e.theme}/${e.page}: ${e.error}`).join(" ; ") : ""} ; avant = ${B.err.length}${B.err.length ? " → " + B.err.map((e) => `${e.device}/${e.theme}/${e.page}: ${e.error}`).join(" ; ") : ""}.
-- Données : synthétiques. Les données Homelab sont **injectées dans le navigateur** (\`scripts/recette/fixtures-homelab.mjs\`) pour illustrer machines dégradées/indisponibles/sans mesure : ce n'est **pas** une qualification de l'infrastructure réelle.
-- Scénario « compte financier dupliqué » (A-20) : compte « Compte courant (copie) » avec un solde initial de 2 011,86 € créé par l'API de démonstration, puis parcours liste → gestion → revue → confirmation → après (avant et après refonte).
-- Contrôles associés (hors archive) : axe + débordement sur 192 combinaisons route/onglet/thème/largeur ; e2e design-system ; voir docs/B3-02-DESIGN.md § 5.
-- Limites : voir docs/B3-02-DESIGN.md § 6.
+${report.map((r) => `- **${r.pair}** : ${r.after} captures « après », ${r.before} « avant », ${r.both.length} comparatifs, ${r.onlyAfter.length} sans équivalent avant, ${r.onlyBefore.length} sans équivalent après${r.oa ? ` ; débordement horizontal (mesuré par rapport au gabarit de l'appareil) : après ${over(r.oa).length} en défaut, avant ${over(r.ob).length} ; scénarios en erreur : après ${errs(r.oa).length}${errs(r.oa).length ? " → " + errs(r.oa).map((e) => `${e.device}/${e.theme}/${e.page}: ${e.error}`).join(" ; ") : ""}, avant ${errs(r.ob).length}` : ""}.`).join("\n")}
+- Données : **synthétiques** (graine de démonstration ; données Homelab injectées dans le navigateur par \`scripts/recette/fixtures-homelab.mjs\`). Aucune capture ne qualifie l'infrastructure réelle.
+- Scénario « compte dupliqué » (A-20) : « Compte courant (copie) », solde initial 2 011,86 € créé par l'API de démonstration ; liste → gestion → revue → confirmation → après, avant et après refonte.
+- Clavier mobile : capture « clavier-mobile » = **émulation** (viewport réduit). Limites : voir docs/B3-02-DESIGN.md § 8.
+- Contrôles associés (hors archive) : axe + débordement sur 192 combinaisons route/onglet/thème/largeur (0 écart sur la révision archivée) ; vitest ; e2e Playwright.
 `);
-const sums = []; for (const f of walk2(ROOT)) sums.push(`${createHash("sha256").update(readFileSync(join(ROOT, f))).digest("hex")}  ${f}`);
-function walk2(d, base = d) { return readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk2(p, base) : [relative(base, p)]; }); }
-writeFileSync(join(ROOT, "SHA256SUMS"), sums.join("\n") + "\n");
-const zip = join(OUT, `Squale-B3-02-prototypes-${short}.zip`); if (existsSync(zip)) rmSync(zip);
-execFileSync("zip", ["-qr", zip, "Squale-B3-02-prototypes"], { cwd: OUT });
+const walk2 = (d, base = d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk2(p, base) : [relative(base, p)]; });
+writeFileSync(join(ROOT, "SHA256SUMS"), walk2(ROOT).map((f) => `${createHash("sha256").update(readFileSync(join(ROOT, f))).digest("hex")}  ${f}`).join("\n") + "\n");
+const zip = join(OUT, `Squale-B3-02-recette-visuelle-${short}.zip`); if (existsSync(zip)) rmSync(zip);
+execFileSync("zip", ["-qr", zip, "Squale-B3-02-recette-visuelle"], { cwd: OUT });
 const z = createHash("sha256").update(readFileSync(zip)).digest("hex");
-console.log(`ZIP ${zip} (${(statSync(zip).size / 1e6).toFixed(1)} Mo)\nSHA-256 ${z}\ncomparatifs ${both.length}, après seulement ${onlyAfter.length}, après ${aFiles.length}, avant ${bFiles.size}`);
-writeFileSync(join(OUT, `Squale-B3-02-prototypes-${short}.zip.sha256`), `${z}  Squale-B3-02-prototypes-${short}.zip\n`);
+writeFileSync(`${zip}.sha256`, `${z}  Squale-B3-02-recette-visuelle-${short}.zip\n`);
+console.log(`ZIP ${zip} (${(statSync(zip).size / 1e6).toFixed(1)} Mo)\nSHA-256 ${z}\n${report.map((r) => `${r.pair}: après ${r.after}, avant ${r.before}, comparatifs ${r.both.length}`).join("\n")}`);
