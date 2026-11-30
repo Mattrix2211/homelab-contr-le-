@@ -179,5 +179,7 @@ La recette réelle se poursuit pour consolider les anomalies ; ces travaux ne so
 Audit, matrice de couverture (≈ 70 exigences), inventaire des anomalies A-01…A-16, architecture cible, lots et migration : **`docs/B3-AUDIT.md`** (référence unique du programme).
 - **B3-00** (audit + archive de recette visuelle de référence, `scripts/recette/capture.mjs`) : fait.
 - **B3-01** (P0) : fait — Cockpit honnête (`daff9c1`), comptes financiers sans doublon + gestion complète (`a58fb99`), gestion du foyer (`eec0c64`) ; 23 tests ajoutés (moteur Actual réel pour les comptes).
-- **Prochain** : B3-01b supervision fiable (statut par ressource, reproduction admin/opérateur/viewer sur l'infra réelle), puis B3-02 design system → B3-03 moteur de widgets → B3-05 Homelab → B3-04 Finances → B3-06 → B3-07 → B3-08 → B3-09 (ordre soumis au PO).
+- **B3-01b** (supervision fiable) : livré (`9197510`) — modèle d'état par ressource, arrêt volontaire, fondations de la topologie dynamique, autorisation des métadonnées, diagnostic + export anonymisé, `docs/RECETTE-INFRA.md`. **Point de contrôle PO** : fiabilité de la supervision.
+- **Ordre validé par le PO (2026-11-30)** : B3-02 design system → B3-03 moteur de widgets (commun Accueil + Cockpit) → B3-05 Homelab → B3-04 Finances → B3-06 → B3-07 → B3-08 → B3-09. Branche : `develop/master-dashboard`. Pièces jointes : stockage local chiffré, composant transversal (B3-08).
+- A-02 : cas du solde initial dupliqué corrigé (`35dc8c6`) ; A-04/A-05 : **ouvertes jusqu'à la recette réelle**.
 - Les trois travaux du « lot correctif suivant » (NPM/WireGuard, Zigbee2MQTT, init Grocy) restent inscrits ci-dessus ; Zigbee2MQTT est repris dans B3-05 (qualification MQTT).

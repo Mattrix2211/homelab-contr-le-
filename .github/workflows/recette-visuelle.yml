@@ -1,0 +1,44 @@
+name: Recette visuelle
+# Visual acceptance archive (all pages, tabs, modals, states, profiles, desktop + mobile, dark + light) on a SYNTHETIC dataset.
+# Manual run, and on every release tag. The ZIP and its SHA-256 are published as a workflow artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      label: { description: "Archive label", default: "ci", required: false }
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+            finance-worker/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: npm ci --prefix finance-worker
+      - run: npx playwright install --with-deps chromium
+      - name: Build the archive
+        run: |
+          export CHROMIUM_PATH="$(node -e "console.log(require('playwright').chromium.executablePath())")"
+          scripts/recette/run-local.sh "${{ inputs.label || github.ref_name || 'ci' }}"
+      - name: Show checksum
+        run: cat recette-out/*.sha256 && ls -la recette-out/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: squale-recette-visuelle
+          path: |
+            recette-out/*.zip
+            recette-out/*.sha256
+          retention-days: 30

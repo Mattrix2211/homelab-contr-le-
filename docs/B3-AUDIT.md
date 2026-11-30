@@ -82,10 +82,10 @@ Rédigé sur le code (`backend/`, `frontend/`, `agent/`, `finance-worker/`, `tes
 | 12 | Organisation | PARTIEL | tâches, projets, jalons ; sous-tâches, tags, vues rapides, kanban, budget projet, échéances transversales absents | B3-07/08 |
 | 13 | Calendrier | PARTIEL | CalDAV lecture, vues, widgets ; écriture, conflits, échéances transversales, widgets dédiés | B3-07/08 |
 | 14 | Abonnements & contrats | ABSENT | module non implémenté | B3-07 |
-| 15.1 | Anomalies Homelab | À REPRODUIRE | voir A-03 à A-05 ; cause « Tout va bien » **trouvée et corrigée** ; absence de machines/conteneurs pour Carla = périmètre restreint sans accès accordé (comportement d'autorisation attendu, **mal présenté**) ; à reproduire avec comptes admin/opérateur sur l'infra réelle | B3-01/05 |
-| 15.2 | Fiabilité de la supervision (P0) | **PARTIEL / CORRIGÉ en partie** | Cockpit : états vide/non autorisé/anciennes/incomplet (`daff9c1`, 6 tests) ; modèle par ressource (arrêt volontaire, non configuré, non autorisé, validation de remontée) reste à faire | B3-01b/05 |
+| 15.1 | Anomalies Homelab | À CLORE APRÈS RECETTE RÉELLE (procédure : `docs/RECETTE-INFRA.md`) | voir A-03 à A-05 ; cause « Tout va bien » **trouvée et corrigée** ; absence de machines/conteneurs pour Carla = périmètre restreint sans accès accordé (comportement d'autorisation attendu, **mal présenté**) ; à reproduire avec comptes admin/opérateur sur l'infra réelle | B3-01/05 |
+| 15.2 | Fiabilité de la supervision (P0) | **CORRIGÉ** (hors fraîcheur par ressource) | modèle d'état serveur par ressource (opérationnel, dégradé, en panne, arrêt volontaire, indisponible, inconnu, non configuré, périmé) avec codes de raison posés à la source, arrêt volontaire/maintenance sans alerte, Cockpit fondé sur ces états, diagnostic de la chaîne (`9197510`) ; **réserve** : l'état « périmé » par ressource n'est produit que si la source fournit l'âge de la donnée (Prometheus : horodatage d'échantillon non encore lu, B3-05) | B3-01b |
 | 15.3 | Cockpit riche et personnalisable | ABSENT | Cockpit à sections fixes | B3-05 (moteur B3-03) |
-| 15.4 | Topologie configurable | ABSENT | codée en dur dans `registry.ts` | B3-05 |
+| 15.4 | Topologie configurable | **PARTIEL (fondations livrées)** | tables `infra_nodes`/`infra_edges`, identifiants stables, amorçage unique depuis l'ancien registre (ids historiques conservés), découverte Docker/Proxmox → **propositions** à valider, création manuelle, renommage/icône/rôle/mise en page, relations, masquage/archivage, arrêt volontaire, jamais de suppression sur indisponibilité, filtrage par autorisation des noms/adresses/relations ; **reste** : interface de gestion et canevas (B3-05) | B3-01b/05 |
 | 15.5 | Fiches machines | PARTIEL | tiroir hôte (CPU/RAM/uptime) | B3-05 |
 | 15.6 | Proxmox | PARTIEL | nœuds/invités lecture (PVEAuditor conservé) | B3-05 |
 | 15.7–15.8 | Gestionnaire Docker + actions | PARTIEL | liste, état, logs, start/stop/restart via agent isolé ; stack, image, ports, volumes, réseaux, inspection masquée absents | B3-05 |
@@ -105,13 +105,13 @@ Rédigé sur le code (`backend/`, `frontend/`, `agent/`, `finance-worker/`, `tes
 | Id | Anomalie | Cause établie | Statut |
 |---|---|---|---|
 | A-01 | Double clic → 2 comptes identiques, soldes faussés | création sans garde ni idempotence ; opérations du worker non sérialisées (6 requêtes parallèles = 6 comptes, **reproduit**) | **CORRIGÉ** (`a58fb99`) |
-| A-02 | Compte créé par erreur non supprimable | aucune opération de renommage/clôture/suppression n'existait | **CORRIGÉ** (`a58fb99`), + rapport de doublons |
+| A-02 | Compte créé par erreur non supprimable | aucune opération de renommage/clôture/suppression n'existait | **CORRIGÉ** (`a58fb99`) ; **cas du solde initial dupliqué** (2 011,86 €) : revue des écritures, conséquence sur les totaux, double confirmation, suppression **sans virement**, scénario testé avec le moteur Actual réel (`35dc8c6`) |
 | A-03 | Cockpit « Tout va bien » avec 0/0 | `0 === 0` → « sain » ; **reproduit par test** | **CORRIGÉ** (`daff9c1`) |
-| A-04 | Aucune machine dans le Cockpit (compte Carla) | `filterSnapshot` : viewer `restricted` sans grants ne voit rien (autorisation correcte) ; l'UI ne le disait pas | message « accès non accordé » (`daff9c1`) ; **à reproduire avec admin/opérateur** |
-| A-05 | Page Services sans conteneur | idem (+ Docker non configuré possible) | messages distincts (`daff9c1`) ; à reproduire sur l'infra réelle |
+| A-04 | Aucune machine dans le Cockpit (compte Carla) | `filterSnapshot` : viewer `restricted` sans grants ne voit rien (autorisation correcte) ; l'UI ne le disait pas | message « accès non accordé » (`daff9c1`) ; **ouverte jusqu'à la recette réelle** admin/opérateur (`docs/RECETTE-INFRA.md`) |
+| A-05 | Page Services sans conteneur | idem (+ Docker non configuré possible) | messages distincts (`daff9c1`) ; **ouverte jusqu'à la recette réelle** |
 | A-06 | Deux foyers de même nom, SQL manuel | création sans unicité, pas de renommage/suppression/promotion | **CORRIGÉ** (`eec0c64`) |
 | A-07 | Capteurs HA « anciens de 2 jours » | non analysé : distinction dernier changement / dernière remontée à vérifier dans `engines/home.ts` | OUVERT (B3-07) |
-| A-08 | Topologie Homelab figée (3 hôtes/15 services) | `config/registry.ts` | OUVERT (B3-05) |
+| A-08 | Topologie Homelab figée (3 hôtes/15 services) | `config/registry.ts` | **fondations livrées** (`9197510`) ; interface de gestion : B3-05 |
 | A-09 | Zigbee2MQTT : endpoint HTTP non compatible | connecteur HTTP sur convention non qualifiée | OUVERT (B3-05) |
 | A-10 | AdGuard 401 | session en cache + 401 non rejoué | CORRIGÉ (beta.2) |
 | A-11 | NPM / WireGuard : même classe de défaut (cache d'authentification) | audit non fait | OUVERT (lot correctif) |
@@ -120,6 +120,7 @@ Rédigé sur le code (`backend/`, `frontend/`, `agent/`, `finance-worker/`, `tes
 | A-14 | Âge d'un animal en années décimales | formatage | OUVERT (B3-07) |
 | A-15 | Formulaires permanents / listes déroulantes | choix de conception d'origine | EN COURS (B3-02) |
 | A-16 | Module Contrats non activable | volontaire en beta.2 | OUVERT (B3-07) |
+| A-17 | Pas d'âge de donnée par ressource (`dataAge` jamais renseigné) : « périmé » seulement au niveau de la collecte | collecteurs sans horodatage d'échantillon | OUVERT (B3-05) |
 
 ## 5. Écarts structurants (analyse)
 
@@ -202,3 +203,18 @@ Défauts trouvés *par la relecture de l'archive* et corrigés : la `Modal` part
 3. **Pièces jointes** : stockage fichier chiffré local dans le volume de données (sauvegardé), sans GED — d'accord pour ce périmètre minimal ?
 4. **Topologie** : découverte automatique + édition manuelle, avec validation avant d'afficher une ressource découverte — d'accord ?
 5. Authentification des environnements de recette réelle : un compte `operator` et un compte `admin` sur votre infrastructure pour reproduire A-04/A-05 (je ne demande aucun mot de passe : vous testez et me transmettez les captures de l'archive).
+
+## 13. B3-01b — réalisé et plan de reprise
+
+| Maillon de la chaîne | Livré | Preuve |
+|---|---|---|
+| Intégration → collecte | codes de raison posés à la source (`not_configured`, `unreachable`, `no_data`, `unconfirmed`) ; panne confirmée après 3 sondages (existant) | `tests/monitoring.test.ts`, `tests/resource-state.test.ts` (5) |
+| Normalisation → états | `deriveState` pur : « opérationnel » uniquement si en ligne **et** données fraîches ; tout autre cas explicite | idem |
+| Faux positifs | arrêt volontaire / maintenance ⇒ « arrêt volontaire », **aucune alerte** (et alerte existante résolue) ; services d'un hôte arrêté idem ; HA/TrueNAS héritent de l'hôte | `tests/infra.test.ts` (12) |
+| Autorisation | filtrage **des métadonnées** : un hôte vu « par contexte » perd adresse IP, rôle, métadonnées et mise en page ; arêtes entre nœuds visibles seulement ; propositions/masqués/équipements réservés aux profils complets | `tests/infra.test.ts` |
+| États → API → UI | `state`, `stateReason`, `lastSeenAt`, `expected` sur hôtes/services ; badges par état ; Cockpit fondé sur les états (arrêts volontaires signalés sans dégrader) | `tests/health.test.ts` (10) |
+| Diagnostic | contrôles intégrations/collecte/Proxmox/Prometheus/autorisations (simulation)/topologie ; export anonymisé ; admin seulement | `tests/diagnostics.test.ts` (6) |
+| Recette réelle | `docs/RECETTE-INFRA.md` | — |
+
+**Plan de reprise** : migration `021_infra.sql` additive (rollback = `scripts/rollback.sh` vers la sauvegarde pré-mise à jour) ; l'amorçage depuis `config/registry.ts` est idempotent et conserve les ids historiques (les droits `resource_grants` restent valides) ;
+si la topologie est jugée incorrecte, un nœud se masque/archive sans perte ; la découverte ne supprime jamais rien. Prometheus reste la source des historiques ; permissions `PVEAuditor` et agent Docker inchangés.

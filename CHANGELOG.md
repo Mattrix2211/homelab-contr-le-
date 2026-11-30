@@ -1,5 +1,10 @@
 # Notes de version
 
+## 2.0.0-beta.3 — en cours (programme B3, voir `docs/B3-AUDIT.md`)
+Livré à ce jour (non publié) : Cockpit honnête (jamais « tout va bien » sans données) ; comptes financiers sans doublon (idempotence, renommer/clôturer/supprimer avec revue, correction d'un solde initial dupliqué sans virement) ;
+gestion du foyer (homonymes refusés, copropriétaire, transfert, suppression d'un foyer vide) ; **modèle d'état par ressource** (arrêt volontaire sans alerte, non configuré/indisponible/inconnu/périmé distingués) ; **fondations de la topologie dynamique** ;
+autorisation des noms/adresses/relations ; diagnostic non destructif avec export anonymisé (`docs/RECETTE-INFRA.md`) ; archive de recette visuelle reproductible, publiée en artefact CI (workflow « Recette visuelle »). Migrations : `020_finance_ops.sql`, `021_infra.sql` (additives).
+
 ## 2.0.0-beta.2 — correctif AdGuard Home (anomalie de recette réelle)
 
 **Symptôme** : `adguard http 401 (2 ms)` malgré des identifiants valides (HTTP Basic accepté par `curl`).

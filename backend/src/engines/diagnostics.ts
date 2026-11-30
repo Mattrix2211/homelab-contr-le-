@@ -4,6 +4,8 @@
 import { createHash } from "node:crypto";
 import { env } from "../config/env.js";
 import { INTEGRATIONS } from "../integrations/catalog.js";
+import { promMetrics, prometheusAvailable } from "../integrations/prometheus.js";
+import { listGuests, proxmoxAvailable } from "../integrations/proxmox.js";
 import { db } from "../db/client.js";
 import { getSnapshot } from "./monitoring.js";
 import { filterSnapshotWith, filterTopologyWith } from "./authz.js";
@@ -48,6 +50,23 @@ export async function runDiagnostics(now = Date.now()): Promise<Report> {
   const hostsNoData = snap.hosts.filter((h) => (h as any).state === "not_configured" || (h as any).state === "unknown").length;
   push({ id: "pipe:hosts", group: "pipeline", label: "Machines avec des données exploitables", status: snap.hosts.length === 0 ? "fail" : hostsNoData === snap.hosts.length ? "warn" : "ok",
     detail: `${snap.hosts.length - hostsNoData}/${snap.hosts.length} avec un état connu` });
+
+  // Data actually flowing from Proxmox and Prometheus (a green connection test alone proves nothing about the data)
+  if (proxmoxAvailable()) {
+    const [g, ms, err] = await timed(() => listGuests());
+    push({ id: "pipe:proxmox", group: "pipeline", label: "Remontée Proxmox (VM / LXC)", status: err ? "fail" : (g?.length ?? 0) > 0 ? "ok" : "warn", durationMs: ms,
+      detail: err ?? ((g?.length ?? 0) > 0 ? `${g!.length} invité(s) remonté(s)` : "Connecté mais aucun invité remonté (droits du jeton ? nœud ?)") });
+  } else push({ id: "pipe:proxmox", group: "pipeline", label: "Remontée Proxmox (VM / LXC)", status: "skipped", detail: "Intégration non configurée" });
+  if (prometheusAvailable()) {
+    const t = Date.now(); let up = 0, none = 0, down = 0;
+    for (const h of snap.hosts) {
+      const v = await promMetrics.up((h as any).promInstance ?? h.ip).catch(() => null);
+      if (v === null) none++; else if (v < 1) down++; else up++;
+    }
+    push({ id: "pipe:prometheus", group: "pipeline", label: "Métriques Prometheus par machine", durationMs: Date.now() - t,
+      status: snap.hosts.length === 0 ? "warn" : up === 0 ? "fail" : none + down > 0 ? "warn" : "ok",
+      detail: `${up} cible(s) active(s), ${down} arrêtée(s), ${none} sans cible sur ${snap.hosts.length} machine(s)` });
+  } else push({ id: "pipe:prometheus", group: "pipeline", label: "Métriques Prometheus par machine", status: "skipped", detail: "Intégration non configurée" });
 
   // 3. authorisation by SIMULATION (no account is touched): the same filters the API applies
   const svc = snap.services[0];

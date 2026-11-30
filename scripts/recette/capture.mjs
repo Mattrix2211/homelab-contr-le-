@@ -117,6 +117,11 @@ const MODALS = [
   { name: "accueil-personnaliser", route: "/", click: { role: "button", name: "Personnaliser" }, module: "accueil" },
   { name: "recherche-ctrl-k", route: "/", key: "Control+k", module: "global" },
   { name: "aide-infobutton", route: "/administration", click: { css: ".info-btn" }, module: "administration" },
+  { name: "finances-revue-suppression-compte", route: "/finances", tab: "Comptes", module: "finance", steps: async (page) => {
+      await page.getByRole("button", { name: "Gérer", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Supprimer", exact: true }).first().click(); await page.getByText("Revue de").waitFor(); } },
+  { name: "administration-diagnostic", route: "/administration", module: "administration", steps: async (page) => {
+      await page.getByRole("button", { name: "Lancer le diagnostic" }).click(); await page.getByRole("status").filter({ hasText: "ignoré" }).first().waitFor({ timeout: 30000 }); } },
 ];
 for (const dev of Object.keys(DEVICES)) {
   const { ctx, page } = await open("admin", dev, "dark");
@@ -124,6 +129,7 @@ for (const dev of Object.keys(DEVICES)) {
     try {
       await page.goto(BASE + m.route); await settle(page, 300);
       if (m.tab) await page.getByRole("tab", { name: m.tab }).click();
+      if (m.steps) await m.steps(page);
       if (m.key) { if (dev === "mobile") throw new Error("raccourci clavier non applicable au mobile"); await page.keyboard.press(m.key); }
       if (m.click?.css) await page.locator(m.click.css).first().click();
       else if (m.click) { const l = page.getByRole(m.click.role, { name: m.click.name, exact: true }); await (m.click.first ? l.first() : l).click(); }
