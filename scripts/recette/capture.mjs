@@ -17,7 +17,7 @@ import { SHOTS } from "../demo/matrix.mjs";
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 const ADMIN = { email: process.env.ADMIN_EMAIL ?? "admin@example.invalid", password: process.env.ADMIN_PASSWORD ?? "admin-pass-123" };
-const LABEL = arg("--label", "beta3-ref");
+const LABEL = arg("--label", "beta3-ref").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "ref"; // safe in file names (branch names contain "/")
 const OUT = resolve(arg("--out", "recette-out"));
 const ROOT = join(OUT, `Squale-${LABEL}-recette-visuelle`);
 const git = (a) => { try { return execFileSync("git", a, { encoding: "utf8" }).trim(); } catch { return "unknown"; } };
