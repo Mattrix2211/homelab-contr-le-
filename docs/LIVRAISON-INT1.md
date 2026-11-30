@@ -18,7 +18,7 @@ Les commits poussés **après** `3ae104c` ne contiennent que de la documentation
 |---|---|
 | Implémenté | oui |
 | Testé localement (`npm run qualify` : lint, typecheck, build, 308 tests vitest ; 28 e2e Playwright) | oui, sur `3ae104c` |
-| Qualifié en CI (`Squale qualification` #103, `Installation qualification` #44) | voir § 8 |
+| Qualifié en CI (`Squale qualification` #103, `Installation qualification` #44) | **oui** (§ 8) |
 | Validé sur votre infrastructure réelle | **non** : A-04, A-05, A-17 restent ouvertes jusqu'à la recette `docs/RECETTE-INFRA.md` |
 | Accepté par le PO | non |
 
@@ -62,6 +62,7 @@ Vérifie l'archive, fait une sauvegarde de pré-retour, restaure par étape puis
 ## 8. Qualification CI de la révision livrée
 | Workflow | Run | Résultat |
 |---|---|---|
-| Squale qualification | #103 | à confirmer (voir PROGRESS.md) |
-| Installation qualification | #44 | à confirmer |
+| Squale qualification | #103 (`3ae104c`) | **succès** (qualify + e2e + images + backend isolé) |
+| Installation qualification | #44 (`3ae104c`) | **succès** (installation, mise à jour épinglée `--rev`, Grocy/Mealie, AdGuard) |
+| Squale qualification | #104 (`700cfd4`, docs seulement) | succès — confirme que la différence avec `3ae104c` est documentaire |
 | Recette visuelle | #6 | non déclenché (pas de marqueur `[recette]`) |
