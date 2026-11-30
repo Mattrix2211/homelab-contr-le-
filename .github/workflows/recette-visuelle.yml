@@ -1,16 +1,20 @@
 name: Recette visuelle
 # Visual acceptance archive (all pages, tabs, modals, states, profiles, desktop + mobile, dark + light) on a SYNTHETIC dataset.
 # Manual run, and on every release tag. The ZIP and its SHA-256 are published as a workflow artifact.
+# A manual dispatch only works from the default branch (main, not merged yet): on the development branch the archive is also built
+# when a pushed commit message contains the marker [recette].
 on:
+  push:
+    branches: [develop/master-dashboard]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       label: { description: "Archive label", default: "ci", required: false }
-  push:
-    tags: ["v*"]
 permissions:
   contents: read
 jobs:
   archive:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[recette]')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
