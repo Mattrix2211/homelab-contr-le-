@@ -105,7 +105,7 @@ Rédigé sur le code (`backend/`, `frontend/`, `agent/`, `finance-worker/`, `tes
 | Id | Anomalie | Cause établie | Statut |
 |---|---|---|---|
 | A-01 | Double clic → 2 comptes identiques, soldes faussés | création sans garde ni idempotence ; opérations du worker non sérialisées (6 requêtes parallèles = 6 comptes, **reproduit**) | **CORRIGÉ** (`a58fb99`) |
-| A-02 | Compte créé par erreur non supprimable | aucune opération de renommage/clôture/suppression n'existait | **CORRIGÉ** (`a58fb99`) ; **cas du solde initial dupliqué** (2 011,86 €) : revue des écritures, conséquence sur les totaux, double confirmation, suppression **sans virement**, scénario testé avec le moteur Actual réel (`35dc8c6`) |
+| A-02 | Compte créé par erreur non supprimable | aucune opération de renommage/clôture/suppression n'existait | **CORRIGÉ** (`a58fb99`) ; **cas du solde initial dupliqué** (2 011,86 €) : revue des écritures avant toute suppression, conséquence sur les totaux, confirmation explicite ; **aucun virement artificiel** et **aucune écriture réelle supprimée automatiquement** ; scénario testé avec le moteur Actual réel (`35dc8c6`). Revue (résumé, comptes par type, dépendances bloquantes, détails repliables) à améliorer : A-20 |
 | A-03 | Cockpit « Tout va bien » avec 0/0 | `0 === 0` → « sain » ; **reproduit par test** | **CORRIGÉ** (`daff9c1`) |
 | A-04 | Aucune machine dans le Cockpit (compte Carla) | `filterSnapshot` : viewer `restricted` sans grants ne voit rien (autorisation correcte) ; l'UI ne le disait pas | message « accès non accordé » (`daff9c1`) ; **ouverte jusqu'à la recette réelle** admin/opérateur (`docs/RECETTE-INFRA.md`) |
 | A-05 | Page Services sans conteneur | idem (+ Docker non configuré possible) | messages distincts (`daff9c1`) ; **ouverte jusqu'à la recette réelle** |
@@ -121,6 +121,11 @@ Rédigé sur le code (`backend/`, `frontend/`, `agent/`, `finance-worker/`, `tes
 | A-15 | Formulaires permanents / listes déroulantes | choix de conception d'origine | EN COURS (B3-02) |
 | A-16 | Module Contrats non activable | volontaire en beta.2 | OUVERT (B3-07) |
 | A-17 | Pas d'âge de donnée par ressource (`dataAge` jamais renseigné) : « périmé » seulement au niveau de la collecte | collecteurs sans horodatage d'échantillon | OUVERT (B3-05) |
+| A-18 | **P0** — la page Infrastructure affichait une topologie écrite en dur dans le frontend (noms de machines, adresse, relations), y compris pour un profil sans aucun accès | rendu codé en dur dans `Infrastructure.tsx` ; identifiants de machines en dur dans HomeAssistant, Stockage, Supervision ; services critiques par défaut en dur | **CORRIGÉ** (implémenté, testé localement ; CI de la révision de livraison) : la page n'affiche que `/api/infra` (filtré par utilisateur) ; plus aucun nom/IP/relation dans le frontend (scan de source automatisé) ; e2e viewer sans accès + viewer à accès limité ; **contre-épreuve** : la même spec échoue sur l'ancienne page (`a2305ce`). Éditeur complet de topologie : B3-05 |
+| A-19 | Cockpit : CPU/RAM « 0 % » sans mesure, compteurs « 0/0 » | moyenne `?? 0` | **CORRIGÉ** (implémenté, testé localement) : moyenne sur les seules mesures, « — » sinon (`tests/format-measures.test.ts`) ; à étendre module par module lors de B3-02/B3-05 |
+| A-20 | Revue de suppression d'un compte financier trop dense | formulaire unique | OUVERT (B3-02) : résumé, comptes par type, dépendances bloquantes, détails repliables, zone d'action accessible, confirmation explicite ; scénario « compte dupliqué » ajouté à la recette visuelle (avant / confirmation / après) |
+| A-21 | Topologie sur mobile | pas de zoom/déplacement/recentrage/liste compacte | OUVERT (B3-05) ; grille et liste responsives livrées, sans défilement horizontal (e2e 390 px) |
+| A-22 | Diagnostic Docker : un seul test global « conteneurs » | agent / authentification / moteur / remontée / exploitabilité confondus | **CORRIGÉ** (implémenté, testé localement) : cinq contrôles distincts, étapes dépendantes « ignorées » en cas d'échec amont, verdict global issu de tous les contrôles du même passage (`tests/diagnostics-docker.test.ts`, agent factice local — **pas** une qualification contre un agent réel) |
 
 ## 5. Écarts structurants (analyse)
 
@@ -196,13 +201,15 @@ Défauts trouvés *par la relecture de l'archive* et corrigés : la `Modal` part
 - Relecture indépendante pour les lots sensibles (permissions, finances, agent Docker).
 - Tests de migration beta.2→beta.3 et de restauration dans B3-09.
 
-## 12. Décisions soumises au PO
+## 12. Décisions du PO (arbitrées — plus « soumises »)
 
-1. Ordre **B3-05 (Homelab) avant B3-04 (Finances)** ? (recommandé : oui, § 15.2 est P0).
-2. **Branche dédiée** : le dépôt n'autorise la poussée que sur `develop/master-dashboard` ; confirmer que les lots restent des commits sur cette branche (ou autoriser une branche `develop/squale-beta3`).
-3. **Pièces jointes** : stockage fichier chiffré local dans le volume de données (sauvegardé), sans GED — d'accord pour ce périmètre minimal ?
-4. **Topologie** : découverte automatique + édition manuelle, avec validation avant d'afficher une ressource découverte — d'accord ?
-5. Authentification des environnements de recette réelle : un compte `operator` et un compte `admin` sur votre infrastructure pour reproduire A-04/A-05 (je ne demande aucun mot de passe : vous testez et me transmettez les captures de l'archive).
+1. Ordre B3-02 design system → B3-03 moteur de widgets → B3-05 Homelab → B3-04 Finances → B3-06 → B3-07 → B3-08 → B3-09 (**arbitré**).
+2. Les lots restent des commits sur `develop/master-dashboard` ; aucune fusion dans `main`, aucun déploiement sans accord explicite (**arbitré**).
+3. Pièces jointes : stockage local chiffré (trousseau et chiffrement existants, isolation par espace, limites de taille/format, inclus dans les sauvegardes, gestion des orphelins, composant transversal réutilisable) (**arbitré**).
+4. Topologie : découverte automatique + édition manuelle avec validation, ids stables, aucune suppression sur indisponibilité temporaire ; les permissions s'appliquent aux noms, IP, relations et métadonnées (**arbitré**).
+5. Recette réelle Homelab : le PO exécute `docs/RECETTE-INFRA.md` sur son infrastructure ; aucun mot de passe n'est demandé.
+
+**Niveaux de preuve — à ne jamais confondre** : *implémenté* → *testé localement* → *qualifié en CI* → *validé sur l'infrastructure réelle* → *accepté par le PO*. A-04, A-05 et A-17 restent **ouverts** jusqu'à la recette réelle.
 
 ## 13. B3-01b — réalisé et plan de reprise
 

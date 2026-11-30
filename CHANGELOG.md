@@ -7,6 +7,9 @@ Identification : version `2.0.0-beta.3-int.1` (affichée en bas de la barre lat�
 Ajouts de cette livraison par rapport à la bêta 2 : voir ci-dessous (comptes financiers, foyer, supervision, topologie, diagnostic, archive de recette). Réserves traitées avant livraison : fraîcheur « non confirmée » (A-17 reste ouverte), maintenance distincte de l'arrêt volontaire
 (motif, fin, historique des alertes non levées), confidentialité testée sur API/WebSocket/recherche/topologie/alertes/notifications (fuites trouvées et corrigées : type, motifs et mesures d'un hôte vu par contexte), diagnostic « réel » / « simulé », export anonymisé durci contre les messages d'erreur tiers.
 
+**Correctifs de revue indépendante (révision `3ae104c`)** : A-18 (P0) la page Infrastructure n'affiche que la topologie autorisée renvoyée par le backend — plus aucun nom, adresse ou relation en dur dans le frontend (scan de source + e2e viewer sans accès / à accès limité, contre-épreuve sur l'ancienne page) ;
+A-19 mesures absentes affichées « — » (plus « 0 % ») ; A-22 diagnostic Docker en cinq contrôles distincts avec verdict global. Détail et procédure : `docs/LIVRAISON-INT1.md`.
+
 ## 2.0.0-beta.3 — en cours (programme B3, voir `docs/B3-AUDIT.md`)
 Livré à ce jour (non publié) : Cockpit honnête (jamais « tout va bien » sans données) ; comptes financiers sans doublon (idempotence, renommer/clôturer/supprimer avec revue, correction d'un solde initial dupliqué sans virement) ;
 gestion du foyer (homonymes refusés, copropriétaire, transfert, suppression d'un foyer vide) ; **modèle d'état par ressource** (arrêt volontaire sans alerte, non configuré/indisponible/inconnu/périmé distingués) ; **fondations de la topologie dynamique** ;
