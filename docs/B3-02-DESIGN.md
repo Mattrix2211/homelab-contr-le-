@@ -1,7 +1,19 @@
 # B3-02 — Système de design : analyse du Calendrier, composants, prototypes (point de contrôle graphique)
 
-Référentiel unique du lot B3-02. **Statut : prototypes sur six pages, à valider par le PO avant généralisation.** Rien n'est généralisé au-delà des pages listées (§ 4).
+Référentiel unique du lot B3-02. **Statut : prototypes validés par le PO (revue ChatGPT de l'archive `c3177f3`), ajustements pris en compte, design system généralisé (§ 4) ; qualification et archive de clôture (§ 5, § 8).**
 Données de toutes les captures : **synthétiques** (graine de démonstration ; données Homelab injectées au niveau réseau du navigateur par `scripts/recette/fixtures-homelab.mjs`). Elles illustrent le rendu ; elles ne qualifient aucune infrastructure réelle.
+
+## 0. Décisions du PO intégrées (revue du point de contrôle graphique)
+| Décision | Mise en œuvre |
+|---|---|
+| **Sélecteur d'espace unique** : plus de liste déroulante ni de badge redondant | `ds/SpaceSwitch` : bouton segmenté **Personnel / Commun** (ordre fixe, icônes), hook `useSpacePick`, **mémorisé par utilisateur et par module** (`/api/preferences/space-choice`, migration 023) ; plus de deux espaces de même nature → sélecteur compact explicite ; position « **Global** » de Finances anticipée dans le type (`SpaceChoiceValue`), **non rendue** tant que la vue consolidée n'existe pas. Préférence d'interface uniquement : `canAccessSpace` inchangé (testé : autre utilisateur non affecté, accès à un espace privé étranger toujours refusé) |
+| Jauges **et** barres | jauges (indicateurs principaux, synthèse) et `MetricBar` (cartes compactes à plusieurs métriques) ; **unités toujours affichées** (CPU %, RAM %, température **°C — jamais en pourcentage**, uptime) ; RAM : capacité non affichée tant que l'API ne la fournit pas (rien d'inventé) ; aucun seuil de température inventé |
+| Modales | création/modification en modale ; actions instantanées (terminer une tâche, interrupteur, filtre) restent dans la page ; mobile : plein écran, **barre d'action suivant le clavier** (visual viewport), zones de sécurité iOS, ordre Annuler → Valider identique partout |
+| Menus « ⋯ » | actions secondaires ; actions destructives en rouge **avec confirmation** (`ConfirmModal`) ; clavier, tactile, lecteurs d'écran |
+| Hauteur adaptative | cartes sans grands vides ; **Accueil** : hauteurs par défaut recomposées, dispositions déjà personnalisées conservées ; formats compact / standard / détaillé, hauteur automatique, redimensionnement, mobile indépendant → B3-03 |
+| Couleurs | vert favorable, orange avertissement, rouge incident/destructif, gris neutre/indisponible, accent = navigation/sélection ; rouge plus clair en sombre ; **la couleur n'est jamais seule** (libellés, icônes, pastilles de texte) |
+| Cockpit plus dense | synthèse compacte ; alertes **critiques avant avertissements**, une ligne par alerte (5 + repli) ; noms lisibles à la place des identifiants techniques ; « Actions rapides » **masquée quand vide** ; dernière mesure et unités sur les cartes machines |
+| Calendrier | référence conservée ; réglages en modale ; contraste des bandeaux passés corrigé **dans l'adaptation d'ombre existante** (voir § 6) |
 
 ## 1. Analyse de la page Calendrier (référence officielle)
 | Axe | Constat sur la page de référence | Principe retenu |
@@ -38,32 +50,45 @@ Données de toutes les captures : **synthétiques** (graine de démonstration ; 
 - **Mesure du débordement** : en émulation mobile, la largeur de la fenêtre grandit avec le contenu ; la mesure compare désormais au **gabarit de l'appareil** (la version précédente pouvait masquer un débordement).
 - **Orphelins de recette** : `run-local.sh` lance chaque service dans sa propre session et la termine proprement (des serveurs résiduels faussaient des captures).
 
-## 4. Périmètre des six prototypes (et ce qui n'est PAS généralisé)
+## 4. Périmètre : prototypes et généralisation
 | Page | Ce qui change | Fonctions conservées |
 |---|---|---|
 | Calendrier | en-tête, réglages en modale (segments, interrupteurs), calendriers connectés en modale | `ProCalendar` intact, préférences, comptes CalDAV |
-| Finances (vue d'ensemble, comptes) | KPI, cartes, comptes sélectionnables, **transaction/virement en modale**, actions « ⋯ », export CSV en menu, **gestion des comptes + revue de suppression (A-20)** | création/édition/suppression de transaction, virement, doublons, clôture |
-| Véhicules (et Animaux, Immobilier : même composant) | en-tête avec « Ajouter », cartes à chiffre principal + grille, échéance en pastille | toutes les fiches, relevés, archivés |
-| Organisation | création de tâche/projet en **modale**, tâches avec « ⋯ », KPI | récurrence, priorité, projet, jalons, confirmation de suppression |
-| Cockpit Homelab | synthèse, cartes machines à **jauges** + mini-graphe 24 h, services en cartes, activité en chronologie, conteneurs les plus gourmands | états, raisons visibles, « — » sans mesure (A-19), tiroir de détail |
-| Accueil | widgets compacts (KPI, listes, calme), « premiers pas » en barre de progression | personnalisation (glisser/redimensionner, ajouter/retirer, mobile), préférences |
+| Finances : vue d'ensemble, comptes, budget, récurrents, objectifs/crédits, règles | KPI, cartes ; **transaction, virement, récurrent, objectif, crédit, règle, catégorie en modale** ; actions « ⋯ » ; **gestion des comptes + revue de suppression (A-20)** | CRUD complet, doublons, clôture, export CSV, idempotence |
+| Véhicules, Animaux, Immobilier | en-tête avec « Ajouter » (modale), cartes à chiffre principal + grille | fiches, relevés, archivés |
+| Organisation | création de tâche/projet en modale, « ⋯ », KPI compacts (3 sur une ligne sur mobile) | récurrence, priorité, projet, jalons, confirmations |
+| Cockpit Homelab | synthèse, cartes machines à **barres** + mini-graphe, services, chronologie, jauges de synthèse | états, raisons, « — » sans mesure, tiroir de détail |
+| Accueil | widgets compacts, « premiers pas » en barre de progression | personnalisation (glisser/redimensionner, mobile), préférences |
+| Foyer | modules par interrupteurs, accès par segments Aucun / Lecture / Écriture, membres en modale, « ⋯ », confirmations | permissions, copropriété, transfert, renommage, suppression |
+| Administration | règles d'automatisation, canaux, actions rapides, utilisateurs : **modales étiquetées** + interrupteurs + confirmation ; intégrations : configuration en modale | secrets en écriture seule, tests, diagnostic |
+| Stockage, Alimentation (courses, stock), en-têtes de toutes les pages | sauvegardes en modale, réception des courses en **modale native** (fin de l'ancienne surcouche), filtres segmentés, onglets segmentés | idempotence des réceptions, filtres |
+| Toutes les autres pages | **couche commune** (`ds.css`) : titres, cartes, segments, boutons, champs, lignes | inchangées |
 
-**Pas encore migré** (liste prioritaire de la généralisation, après validation) : Alimentation, Maison & énergie, Animaux/Immobilier (détail), Foyer, Administration, Paramètres, Automatisations, pages Homelab secondaires (Infrastructure, Services, Stockage, Réseau, Supervision, Événements). Formulaires permanents restants et listes déroulantes à peu de choix : à traiter dans cet ordre (Finances onglets Budget/Récurrents/Crédits/Règles, Animaux, Immobilier, Alimentation, Maison, Administration).
+**Exceptions assumées (à valider)** : ajout rapide mono-champ de la liste de courses (reste en ligne : action instantanée) ; formulaires de scanner, batch cooking, planning et énergie (configuration/saisie propres au module, à reprendre avec les lots B3-06 / B3-07 pour ne pas anticiper leurs évolutions métier).
 
-## 5. Qualification de ce point de contrôle (réellement exécutée)
-- `npm run qualify` (lint, typecheck, build, vitest) ; e2e Playwright dont **design-system.spec.ts** (modale à la place du formulaire, focus, un seul envoi sur double clic, menu « ⋯ » au clavier, segments aux flèches, plein écran mobile).
-- Balayage axe + débordement sur 192 contrôles (routes et onglets, clair/sombre, 320/390/1280 px) : **1 écart restant**, composant tiers `calendar-card-pro` (contraste du titre d'un évènement en thème clair) ; **le même écart existe à l'identique avant la refonte** (balayage rejoué sur `3ae104c`) — voir § 6.
-- Captures avant/après : desktop 1440×900, mobile 390×844 @2x, sombre et clair, pages, modales, menus, états vides/erreur/chargement ; mesure de débordement par capture (0 px partout).
+## 5. Qualification de la clôture (réellement exécutée)
+- `npm run qualify` (lint, typecheck, build, vitest : 308 tests dont préférence d'espace) ; e2e Playwright **34 tests** dont `design-system.spec.ts` : modale au lieu du formulaire, focus, **un seul envoi sur double clic**, menu « ⋯ » au clavier, segments aux flèches, plein écran mobile, **sélecteur d'espace** (segments, pas de liste ni badge, mémorisation par module, 320 px), **modale avec clavier mobile émulé**.
+- Balayage axe + débordement sur **192 combinaisons** (routes et onglets, clair/sombre, 320/390/1280 px) : **0 écart** sur la révision archivée (le seul écart restant avant cette passe, le contraste des bandeaux passés du Calendrier, est corrigé — § 6).
+- Archive de clôture : toutes les pages de la matrice de recette (profils, onglets, modales, états) + parcours avant/après, desktop 1440×900 et mobile 390×844 @2x, sombre et clair ; débordement mesuré **par rapport au gabarit de l'appareil**.
 
 ## 6. Limites et réserves
 - Les données sont synthétiques ; le rendu Homelab avec mesures réelles reste à voir sur l'infrastructure du PO.
-- Le contraste du titre d'évènement du Calendrier (thème clair, couleur de source par défaut) est un composant tiers, **antérieur à B3-02** (présent à l'identique sur `3ae104c`) : à traiter avec les couleurs de sources en B3-07 (ne pas dégrader la référence).
+- **Contraste du Calendrier (écart préexistant, présent à l'identique sur `3ae104c`) : corrigé.** Cause : le composant tiers atténue les bandeaux d'évènements passés à 60 % (≈ 3:1 sur la teinte en thème clair). L'adaptation d'ombre déjà en place (`CalendarCardPro.tsx`, sans fork du composant) les ramène à 82 % (≥ 4,5:1) ; `ProCalendar` et son fonctionnement ne sont pas modifiés. À rouvrir si le composant est mis à jour.
 - Les jauges d'anneau ne montrent que des mesures instantanées ; le mini-graphe 24 h n'apparaît que si Prometheus répond (sinon rien n'est dessiné).
 - Les e2e n'ont pas de capture de référence visuelle automatique pour ces pages : la comparaison est relue par l'humain (archive).
 
-## 7. Questions pour le point de contrôle (ChatGPT / PO)
+## 7. Questions du point de contrôle précédent (arbitrées)
 1. Les jauges en anneau pour CPU/RAM/température vous conviennent-elles, ou préférez-vous des barres (plus denses) pour Homelab ?
 2. Valider le principe « une action primaire en en-tête + création en modale » pour tous les modules.
 3. Valider « ⋯ » à la place des boutons de ligne (Supprimer, Modifier, Renommer…) y compris sur la gestion des comptes.
 4. Densité par défaut de l'accueil (hauteurs des widgets) et ordre par défaut.
 5. Contraste : accepter la teinte rouge plus claire en thème sombre.
+
+## 8. Clavier mobile : ce que l'émulation prouve… et ne prouve pas
+**Vérifié (e2e + capture « clavier-mobile »)** : quand la fenêtre visible se réduit (≈ 430 px de haut sur 390 px de large, Chromium), la modale suit la zone visible (`--vvh` / `--vvt` posées par `Modal.tsx` d'après `visualViewport`), la barre Annuler / Valider reste dans la zone visible, le champ ciblé est visible et aucun défilement horizontal n'apparaît.
+**Non vérifié — à contrôler sur un vrai iPhone** :
+- le comportement du clavier **iOS Safari** (le visual viewport se décale et ne redimensionne pas toujours le layout viewport, barre d'outils du clavier « Précédent / Suivant », zoom automatique des champs < 16 px) ;
+- les **zones de sécurité** réelles (encoche, indicateur d'accueil) : les marges `env(safe-area-inset-*)` sont en place mais l'émulation renvoie 0 ;
+- le clavier **Android** (Chrome redimensionne parfois le layout viewport), les claviers tiers et le mode paysage ;
+- l'inertie/rebond de défilement iOS dans la modale (`overscroll-behavior: contain` posé).
+Procédure de contrôle manuel recommandée : ouvrir « Nouvelle tâche » (Organisation), toucher « Titre », vérifier que Annuler / Ajouter restent visibles au-dessus du clavier, saisir, valider ; répéter dans « Nouvelle transaction » (Finances › Comptes) et « Nouvel utilisateur » (Administration).
