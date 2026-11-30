@@ -1,3 +1,4 @@
+import { PageHeader, Segmented } from "../ds";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useHomeHousehold, useHomeStatus } from "../api/homeenergy";
@@ -19,11 +20,7 @@ export function HomeEnergy() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Maison & énergie</div>
-        </div>
-      </div>
+      <PageHeader title="Maison & énergie" />
       {!isLoading && !householdId && (
         <div className="card"><EmptyState title="Module Maison & énergie non disponible" description="Le responsable du foyer doit l’activer et vous donner accès." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>
       )}
@@ -36,9 +33,7 @@ export function HomeEnergy() {
       {householdId && status?.homeAssistant && (
         <>
           {!canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule : vous pouvez consulter mais pas commander ni configurer.</div>}
-          <div className="seg seg--scroll" role="tablist" aria-label="Sections">
-            {tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
-          </div>
+          <div><Segmented mode="tabs" label="Sections" value={tab} onChange={setTab} options={tabs.map(([value, label]) => ({ value, label }))} /></div>
           {tab === "home" && <Dashboard h={householdId} canWrite={canWrite} canConfigure={canWrite} onConfigure={() => setTab("entities")} />}
           {tab === "energy" && <Energy h={householdId} canWrite={canWrite} />}
           {tab === "alerts" && <Alerts h={householdId} canWrite={canWrite} />}

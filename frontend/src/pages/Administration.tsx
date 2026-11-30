@@ -34,6 +34,8 @@ import { BackupPanel } from "../components/BackupPanel";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { EmptyState } from "../components/EmptyState";
 import { useToast } from "../store/toast";
+import { mdiPlus } from "@mdi/js";
+import { Card, Field, FormDialog, Icon, MenuButton, Segmented, Switch } from "../ds";
 import type { TriggerKind, NotificationKind } from "../api/types";
 
 // Single source of truth for action labels shown across both panels below,
@@ -60,115 +62,47 @@ function AutomationRulesPanel() {
   const createRule = useCreateAutomationRule();
   const setEnabled = useSetAutomationRuleEnabled();
   const removeRule = useRemoveAutomationRule();
-  const [showForm, setShowForm] = useState(false);
-  const [name, setName] = useState("");
-  const [triggerKind, setTriggerKind] = useState<TriggerKind>("service_down");
-  const [triggerTarget, setTriggerTarget] = useState("");
-  const [triggerMinutes, setTriggerMinutes] = useState(5);
-  const [actionKey, setActionKey] = useState(REMEDIATION_ACTION_KEYS[0]);
-  const [actionTarget, setActionTarget] = useState("");
-  const [cooldownMinutes, setCooldownMinutes] = useState(30);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [f, setF] = useState({ name: "", triggerKind: "service_down" as TriggerKind, triggerTarget: "", triggerMinutes: 5, actionKey: REMEDIATION_ACTION_KEYS[0], actionTarget: "", cooldownMinutes: 30 });
   const { push } = useToast();
-
   const rules = data?.rules ?? [];
-
-  async function handleCreate() {
-    if (!name || !triggerTarget || !actionTarget) return;
-    try {
-      await createRule.mutateAsync({ name, triggerKind, triggerTarget, triggerMinutes, actionKey, actionTarget, cooldownMinutes });
-      push("success", "Règle d’automatisation créée");
-      setShowForm(false);
-      setName("");
-      setTriggerTarget("");
-      setActionTarget("");
-    } catch (err) {
-      push("error", err instanceof Error ? err.message : "Impossible de créer la règle");
-    }
-  }
+  const valid = !!f.name.trim() && !!f.triggerTarget.trim() && !!f.actionTarget.trim() && f.triggerMinutes >= 1 && f.cooldownMinutes >= 1;
 
   return (
-    <div className="card">
-      <div className="page__header" style={{ marginBottom: 12 }}>
-        <div className="section-title">Règles d’automatisation<InfoButton title="Règles d’automatisation">« Si un service ou une machine reste arrêté pendant N minutes, exécuter une action. » Seules les actions de niveau 1 et 2 sont proposées ; les actions destructrices (niveau 3) ne sont jamais automatisables.</InfoButton></div>
-        <button className="btn btn--sm btn--ghost" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Annuler" : "+ Ajouter une règle"}
-        </button>
-      </div>
-
-      {showForm && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-          <input placeholder="Nom de la règle" value={name} onChange={(e) => setName(e.target.value)} className="mono" style={inputStyle} />
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <select value={triggerKind} onChange={(e) => setTriggerKind(e.target.value as TriggerKind)} style={selectStyle}>
-              <option value="service_down">Service arrêté</option>
-              <option value="host_down">Machine arrêtée</option>
-            </select>
-            <input
-              placeholder="Identifiant de la cible du déclencheur"
-              value={triggerTarget}
-              onChange={(e) => setTriggerTarget(e.target.value)}
-              style={inputStyle}
-            />
-            <input
-              type="number"
-              min={1}
-              value={triggerMinutes}
-              onChange={(e) => setTriggerMinutes(Number(e.target.value))}
-              style={{ ...inputStyle, width: 90 }}
-            />
-            <span className="text-tertiary" style={{ alignSelf: "center", fontSize: 12 }}>minutes d’affilée</span>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <select value={actionKey} onChange={(e) => setActionKey(e.target.value)} style={selectStyle}>
-              {REMEDIATION_ACTION_KEYS.map((key) => (
-                <option key={key} value={key}>{ACTION_LABELS[key]}</option>
-              ))}
-            </select>
-            <input
-              placeholder="cible de l’action (id de conteneur / qemu:100 / lxc:100)"
-              value={actionTarget}
-              onChange={(e) => setActionTarget(e.target.value)}
-              style={inputStyle}
-            />
-            <input
-              type="number"
-              min={1}
-              value={cooldownMinutes}
-              onChange={(e) => setCooldownMinutes(Number(e.target.value))}
-              style={{ ...inputStyle, width: 90 }}
-            />
-            <span className="text-tertiary" style={{ alignSelf: "center", fontSize: 12 }}>minutes de délai entre deux exécutions</span>
-          </div>
-          <button className="btn btn--sm btn--primary" onClick={handleCreate} style={{ alignSelf: "flex-start" }}>
-            Enregistrer la règle
-          </button>
-        </div>
-      )}
-
+    <Card title={<>Règles d’automatisation<InfoButton title="Règles d’automatisation">« Si un service ou une machine reste arrêté pendant N minutes, exécuter une action. » Les règles s’exécutent avec les droits actuels de leur auteur ; un refus désactive la règle et est journalisé.</InfoButton></>}
+      actions={<button className="btn btn--sm btn--primary" onClick={() => setAdding(true)}><Icon path={mdiPlus} size={16} /> Ajouter une règle</button>}>
       {rules.length === 0 ? (
         <EmptyState title="Aucune règle d’automatisation" />
       ) : (
-        <div className="row-list">
+        <div className="ds-list">
           {rules.map((r) => (
-            <div className="row" key={r.id}>
-              <span className="row__primary">
-                {r.name}
-                <div className="row__secondary mono">
-                  {TRIGGER_LABELS[r.trigger_kind] ?? r.trigger_kind} · {r.trigger_target} ≥{r.trigger_minutes} min → {ACTION_LABELS[r.action_key] ?? r.action_key} sur {r.action_target}
-                </div>
-              </span>
-              <StatusBadge status={r.enabled ? "online" : "unknown"} label={r.enabled ? "Activée" : "Désactivée"} />
-              <div style={{ display: "flex", gap: 6 }}>
-                <button className="btn btn--sm btn--ghost" onClick={() => setEnabled.mutate({ id: r.id, enabled: !r.enabled })}>
-                  {r.enabled ? "Désactiver" : "Activer"}
-                </button>
-                <button className="btn btn--sm btn--ghost" onClick={() => removeRule.mutate(r.id)}>Supprimer</button>
+            <div className="ds-item" key={r.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto auto" }}>
+              <div className="ds-item__main">
+                <span className="ds-item__title">{r.name}</span>
+                <span className="ds-item__meta">{TRIGGER_LABELS[r.trigger_kind] ?? r.trigger_kind} · {r.trigger_target} ≥ {r.trigger_minutes} min → {ACTION_LABELS[r.action_key] ?? r.action_key} sur {r.action_target}</span>
               </div>
+              <Switch checked={!!r.enabled} onChange={(v) => setEnabled.mutate({ id: r.id, enabled: v })} label={`${r.enabled ? "Désactiver" : "Activer"} la règle ${r.name}`} />
+              <MenuButton label={`Actions pour ${r.name}`} items={[{ label: "Supprimer…", danger: true, onSelect: () => setRemoving({ id: r.id, name: r.name }) }]} />
             </div>
           ))}
         </div>
       )}
-    </div>
+      {adding && (
+        <FormDialog title="Nouvelle règle d’automatisation" submitLabel="Enregistrer la règle" wide disabled={!valid} onClose={() => setAdding(false)}
+          onSubmit={() => createRule.mutateAsync({ name: f.name.trim(), triggerKind: f.triggerKind, triggerTarget: f.triggerTarget.trim(), triggerMinutes: f.triggerMinutes, actionKey: f.actionKey, actionTarget: f.actionTarget.trim(), cooldownMinutes: f.cooldownMinutes })
+            .then(() => { push("success", "Règle d’automatisation créée"); setAdding(false); setF({ ...f, name: "", triggerTarget: "", actionTarget: "" }); }, (err) => push("error", err instanceof Error ? err.message : "Impossible de créer la règle"))}>
+          <Field label="Nom de la règle"><input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} /></Field>
+          <Field label="Déclencheur" group><Segmented label="Déclencheur" value={f.triggerKind} onChange={(v) => setF({ ...f, triggerKind: v })} options={[{ value: "service_down", label: "Service arrêté" }, { value: "host_down", label: "Machine arrêtée" }]} /></Field>
+          <Field label="Cible du déclencheur" hint="Identifiant du service ou de la machine"><input required value={f.triggerTarget} onChange={(e) => setF({ ...f, triggerTarget: e.target.value })} /></Field>
+          <Field label="Arrêt d’affilée (minutes)"><input type="number" min={1} value={f.triggerMinutes} onChange={(e) => setF({ ...f, triggerMinutes: Number(e.target.value) })} /></Field>
+          <Field label="Action"><select value={f.actionKey} onChange={(e) => setF({ ...f, actionKey: e.target.value })}>{REMEDIATION_ACTION_KEYS.map((key) => <option key={key} value={key}>{ACTION_LABELS[key]}</option>)}</select></Field>
+          <Field label="Cible de l’action" hint="Identifiant de conteneur, qemu:100 ou lxc:100"><input required value={f.actionTarget} onChange={(e) => setF({ ...f, actionTarget: e.target.value })} /></Field>
+          <Field label="Délai entre deux exécutions (minutes)"><input type="number" min={1} value={f.cooldownMinutes} onChange={(e) => setF({ ...f, cooldownMinutes: Number(e.target.value) })} /></Field>
+        </FormDialog>
+      )}
+      {removing && <ConfirmModal title="Supprimer cette règle ?" body={removing.name} confirmLabel="Supprimer" critical onCancel={() => setRemoving(null)} onConfirm={() => removeRule.mutate(removing.id, { onSuccess: () => setRemoving(null) })} />}
+    </Card>
   );
 }
 
@@ -177,20 +111,11 @@ function NotificationChannelsPanel() {
   const createChannel = useCreateNotificationChannel();
   const removeChannel = useRemoveNotificationChannel();
   const testChannel = useTestNotificationChannel();
-  const [showForm, setShowForm] = useState(false);
-  const [kind, setKind] = useState<NotificationKind>("discord");
-  const [target, setTarget] = useState("");
-  const [minSeverity, setMinSeverity] = useState<"info" | "warning" | "critical">("warning");
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; label: string } | null>(null);
+  const [f, setF] = useState({ kind: "discord" as NotificationKind, target: "", minSeverity: "warning" as "info" | "warning" | "critical" });
   const { push } = useToast();
-
   const channels = data?.channels ?? [];
-
-  async function handleCreate() {
-    if (!target) return;
-    await createChannel.mutateAsync({ kind, target, minSeverity });
-    setTarget("");
-    setShowForm(false);
-  }
 
   async function handleTest(id: string) {
     try {
@@ -202,55 +127,31 @@ function NotificationChannelsPanel() {
   }
 
   return (
-    <div className="card">
-      <div className="page__header" style={{ marginBottom: 12 }}>
-        <div className="section-title">Canaux de notification</div>
-        <button className="btn btn--sm btn--ghost" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Annuler" : "+ Ajouter un canal"}
-        </button>
-      </div>
-
-      {showForm && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          <select value={kind} onChange={(e) => setKind(e.target.value as NotificationKind)} style={selectStyle}>
-            <option value="discord">Discord (webhook)</option>
-            <option value="homeassistant">Home Assistant (service notify → mobile)</option>
-          </select>
-          <input
-            placeholder={kind === "discord" ? "https://discord.com/api/webhooks/…" : "mobile_app_matthis_phone"}
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            style={{ ...inputStyle, flex: 1, minWidth: 200 }}
-          />
-          <select value={minSeverity} onChange={(e) => setMinSeverity(e.target.value as typeof minSeverity)} style={selectStyle}>
-            <option value="info">Info+</option>
-            <option value="warning">Avertissement+</option>
-            <option value="critical">Critique uniquement</option>
-          </select>
-          <button className="btn btn--sm btn--primary" onClick={handleCreate}>Enregistrer</button>
-        </div>
-      )}
-
+    <Card title="Canaux de notification" actions={<button className="btn btn--sm btn--primary" onClick={() => setAdding(true)}><Icon path={mdiPlus} size={16} /> Ajouter un canal</button>}>
       {channels.length === 0 ? (
         <EmptyState title="Aucun canal de notification" description="Ajoutez Discord ou Home Assistant pour être alerté en dehors du cockpit." />
       ) : (
-        <div className="row-list">
+        <div className="ds-list">
           {channels.map((c) => (
-            <div className="row" key={c.id}>
-              <span className="row__primary">
-                {c.kind === "discord" ? "Discord" : "Home Assistant"}
-                <div className="row__secondary mono">{c.target}</div>
-              </span>
-              <span className="mono text-tertiary" style={{ textTransform: "uppercase", fontSize: 11 }}>{c.min_severity}+</span>
-              <div style={{ display: "flex", gap: 6 }}>
-                <button className="btn btn--sm btn--ghost" onClick={() => handleTest(c.id)}>Tester</button>
-                <button className="btn btn--sm btn--ghost" onClick={() => removeChannel.mutate(c.id)}>Supprimer</button>
-              </div>
+            <div className="ds-item" key={c.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto auto auto" }}>
+              <div className="ds-item__main"><span className="ds-item__title">{c.kind === "discord" ? "Discord" : "Home Assistant"}</span><span className="ds-item__meta">{c.target}</span></div>
+              <span className="ds-pill">{c.min_severity === "critical" ? "Critique" : c.min_severity === "warning" ? "Avertissement +" : "Info +"}</span>
+              <button className="btn btn--sm btn--ghost" onClick={() => handleTest(c.id)}>Tester</button>
+              <MenuButton label={`Actions pour le canal ${c.kind}`} items={[{ label: "Supprimer…", danger: true, onSelect: () => setRemoving({ id: c.id, label: c.kind === "discord" ? "Discord" : "Home Assistant" }) }]} />
             </div>
           ))}
         </div>
       )}
-    </div>
+      {adding && (
+        <FormDialog title="Nouveau canal de notification" submitLabel="Enregistrer" disabled={!f.target.trim()} onClose={() => setAdding(false)}
+          onSubmit={() => createChannel.mutateAsync({ kind: f.kind, target: f.target.trim(), minSeverity: f.minSeverity }).then(() => { setF({ ...f, target: "" }); setAdding(false); }, (err) => push("error", err instanceof Error ? err.message : "Impossible d’ajouter le canal"))}>
+          <Field label="Type" group><Segmented label="Type" value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={[{ value: "discord", label: "Discord" }, { value: "homeassistant", label: "Home Assistant" }]} /></Field>
+          <Field label={f.kind === "discord" ? "Adresse du webhook" : "Service notify"} hint={f.kind === "discord" ? undefined : "Service notify de l’application mobile, ex. mobile_app_…"}><input required value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })} autoComplete="off" /></Field>
+          <Field label="Gravité minimale" group><Segmented label="Gravité minimale" value={f.minSeverity} onChange={(v) => setF({ ...f, minSeverity: v })} options={[{ value: "info", label: "Info +" }, { value: "warning", label: "Avertissement +" }, { value: "critical", label: "Critique" }]} /></Field>
+        </FormDialog>
+      )}
+      {removing && <ConfirmModal title="Supprimer ce canal ?" body={removing.label} confirmLabel="Supprimer" critical onCancel={() => setRemoving(null)} onConfirm={() => removeChannel.mutate(removing.id, { onSuccess: () => setRemoving(null) })} />}
+    </Card>
   );
 }
 
@@ -277,9 +178,9 @@ function QuickActionsAdminPanel() {
   const needsTarget = actionKey !== "homeassistant.restart";
 
   async function handleCreate() {
-    if (!label || (needsTarget && !target)) return;
+    if (!label.trim() || (needsTarget && !target)) return;
     try {
-      await createQuickAction.mutateAsync({ label, actionKey, target: needsTarget ? target : "home-assistant" });
+      await createQuickAction.mutateAsync({ label: label.trim(), actionKey, target: needsTarget ? target : "home-assistant" });
       push("success", "Action rapide épinglée");
       setShowForm(false);
       setLabel("");
@@ -289,83 +190,37 @@ function QuickActionsAdminPanel() {
     }
   }
 
+  const [removing, setRemoving] = useState<{ id: string; label: string } | null>(null);
+  const valid = !!label.trim() && (!needsTarget || !!target);
+  const selectTarget = (placeholder: string, options: { value: string; label: string }[]) => (
+    <Field label="Cible"><select required value={target} onChange={(e) => setTarget(e.target.value)}><option value="">{placeholder}</option>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
+  );
+
   return (
-    <div className="card">
-      <div className="page__header" style={{ marginBottom: 12 }}>
-        <div className="section-title">Actions rapides</div>
-        <button className="btn btn--sm btn--ghost" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Annuler" : "+ Épingler une action rapide"}
-        </button>
-      </div>
-
-      {showForm && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          <input
-            placeholder="Nom (ex. Redémarrer Frigate)"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            style={{ ...inputStyle, flex: 1, minWidth: 160 }}
-          />
-          <select
-            value={actionKey}
-            onChange={(e) => {
-              setActionKey(e.target.value);
-              setTarget("");
-            }}
-            style={selectStyle}
-          >
-            {QUICK_ACTION_KEYS.map((key) => (
-              <option key={key} value={key}>{ACTION_LABELS[key]}</option>
-            ))}
-          </select>
-
-          {needsTarget && actionKey.startsWith("container.") && (
-            <select value={target} onChange={(e) => setTarget(e.target.value)} style={selectStyle}>
-              <option value="">Choisir un conteneur…</option>
-              {containers.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          )}
-          {needsTarget && actionKey.startsWith("guest.") && (
-            <select value={target} onChange={(e) => setTarget(e.target.value)} style={selectStyle}>
-              <option value="">Choisir une VM/LXC…</option>
-              {guests.map((g) => (
-                <option key={`${g.type}:${g.vmid}`} value={`${g.type}:${g.vmid}`}>{g.name} ({g.type} {g.vmid})</option>
-              ))}
-            </select>
-          )}
-          {needsTarget && actionKey === "backup.run" && (
-            <select value={target} onChange={(e) => setTarget(e.target.value)} style={selectStyle}>
-              <option value="">Choisir une sauvegarde…</option>
-              {backups.map((b) => (
-                <option key={b.id} value={b.id}>{b.label}</option>
-              ))}
-            </select>
-          )}
-
-          <button className="btn btn--sm btn--primary" onClick={handleCreate}>Enregistrer</button>
-        </div>
-      )}
-
+    <Card title="Actions rapides" actions={<button className="btn btn--sm btn--primary" onClick={() => setShowForm(true)}><Icon path={mdiPlus} size={16} /> Épingler une action</button>}>
       {quickActions.length === 0 ? (
-        <EmptyState title="Aucune action rapide épinglée" description="Épinglez une action ci-dessus pour la voir sur le Cockpit." />
+        <EmptyState title="Aucune action rapide épinglée" description="Épinglez une action pour la voir sur le Cockpit." />
       ) : (
-        <div className="row-list">
+        <div className="ds-list">
           {quickActions.map((qa) => (
-            <div className="row" key={qa.id}>
-              <span className="row__primary">
-                {qa.label}
-                <div className="row__secondary mono">{qa.action_key} → {qa.target}</div>
-              </span>
-              <button className="btn btn--sm btn--ghost" onClick={() => removeQuickAction.mutate(qa.id)}>
-                Supprimer
-              </button>
+            <div className="ds-item" key={qa.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+              <div className="ds-item__main"><span className="ds-item__title">{qa.label}</span><span className="ds-item__meta">{ACTION_LABELS[qa.action_key] ?? qa.action_key} → {qa.target}</span></div>
+              <MenuButton label={`Actions pour ${qa.label}`} items={[{ label: "Retirer…", danger: true, onSelect: () => setRemoving({ id: qa.id, label: qa.label }) }]} />
             </div>
           ))}
         </div>
       )}
-    </div>
+      {showForm && (
+        <FormDialog title="Épingler une action rapide" submitLabel="Épingler" disabled={!valid} onClose={() => setShowForm(false)} onSubmit={handleCreate}>
+          <Field label="Nom"><input required value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex. Redémarrer les caméras" maxLength={80} /></Field>
+          <Field label="Action"><select value={actionKey} onChange={(e) => { setActionKey(e.target.value); setTarget(""); }}>{QUICK_ACTION_KEYS.map((key) => <option key={key} value={key}>{ACTION_LABELS[key]}</option>)}</select></Field>
+          {needsTarget && actionKey.startsWith("container.") && selectTarget("Choisir un conteneur…", containers.map((c) => ({ value: c.id, label: c.name })))}
+          {needsTarget && actionKey.startsWith("guest.") && selectTarget("Choisir une VM/LXC…", guests.map((g) => ({ value: `${g.type}:${g.vmid}`, label: `${g.name} (${g.type} ${g.vmid})` })))}
+          {needsTarget && actionKey === "backup.run" && selectTarget("Choisir une sauvegarde…", backups.map((b) => ({ value: b.id, label: b.label })))}
+        </FormDialog>
+      )}
+      {removing && <ConfirmModal title="Retirer cette action rapide ?" body={removing.label} confirmLabel="Retirer" critical onCancel={() => setRemoving(null)} onConfirm={() => removeQuickAction.mutate(removing.id, { onSuccess: () => setRemoving(null) })} />}
+    </Card>
   );
 }
 
@@ -376,6 +231,7 @@ function UsersPanel() {
   const setRole = useSetUserRole();
   const removeUser = useRemoveUserWithFinance();
   const [financeChoice, setFinanceChoice] = useState<string | null>(null);
+  const [removingUser, setRemovingUser] = useState<{ id: string; name: string } | null>(null);
   const revoke = useRevokeUserSessions();
   const [editing, setEditing] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -423,44 +279,21 @@ function UsersPanel() {
 
   return (
     <div className="card">
-      <div className="page__header" style={{ marginBottom: 12 }}>
-        <div className="section-title">Utilisateurs<InfoButton title="Accès des nouveaux comptes">Les comptes non administrateurs démarrent sans accès : ouvrez « Accès » pour leur donner des machines ou des services.</InfoButton></div>
-        <button className="btn btn--sm btn--ghost" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Annuler" : "+ Ajouter un utilisateur"}
-        </button>
+      <div className="ds-card__head">
+        <h2 className="ds-card__title">Utilisateurs<InfoButton title="Accès des nouveaux comptes">Les comptes non administrateurs démarrent sans accès : ouvrez « Accès » pour leur donner des machines ou des services précis. Un compte ne voit jamais les espaces métier d’un autre utilisateur, quel que soit son rôle.</InfoButton></h2>
+        <button className="btn btn--sm btn--primary" onClick={() => setShowForm(true)}><Icon path={mdiPlus} size={16} /> Ajouter un utilisateur</button>
       </div>
 
       {showForm && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          <input
-            placeholder="Nom affiché"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            style={{ ...inputStyle, flex: 1, minWidth: 140 }}
-          />
-          <input
-            placeholder="E-mail"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={{ ...inputStyle, flex: 1, minWidth: 160 }}
-          />
-          <input
-            placeholder="Mot de passe (8 caractères min.)"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={{ ...inputStyle, flex: 1, minWidth: 160 }}
-          />
-          <select value={role} onChange={(e) => setRoleField(e.target.value as Role)} style={selectStyle}>
-            <option value="viewer">Lecteur</option>
-            <option value="operator">Opérateur</option>
-            <option value="admin">Admin</option>
-          </select>
-          <button className="btn btn--sm btn--primary" onClick={handleCreate}>Enregistrer</button>
-        </div>
+        <FormDialog title="Nouvel utilisateur" submitLabel="Créer le compte" disabled={!email || password.length < 8 || !displayName.trim()} onClose={() => setShowForm(false)} onSubmit={handleCreate}>
+          <Field label="Nom affiché"><input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={80} autoComplete="off" /></Field>
+          <Field label="E-mail"><input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></Field>
+          <Field label="Mot de passe" hint="8 caractères minimum"><input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={8} /></Field>
+          <Field label="Rôle" group><Segmented label="Rôle" value={role} onChange={setRoleField} options={[{ value: "viewer", label: "Lecteur" }, { value: "operator", label: "Opérateur" }, { value: "admin", label: "Admin" }]} /></Field>
+        </FormDialog>
       )}
 
+      {removingUser && <ConfirmModal title="Supprimer cet utilisateur ?" body={`${removingUser.name} perdra l’accès. Ses données privées ne sont jamais supprimées sans votre choix explicite.`} confirmLabel="Supprimer" critical onCancel={() => setRemovingUser(null)} onConfirm={() => { const id = removingUser.id; setRemovingUser(null); handleRemove(id); }} />}
       {financeChoice && (
         <ConfirmModal
           title="Ce compte possède des données financières privées"
@@ -491,7 +324,7 @@ function UsersPanel() {
             </select>
             <button
               className="btn btn--sm btn--ghost"
-              onClick={() => handleRemove(u.id)}
+              onClick={() => setRemovingUser({ id: u.id, name: u.displayName })}
               disabled={u.id === currentUser?.id}
             >
               Supprimer

@@ -1,3 +1,4 @@
+import { PageHeader, Segmented } from "../ds";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useFoodHousehold, useFoodStatus } from "../api/hooks";
@@ -21,11 +22,7 @@ export function Food() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Alimentation</div>
-        </div>
-      </div>
+      <PageHeader title="Alimentation" />
       {!isLoading && !householdId && (
         <div className="card"><EmptyState title="Module Alimentation non disponible" description="Le responsable du foyer doit l’activer et vous donner accès." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>
       )}
@@ -38,9 +35,7 @@ export function Food() {
       {householdId && status?.grocy && status?.mealie && (
         <>
           {!canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule.</div>}
-          <div className="seg seg--scroll" role="tablist" aria-label="Sections">
-            {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
-          </div>
+          <div><Segmented mode="tabs" label="Sections" value={tab} onChange={setTab} options={TABS.map(([value, label]) => ({ value, label }))} /></div>
           {tab === "stock" && <Stock h={householdId} canWrite={canWrite} />}
           {tab === "shopping" && <Shopping h={householdId} canWrite={canWrite} />}
           {tab === "recipes" && <Recipes h={householdId} canWrite={canWrite} />}

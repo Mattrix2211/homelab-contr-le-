@@ -1,3 +1,4 @@
+import { PageHeader } from "../ds";
 import { useMemo, useState } from "react";
 import { useAuditLog, useEvents } from "../api/hooks";
 import { EventRow } from "../components/EventRow";
@@ -47,11 +48,7 @@ export function Events() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Événements</div>
-        </div>
-      </div>
+      <PageHeader title="Événements" />
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button className={`btn btn--sm ${tab === "alerts" ? "btn--primary" : "btn--ghost"}`} onClick={() => setTab("alerts")}>Alertes</button>

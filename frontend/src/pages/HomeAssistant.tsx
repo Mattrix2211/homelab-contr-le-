@@ -1,3 +1,4 @@
+import { PageHeader } from "../ds";
 import { useServices, useHomeAssistantRestart, useHomeAssistantEntitiesSummary, useZigbeeDeviceCount } from "../api/hooks";
 import { ServiceCard } from "../components/ServiceCard";
 import { OpenLinkButton } from "../components/OpenLinkButton";
@@ -18,11 +19,8 @@ export function HomeAssistant() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Home Assistant</div>
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
+      <PageHeader title="Home Assistant" actions={<>
+          <div style={{ display: "flex", gap: 8 }}>
           <OpenLinkButton linkKey="homeassistant" label="Ouvrir Home Assistant" />
           <ActionButton
             label="Redémarrer Home Assistant"
@@ -31,7 +29,7 @@ export function HomeAssistant() {
             onRun={() => restart.mutateAsync()}
           />
         </div>
-      </div>
+        </>} />
 
       {services.length === 0 ? (
         <EmptyState title="La pile domotique ne remonte aucune donnée" description="Configurez HOMEASSISTANT_URL et HOMEASSISTANT_TOKEN dans le fichier .env du serveur." />

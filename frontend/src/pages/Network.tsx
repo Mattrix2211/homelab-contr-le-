@@ -1,3 +1,4 @@
+import { PageHeader } from "../ds";
 import { useServices, useAdGuardStats, useToggleAdGuardProtection, useNpmProxies, useNpmCertificates, useWireguardPeers } from "../api/hooks";
 import { ServiceCard } from "../components/ServiceCard";
 import { OpenLinkButton } from "../components/OpenLinkButton";
@@ -149,15 +150,12 @@ export function Network() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Réseau</div>
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
+      <PageHeader title="Réseau" actions={<>
+          <div style={{ display: "flex", gap: 8 }}>
           <OpenLinkButton linkKey="adguard" label="Ouvrir AdGuard" />
           <OpenLinkButton linkKey="npm" label="Ouvrir NPM" />
         </div>
-      </div>
+        </>} />
 
       {services.length === 0 ? (
         <EmptyState title="Aucun service réseau détecté" description="Vérifiez l’intégration Docker (voir Administration)." />

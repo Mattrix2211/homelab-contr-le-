@@ -222,3 +222,23 @@ a.ds-chip { text-decoration: none; display: inline-flex; align-items: center; }
 .ds-item--alert { padding: 8px 2px; } .ds-more-alerts > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--color-text-secondary); padding: 8px 2px; min-height: 36px; display: flex; align-items: center; }
 /* phone: 3 summary figures stay on one row (compact), 4 on two */
 @media (max-width: 640px) { .ds-kpis--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); } .ds-kpis--3 .ds-kpi__value { font-size: 22px; } .ds-kpis--3 .ds-kpi__label { font-size: 11px; } }
+
+/* ---- generalisation layer: legacy primitives take the design-system look, so every page is consistent before it is migrated component by component ---- */
+.page { gap: var(--space-4); }
+.page__header { align-items: center; min-height: 44px; gap: var(--space-2) var(--space-3); }
+.page__title { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; }
+.section-title { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 600; color: var(--color-text-primary); text-transform: none; letter-spacing: 0; }
+.card { padding: var(--space-4) var(--space-5); }
+@media (max-width: 640px) { .card { padding: var(--space-4); } }
+.seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--color-hover); border: 1px solid var(--color-border); border-radius: var(--radius-pill); max-width: 100%; }
+.seg button { border: 0; border-radius: var(--radius-pill); padding: 7px 14px; min-height: 34px; background: transparent; color: var(--color-text-secondary); }
+.seg button + button { border-left: 0; }
+.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--color-surface); color: var(--color-text-primary); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.seg--scroll { overflow-x: auto; scrollbar-width: none; }
+.btn { border-radius: var(--radius-md); min-height: 34px; }
+.btn--sm { min-height: 30px; padding: 4px 10px; }
+.btn--danger:hover { background: var(--tint-offline); }
+@media (pointer: coarse) { .btn, .btn--sm { min-height: 40px; } .seg button { min-height: 40px; } }
+.field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea { border-radius: var(--radius-md); min-height: 38px; }
+.row { min-height: 44px; }
+.row:hover { background: transparent; } .row-list .row { border-radius: 0; }

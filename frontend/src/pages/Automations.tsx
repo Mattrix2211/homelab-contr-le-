@@ -1,3 +1,4 @@
+import { PageHeader } from "../ds";
 import { InfoButton } from "../components/InfoButton";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -121,10 +122,9 @@ export function Automations() {
   const triggers = useMemo(() => cat?.triggers ?? [], [cat]);
   return (
     <div className="page">
-      <div className="page__header">
-        <div><div className="page__title">Automatisations</div></div>
-        {hasHousehold && <button className="btn btn--primary btn--sm" onClick={() => setOpen(true)}>Nouvelle automatisation</button>}
-      </div>
+      <PageHeader title="Automatisations" actions={<>
+          {hasHousehold && <button className="btn btn--primary btn--sm" onClick={() => setOpen(true)}>Nouvelle automatisation</button>}
+        </>} />
       {!isLoading && !hasHousehold && <div className="card"><EmptyState title="Aucun foyer" description="Créez ou rejoignez un foyer pour utiliser les automatisations." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>}
       {hasHousehold && flows.length === 0 && <div className="card"><EmptyState title="Aucune automatisation" description="Ex. : quand un produit passe sous son seuil, l’ajouter aux courses ; quand une tâche est en retard, me prévenir." /></div>}
       <div className="grid grid--two">{flows.map((f) => <FlowCard key={f.id} f={f} triggers={triggers} actions={cat?.actions ?? []} />)}</div>

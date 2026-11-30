@@ -1,3 +1,6 @@
+import { mdiPlus } from "@mdi/js";
+import { Card, Field, FormDialog, Icon, MenuButton, PageHeader, Segmented } from "../ds";
+import { ConfirmModal } from "../components/ConfirmModal";
 import { useState } from "react";
 import {
   useHosts,
@@ -106,7 +109,7 @@ function BackupsPanel() {
   const backups = data?.backups ?? [];
 
   async function handleCreate() {
-    if (!label) return;
+    if (!label.trim()) return;
     try {
       await createBackup.mutateAsync({
         label,
@@ -123,80 +126,34 @@ function BackupsPanel() {
     }
   }
 
+  const [removing, setRemoving] = useState<{ id: string; label: string } | null>(null);
   return (
-    <div className="card">
-      <div className="page__header" style={{ marginBottom: 12 }}>
-        <div className="section-title">Sauvegardes (3-2-1)</div>
-        {isAdmin && (
-          <button className="btn btn--sm btn--ghost" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? "Annuler" : "+ Ajouter une sauvegarde"}
-          </button>
-        )}
-      </div>
-
-      {isAdmin && showForm && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          <input
-            placeholder="Nom (ex. Home Assistant)"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            style={{ background: "var(--color-background)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-sm)", padding: "6px 10px", color: "var(--color-text-primary)", flex: 1, minWidth: 160 }}
-          />
-          <select
-            value={kind}
-            onChange={(e) => setKind(e.target.value as BackupKind)}
-            style={{ background: "var(--color-background)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-sm)", color: "var(--color-text-primary)", padding: "6px 10px" }}
-          >
-            <option value="homeassistant">Home Assistant</option>
-            <option value="truenas-snapshot">TrueNAS snapshot</option>
-            <option value="custom">Personnalisée (webhook)</option>
-          </select>
-          {kind === "custom" ? (
-            <input
-              placeholder="https://url-de-declenchement…"
-              value={triggerUrl}
-              onChange={(e) => setTriggerUrl(e.target.value)}
-              style={{ background: "var(--color-background)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-sm)", padding: "6px 10px", color: "var(--color-text-primary)", flex: 1, minWidth: 160 }}
-            />
-          ) : (
-            <input
-              placeholder="référence de la cible"
-              value={targetRef}
-              onChange={(e) => setTargetRef(e.target.value)}
-              style={{ background: "var(--color-background)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-sm)", padding: "6px 10px", color: "var(--color-text-primary)", flex: 1, minWidth: 160 }}
-            />
-          )}
-          <button className="btn btn--sm btn--primary" onClick={handleCreate}>Enregistrer</button>
-        </div>
-      )}
-
+    <Card title="Sauvegardes (3-2-1)" actions={isAdmin && <button className="btn btn--sm btn--primary" onClick={() => setShowForm(true)}><Icon path={mdiPlus} size={16} /> Ajouter une sauvegarde</button>}>
       {backups.length === 0 ? (
-        <EmptyState title="Aucune sauvegarde suivie pour l’instant" description="Un administrateur peut ajouter ci-dessus Home Assistant, TrueNAS ou un lanceur de sauvegarde personnalisé." />
+        <EmptyState title="Aucune sauvegarde suivie pour l’instant" description="Un administrateur peut ajouter Home Assistant, TrueNAS ou un lanceur de sauvegarde personnalisé." />
       ) : (
-        <div className="row-list">
+        <div className="ds-list">
           {backups.map((b) => (
-            <div className="row" key={b.id}>
-              <span className="row__primary">
-                {b.label}
-                <div className="row__secondary">
-                  {b.last_run_at ? `Dernière sauvegarde : ${formatRelativeTime(b.last_run_at)}` : "Jamais exécutée"}
-                </div>
-              </span>
-              <StatusBadge
-                status={b.last_status === "success" ? "online" : b.last_status === "error" ? "offline" : "unknown"}
-                label={b.last_status === "success" ? "SUCCÈS" : b.last_status === "error" ? "ÉCHEC" : "EN ATTENTE"}
-              />
-              <div style={{ display: "flex", gap: 6 }}>
-                {canRun && <ActionButton label="Lancer" level={1} onRun={() => runBackup.mutateAsync(b.id)} />}
-                {isAdmin && (
-                  <button className="btn btn--sm btn--ghost" onClick={() => removeBackup.mutate(b.id)}>Supprimer</button>
-                )}
-              </div>
+            <div className="ds-item" key={b.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto auto auto" }}>
+              <div className="ds-item__main"><span className="ds-item__title">{b.label}</span><span className="ds-item__meta">{b.last_run_at ? `Dernière sauvegarde : ${formatRelativeTime(b.last_run_at)}` : "Jamais exécutée"}</span></div>
+              <StatusBadge status={b.last_status === "success" ? "online" : b.last_status === "error" ? "offline" : "unknown"} label={b.last_status === "success" ? "Succès" : b.last_status === "error" ? "Échec" : "En attente"} />
+              {canRun ? <ActionButton label="Lancer" level={1} onRun={() => runBackup.mutateAsync(b.id)} /> : <span />}
+              {isAdmin ? <MenuButton label={`Actions pour ${b.label}`} items={[{ label: "Supprimer…", danger: true, onSelect: () => setRemoving({ id: b.id, label: b.label }) }]} /> : <span />}
             </div>
           ))}
         </div>
       )}
-    </div>
+      {isAdmin && showForm && (
+        <FormDialog title="Nouvelle sauvegarde suivie" submitLabel="Enregistrer" disabled={!label.trim() || (kind === "custom" && !triggerUrl.trim())} onClose={() => setShowForm(false)} onSubmit={handleCreate}>
+          <Field label="Nom"><input required value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex. Home Assistant" maxLength={80} /></Field>
+          <Field label="Type" group><Segmented label="Type" value={kind} onChange={setKind} options={[{ value: "homeassistant", label: "Home Assistant" }, { value: "truenas-snapshot", label: "TrueNAS" }, { value: "custom", label: "Webhook" }]} /></Field>
+          {kind === "custom"
+            ? <Field label="Adresse de déclenchement"><input required type="url" value={triggerUrl} onChange={(e) => setTriggerUrl(e.target.value)} placeholder="https://…" /></Field>
+            : <Field label="Référence de la cible"><input value={targetRef} onChange={(e) => setTargetRef(e.target.value)} /></Field>}
+        </FormDialog>
+      )}
+      {removing && <ConfirmModal title="Ne plus suivre cette sauvegarde ?" body={removing.label} confirmLabel="Supprimer" critical onCancel={() => setRemoving(null)} onConfirm={() => removeBackup.mutate(removing.id, { onSuccess: () => setRemoving(null) })} />}
+    </Card>
   );
 }
 
@@ -216,12 +173,9 @@ export function Storage() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Stockage</div>
-        </div>
-        <OpenLinkButton linkKey="truenas" label="Ouvrir TrueNAS" />
-      </div>
+      <PageHeader title="Stockage" actions={<>
+          <OpenLinkButton linkKey="truenas" label="Ouvrir TrueNAS" />
+        </>} />
 
       {hostLoading ? (
         <SkeletonGrid count={1} />

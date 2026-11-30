@@ -1,3 +1,4 @@
+import { PageHeader } from "../ds";
 import { useMemo, useState } from "react";
 import { useContainers, useContainerLogs, useFrigateStatus, useUpdates } from "../api/hooks";
 import { ContainerRow } from "../components/ContainerRow";
@@ -101,11 +102,7 @@ export function Services() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Services</div>
-        </div>
-      </div>
+      <PageHeader title="Services" />
 
       <div className="card" style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <input

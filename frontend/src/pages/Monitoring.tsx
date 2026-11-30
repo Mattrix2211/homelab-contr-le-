@@ -1,3 +1,4 @@
+import { PageHeader } from "../ds";
 import { useState } from "react";
 import { useAnomalies, useHosts, useMetricRange, usePrometheusAvailable, useUptimeKumaMonitors } from "../api/hooks";
 import { MetricChart } from "../components/MetricChart";
@@ -102,12 +103,9 @@ export function Monitoring() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Supervision</div>
-        </div>
-        <OpenLinkButton linkKey="grafana" label="Ouvrir dans Grafana" />
-      </div>
+      <PageHeader title="Supervision" actions={<>
+          <OpenLinkButton linkKey="grafana" label="Ouvrir dans Grafana" />
+        </>} />
 
       {available?.available === false ? (
         <EmptyState

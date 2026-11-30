@@ -1,3 +1,4 @@
+import { PageHeader } from "../ds";
 import { InfoButton } from "../components/InfoButton";
 import { useState } from "react";
 import { useHouseholdMembers, useHouseholdMutations, useHouseholds } from "../api/hooks";
@@ -84,11 +85,7 @@ export function Household() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Foyer</div>
-        </div>
-      </div>
+      <PageHeader title="Foyer" />
       {!isLoading && households.length === 0 && (
         <div className="card">
           <EmptyState title="Vous ne faites partie d’aucun foyer" description="Créez-en un, ou demandez au responsable de votre foyer de vous ajouter avec votre e-mail." />

@@ -1,7 +1,7 @@
 import { InfoButton } from "../../components/InfoButton";
 import { useMemo, useState } from "react";
 import { mdiChevronLeft, mdiChevronRight, mdiPlus } from "@mdi/js";
-import { Card, DateQuick, Field, FormDialog, Icon, IconButton, Kpi, KpiGrid, MenuButton, Segmented } from "../../ds";
+import { Card, DateQuick, Field, FormDialog, Icon, IconButton, Kpi, KpiGrid, MenuButton, ProgressBar, Segmented } from "../../ds";
 import {
   useFinanceAccounts, useFinanceCategories, useFinanceGoals, useFinanceMutations, useFinanceMutations2, useFinanceRules, useFinanceSchedules,
   useFinanceTransactions, type FinanceTx, type LoanGoal, type SavingsGoal, type ScheduleKind,
@@ -178,57 +178,51 @@ export function Recurring({ spaceId, canWrite }: { spaceId: string; canWrite: bo
   const { data: acc } = useFinanceAccounts(spaceId);
   const m = useFinanceMutations2(spaceId);
   const fail = useFail();
+  const [adding, setAdding] = useState(false);
+  const [del, setDel] = useState<{ id: string; name: string } | null>(null);
   const [f, setF] = useState({ name: "", amount: "", kind: "subscription" as ScheduleKind, frequency: "monthly", interval: "1", start: today(), accountId: "" });
   const accounts = (acc?.accounts ?? []).filter((a) => !a.offbudget);
   const list = data?.schedules ?? [];
   return (
     <>
-      <div className="card">
-        <div className="page__header" style={{ marginBottom: 8 }}>
-          <div className="section-title">Abonnements, contrats et revenus récurrents</div>
-          {data && <span className="num" style={{ fontSize: 13 }}>≈ {formatEuro(data.monthlyCommitmentsCents)} / mois</span>}
-        </div>
+      <Card title="Abonnements, contrats et revenus récurrents"
+        actions={<>{data && <span className="ds-pill" title="Engagements récurrents mensuels">≈ {formatEuro(data.monthlyCommitmentsCents)} / mois</span>}{canWrite && <button className="btn btn--sm btn--primary" onClick={() => setAdding(true)}><Icon path={mdiPlus} size={16} /> Ajouter</button>}</>}>
         {list.length === 0 ? <EmptyState title="Aucun élément récurrent" description="Ajoutez vos abonnements, loyers, assurances et salaires : ils alimentent la prévision du solde." /> : (
-          <div className="row-list">
+          <div className="ds-list">
             {list.map((s) => (
-              <div className="row" key={s.id} style={{ flexWrap: "wrap", gap: 8 }}>
-                <span className="row__primary">{s.name}<div className="row__secondary">{KIND_LABEL[s.kind]} · tous les {s.interval > 1 ? `${s.interval} ` : ""}{FREQ[s.frequency]} · prochaine le {formatDay(s.nextDate)} · {s.account}</div></span>
-                <span className="num" style={{ color: tone(s.amount) }}>{formatEuro(s.amount)}</span>
-                {s.amount < 0 && <span className="text-tertiary mono" style={{ fontSize: 12 }}>{formatEuro(s.yearlyCostCents)} / an</span>}
-                {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Supprimer ${s.name}`} onClick={() => m.deleteSchedule.mutate(s.id, { onError: fail })}>Supprimer</button>}
+              <div className="ds-item" key={s.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto auto" }}>
+                <div className="ds-item__main">
+                  <span className="ds-item__title">{s.name}</span>
+                  <span className="ds-item__meta">{KIND_LABEL[s.kind]} · tous les {s.interval > 1 ? `${s.interval} ` : ""}{FREQ[s.frequency]} · prochaine le {formatDay(s.nextDate)} · {s.account}{s.amount < 0 ? ` · ${formatEuro(s.yearlyCostCents)} / an` : ""}</span>
+                </div>
+                <span className={`num ${s.amount < 0 ? "tone-crit" : "tone-ok"}`}>{formatEuro(s.amount)}</span>
+                {canWrite ? <MenuButton label={`Actions pour ${s.name}`} items={[{ label: "Supprimer…", danger: true, onSelect: () => setDel({ id: s.id, name: s.name }) }]} /> : <span />}
               </div>
             ))}
           </div>
         )}
-      </div>
-      {canWrite && (
-        <div className="card">
-          <div className="section-title" style={{ marginBottom: 8 }}>Ajouter</div>
-          <form style={{ display: "flex", gap: 8, flexWrap: "wrap" }} onSubmit={(e) => {
-            e.preventDefault();
+      </Card>
+      {adding && (
+        <FormDialog title="Nouveau récurrent" submitLabel="Ajouter" wide disabled={!f.name.trim() || !f.amount} onClose={() => setAdding(false)}
+          onSubmit={async () => {
             const cents = parseEuro(f.amount);
             const account = f.accountId || accounts[0]?.id;
             if (cents === null || cents === 0 || !account) return fail(new Error("Montant ou compte invalide"));
             const signed = f.kind === "income" ? Math.abs(cents) : -Math.abs(cents);
-            m.createSchedule.mutate({ name: f.name, accountId: account, amount: signed, start: f.start, frequency: f.frequency, interval: Number(f.interval), kind: f.kind }, { onSuccess: () => setF({ ...f, name: "", amount: "" }), onError: fail });
+            await m.createSchedule.mutateAsync({ name: f.name, accountId: account, amount: signed, start: f.start, frequency: f.frequency, interval: Number(f.interval), kind: f.kind }).then(() => { setF({ ...f, name: "", amount: "" }); setAdding(false); }, fail);
           }}>
-            <label className="field" style={{ flex: 1, minWidth: 150 }}>Nom<input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} /></label>
-            <label className="field">Type<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as ScheduleKind })}>{(Object.keys(KIND_LABEL) as ScheduleKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
-            <label className="field" style={{ width: 110 }}>Montant (€)<input required inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
-            <label className="field">Fréquence<select value={f.frequency} onChange={(e) => setF({ ...f, frequency: e.target.value })}><option value="weekly">Hebdomadaire</option><option value="monthly">Mensuelle</option><option value="yearly">Annuelle</option></select></label>
-            <label className="field" style={{ width: 80 }}>Tous les<input type="number" min={1} max={24} value={f.interval} onChange={(e) => setF({ ...f, interval: e.target.value })} /></label>
-            <label className="field">Prochaine date<input type="date" required value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
-            <label className="field">Compte<select value={f.accountId} onChange={(e) => setF({ ...f, accountId: e.target.value })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-            <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Ajouter</button>
-          </form>
-        </div>
+          <Field label="Nom"><input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} /></Field>
+          <Field label="Type"><select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as ScheduleKind })}>{(Object.keys(KIND_LABEL) as ScheduleKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></Field>
+          <Field label="Montant (€)"><input required inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} placeholder="0,00" /></Field>
+          <Field label="Fréquence" group><Segmented label="Fréquence" value={f.frequency} onChange={(v) => setF({ ...f, frequency: v })} options={[{ value: "weekly", label: "Hebdomadaire" }, { value: "monthly", label: "Mensuelle" }, { value: "yearly", label: "Annuelle" }]} /></Field>
+          <Field label="Tous les (périodes)"><input type="number" min={1} max={24} value={f.interval} onChange={(e) => setF({ ...f, interval: e.target.value })} /></Field>
+          <Field label="Prochaine date" group><DateQuick label="Prochaine date" value={f.start} onChange={(v) => setF({ ...f, start: v || today() })} /></Field>
+          <Field label="Compte"><select value={f.accountId} onChange={(e) => setF({ ...f, accountId: e.target.value })}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+        </FormDialog>
       )}
+      {del && <ConfirmModal title="Supprimer ce récurrent ?" body={del.name} confirmLabel="Supprimer" critical onCancel={() => setDel(null)} onConfirm={() => m.deleteSchedule.mutate(del.id, { onSuccess: () => setDel(null), onError: fail })} />}
     </>
   );
-}
-
-function Bar({ pct }: { pct: number }) {
-  return <div style={{ height: 8, background: "var(--color-border)", borderRadius: 4, overflow: "hidden" }} role="progressbar" aria-label="Progression" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%`, height: "100%", background: "var(--accent)" }} /></div>;
 }
 
 export function Goals({ spaceId, canWrite }: { spaceId: string; canWrite: boolean }) {
@@ -236,89 +230,88 @@ export function Goals({ spaceId, canWrite }: { spaceId: string; canWrite: boolea
   const { data: acc } = useFinanceAccounts(spaceId);
   const m = useFinanceMutations2(spaceId);
   const fail = useFail();
+  const [dlg, setDlg] = useState<"savings" | "loan" | null>(null);
+  const [del, setDel] = useState<{ id: string; name: string } | null>(null);
   const [sv, setSv] = useState({ name: "", target: "", accountId: "", deadline: "" });
   const [ln, setLn] = useState({ name: "", principal: "", rate: "", months: "", start: today() });
   const goals = data?.goals ?? [];
   const savings = goals.filter((g): g is SavingsGoal => g.kind === "savings");
   const loans = goals.filter((g): g is LoanGoal => g.kind === "loan");
   const savingsAccounts = (acc?.accounts ?? []);
+  const menu = (id: string, name: string) => canWrite ? <MenuButton label={`Actions pour ${name}`} items={[{ label: "Supprimer…", danger: true, onSelect: () => setDel({ id, name }) }]} /> : null;
   return (
     <>
-      <div className="card">
-        <div className="section-title" style={{ marginBottom: 12 }}>Objectifs d’épargne</div>
+      <Card title="Objectifs d’épargne" actions={canWrite && <button className="btn btn--sm btn--primary" onClick={() => setDlg("savings")}><Icon path={mdiPlus} size={16} /> Objectif</button>}>
         {savings.length === 0 ? <EmptyState title="Aucun objectif" description="Ex. vacances, apport, fonds d’urgence : suivez la progression d’un compte d’épargne." /> : (
-          <div style={{ display: "grid", gap: 14 }}>
+          <div style={{ display: "grid", gap: 16 }}>
             {savings.map((g) => (
-              <div key={g.id}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
-                  <strong>{g.name}</strong><span className="num">{formatEuro(g.currentCents)} / {formatEuro(g.targetCents)} · {g.pct} %</span>
+              <div key={g.id} style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
+                  <strong>{g.name}</strong><span style={{ display: "flex", gap: 8, alignItems: "center" }}><span className="num">{formatEuro(g.currentCents)} / {formatEuro(g.targetCents)} · {g.pct} %</span>{menu(g.id, g.name)}</span>
                 </div>
-                <Bar pct={g.pct} />
-                <div className="text-tertiary" style={{ fontSize: 12, marginTop: 4, display: "flex", gap: 12 }}>
+                <ProgressBar value={g.pct} label={`Progression de ${g.name}`} tone={g.pct >= 100 ? "ok" : "accent"} />
+                <div className="ds-item__meta" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <span>Reste {formatEuro(g.missingCents)}</span>
                   {g.monthlyNeededCents !== null && <span>≈ {formatEuro(g.monthlyNeededCents)} / mois pour le {g.deadline}</span>}
-                  {canWrite && <button className="btn btn--sm btn--ghost" onClick={() => m.deleteGoal.mutate(g.id, { onError: fail })}>Supprimer</button>}
                 </div>
               </div>
             ))}
           </div>
         )}
-        {canWrite && (
-          <form style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }} onSubmit={(e) => {
-            e.preventDefault();
-            const t = parseEuro(sv.target);
-            const accountId = sv.accountId || savingsAccounts.find((a) => a.offbudget)?.id || savingsAccounts[0]?.id;
-            if (!t || t <= 0 || !accountId) return fail(new Error("Objectif invalide (compte requis)"));
-            m.createGoal.mutate({ kind: "savings", name: sv.name, targetCents: t, accountId, deadline: sv.deadline || null }, { onSuccess: () => setSv({ name: "", target: "", accountId: "", deadline: "" }), onError: fail });
-          }}>
-            <label className="field" style={{ flex: 1, minWidth: 140 }}>Nom<input required value={sv.name} onChange={(e) => setSv({ ...sv, name: e.target.value })} /></label>
-            <label className="field" style={{ width: 120 }}>Objectif (€)<input required inputMode="decimal" value={sv.target} onChange={(e) => setSv({ ...sv, target: e.target.value })} /></label>
-            <label className="field">Compte suivi<select value={sv.accountId} onChange={(e) => setSv({ ...sv, accountId: e.target.value })}>{savingsAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-            <label className="field">Échéance<input type="date" value={sv.deadline} onChange={(e) => setSv({ ...sv, deadline: e.target.value })} /></label>
-            <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Ajouter</button>
-          </form>
-        )}
-      </div>
+      </Card>
 
-      <div className="card">
-        <div className="section-title" style={{ marginBottom: 12 }}>Crédits</div>
+      <Card title="Crédits" actions={canWrite && <button className="btn btn--sm btn--primary" onClick={() => setDlg("loan")}><Icon path={mdiPlus} size={16} /> Crédit</button>}>
         {loans.length === 0 ? <EmptyState title="Aucun crédit" description="Saisissez capital, taux et durée : mensualité, coût total et capital restant sont calculés." /> : (
-          <div style={{ display: "grid", gap: 14 }}>
+          <div style={{ display: "grid", gap: 16 }}>
             {loans.map((g) => {
               const pct = Math.round((g.paymentsDone / g.months) * 100);
               return (
-                <div key={g.id}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
-                    <strong>{g.name}</strong><span className="num">{formatEuro(g.monthlyPaymentCents)} / mois</span>
+                <div key={g.id} style={{ display: "grid", gap: 6 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <strong>{g.name}</strong><span style={{ display: "flex", gap: 8, alignItems: "center" }}><span className="num">{formatEuro(g.monthlyPaymentCents)} / mois</span>{menu(g.id, g.name)}</span>
                   </div>
-                  <Bar pct={pct} />
-                  <div className="text-tertiary" style={{ fontSize: 12, marginTop: 4, display: "flex", gap: 12, flexWrap: "wrap" }}>
+                  <ProgressBar value={pct} label={`Remboursement de ${g.name}`} />
+                  <div className="ds-item__meta" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                     <span>{g.paymentsDone}/{g.months} mensualités</span><span>Reste dû {formatEuro(g.remainingCents)}</span><span>Intérêts totaux {formatEuro(g.totalInterestCents)}</span><span>Fin {g.endDate}</span>
-                    {canWrite && <button className="btn btn--sm btn--ghost" onClick={() => m.deleteGoal.mutate(g.id, { onError: fail })}>Supprimer</button>}
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-        {canWrite && (
-          <form style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }} onSubmit={(e) => {
-            e.preventDefault();
+      </Card>
+
+      {dlg === "savings" && (
+        <FormDialog title="Nouvel objectif d’épargne" submitLabel="Ajouter" disabled={!sv.name.trim() || !sv.target} onClose={() => setDlg(null)}
+          onSubmit={async () => {
+            const t = parseEuro(sv.target);
+            const accountId = sv.accountId || savingsAccounts.find((a) => a.offbudget)?.id || savingsAccounts[0]?.id;
+            if (!t || t <= 0 || !accountId) return fail(new Error("Objectif invalide (compte requis)"));
+            await m.createGoal.mutateAsync({ kind: "savings", name: sv.name, targetCents: t, accountId, deadline: sv.deadline || null }).then(() => { setSv({ name: "", target: "", accountId: "", deadline: "" }); setDlg(null); }, fail);
+          }}>
+          <Field label="Nom"><input required value={sv.name} onChange={(e) => setSv({ ...sv, name: e.target.value })} /></Field>
+          <Field label="Objectif (€)"><input required inputMode="decimal" value={sv.target} onChange={(e) => setSv({ ...sv, target: e.target.value })} placeholder="0,00" /></Field>
+          <Field label="Compte suivi"><select value={sv.accountId} onChange={(e) => setSv({ ...sv, accountId: e.target.value })}>{savingsAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+          <Field label="Échéance" group><DateQuick label="Échéance" value={sv.deadline} onChange={(v) => setSv({ ...sv, deadline: v })} /></Field>
+        </FormDialog>
+      )}
+      {dlg === "loan" && (
+        <FormDialog title="Nouveau crédit" submitLabel="Ajouter" disabled={!ln.name.trim() || !ln.principal || !ln.rate || !ln.months} onClose={() => setDlg(null)}
+          onSubmit={async () => {
             const p = parseEuro(ln.principal);
             const rate = Number(ln.rate.replace(",", "."));
             const months = Number(ln.months);
             if (!p || p <= 0 || !Number.isFinite(rate) || !Number.isInteger(months) || months < 1) return fail(new Error("Crédit invalide"));
-            m.createGoal.mutate({ kind: "loan", name: ln.name, principalCents: p, annualRatePct: rate, months, startDate: ln.start }, { onSuccess: () => setLn({ ...ln, name: "", principal: "", rate: "", months: "" }), onError: fail });
+            await m.createGoal.mutateAsync({ kind: "loan", name: ln.name, principalCents: p, annualRatePct: rate, months, startDate: ln.start }).then(() => { setLn({ ...ln, name: "", principal: "", rate: "", months: "" }); setDlg(null); }, fail);
           }}>
-            <label className="field" style={{ flex: 1, minWidth: 140 }}>Nom<input required value={ln.name} onChange={(e) => setLn({ ...ln, name: e.target.value })} /></label>
-            <label className="field" style={{ width: 120 }}>Capital (€)<input required inputMode="decimal" value={ln.principal} onChange={(e) => setLn({ ...ln, principal: e.target.value })} /></label>
-            <label className="field" style={{ width: 90 }}>Taux (%/an)<input required inputMode="decimal" value={ln.rate} onChange={(e) => setLn({ ...ln, rate: e.target.value })} /></label>
-            <label className="field" style={{ width: 100 }}>Durée (mois)<input required type="number" min={1} max={600} value={ln.months} onChange={(e) => setLn({ ...ln, months: e.target.value })} /></label>
-            <label className="field">1ʳᵉ mensualité<input type="date" required value={ln.start} onChange={(e) => setLn({ ...ln, start: e.target.value })} /></label>
-            <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Ajouter</button>
-          </form>
-        )}
-      </div>
+          <Field label="Nom"><input required value={ln.name} onChange={(e) => setLn({ ...ln, name: e.target.value })} /></Field>
+          <Field label="Capital (€)"><input required inputMode="decimal" value={ln.principal} onChange={(e) => setLn({ ...ln, principal: e.target.value })} placeholder="0,00" /></Field>
+          <Field label="Taux annuel (%)"><input required inputMode="decimal" value={ln.rate} onChange={(e) => setLn({ ...ln, rate: e.target.value })} /></Field>
+          <Field label="Durée (mois)"><input required type="number" min={1} max={600} value={ln.months} onChange={(e) => setLn({ ...ln, months: e.target.value })} /></Field>
+          <Field label="1ʳᵉ mensualité" group><DateQuick label="Première mensualité" value={ln.start} onChange={(v) => setLn({ ...ln, start: v || today() })} /></Field>
+        </FormDialog>
+      )}
+      {del && <ConfirmModal title="Supprimer cet élément ?" body={del.name} confirmLabel="Supprimer" critical onCancel={() => setDel(null)} onConfirm={() => m.deleteGoal.mutate(del.id, { onSuccess: () => setDel(null), onError: fail })} />}
     </>
   );
 }
@@ -329,37 +322,38 @@ export function Rules({ spaceId, canWrite }: { spaceId: string; canWrite: boolea
   const m = useFinanceMutations2(spaceId);
   const { push } = useToast();
   const fail = useFail();
+  const [adding, setAdding] = useState(false);
+  const [del, setDel] = useState<{ id: string; name: string } | null>(null);
   const [contains, setContains] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const catName = new Map((cats?.groups ?? []).flatMap((g) => g.categories.map((c) => [c.id, c.name] as const)));
   return (
-    <div className="card">
-      <div className="page__header" style={{ marginBottom: 8 }}>
-        <div className="section-title">Règles de catégorisation<InfoButton title="Règles de catégorisation">Quand le libellé d’une transaction contient le texte indiqué, la catégorie est attribuée automatiquement, y compris à l’import.</InfoButton></div>
-        {canWrite && <button className="btn btn--sm btn--ghost" disabled={m.applyRules.isPending} onClick={() => m.applyRules.mutate(undefined, { onSuccess: (r) => push("success", `${r.updated} transaction(s) catégorisée(s)`), onError: fail })}>Appliquer aux transactions non catégorisées</button>}
-      </div>
-      {(data?.rules ?? []).length === 0 ? <EmptyState title="Aucune règle" /> : (
-        <div className="row-list">
-          {data!.rules.map((r) => (
-            <div className="row" key={r.id}>
-              <span className="row__primary">Si le libellé contient « {r.value} »</span>
-              <span className="text-secondary" style={{ fontSize: 13 }}>→ {catName.get(r.categoryId) ?? "?"}</span>
-              {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Supprimer la règle ${r.value}`} onClick={() => m.deleteRule.mutate(r.id, { onError: fail })}>Supprimer</button>}
-            </div>
-          ))}
-        </div>
+    <>
+      <Card title={<>Règles de catégorisation<InfoButton title="Règles de catégorisation">Quand le libellé d’une transaction contient le texte indiqué, la catégorie est attribuée automatiquement, y compris à l’import.</InfoButton></>}
+        actions={canWrite && <>
+          <button className="btn btn--sm btn--ghost" disabled={m.applyRules.isPending} onClick={() => m.applyRules.mutate(undefined, { onSuccess: (r) => push("success", `${r.updated} transaction(s) catégorisée(s)`), onError: fail })}>Appliquer aux transactions existantes</button>
+          <button className="btn btn--sm btn--primary" onClick={() => setAdding(true)}><Icon path={mdiPlus} size={16} /> Règle</button>
+        </>}>
+        {(data?.rules ?? []).length === 0 ? <EmptyState title="Aucune règle" /> : (
+          <div className="ds-list">
+            {data!.rules.map((r) => (
+              <div className="ds-item" key={r.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto auto" }}>
+                <span className="ds-item__title">Si le libellé contient « {r.value} »</span>
+                <span className="ds-pill">→ {catName.get(r.categoryId) ?? "?"}</span>
+                {canWrite ? <MenuButton label={`Actions pour la règle ${r.value}`} items={[{ label: "Supprimer…", danger: true, onSelect: () => setDel({ id: r.id, name: r.value }) }]} /> : <span />}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+      {adding && (
+        <FormDialog title="Nouvelle règle de catégorisation" submitLabel="Ajouter la règle" disabled={contains.trim().length < 2 || !categoryId} onClose={() => setAdding(false)}
+          onSubmit={async () => { await m.createRule.mutateAsync({ contains: contains.trim(), categoryId }).then(() => { setContains(""); setAdding(false); }, fail); }}>
+          <Field label="Le libellé contient"><input required minLength={2} value={contains} onChange={(e) => setContains(e.target.value)} maxLength={80} /></Field>
+          <Field label="Catégorie"><CategorySelect spaceId={spaceId} label="Catégorie de la règle" value={categoryId} onChange={setCategoryId} /></Field>
+        </FormDialog>
       )}
-      {canWrite && (
-        <form style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }} onSubmit={(e) => {
-          e.preventDefault();
-          if (!categoryId) return fail(new Error("Choisissez une catégorie"));
-          m.createRule.mutate({ contains, categoryId }, { onSuccess: () => setContains(""), onError: fail });
-        }}>
-          <label className="field" style={{ flex: 1, minWidth: 160 }}>Le libellé contient<input required minLength={2} value={contains} onChange={(e) => setContains(e.target.value)} maxLength={80} /></label>
-          <label className="field">Catégorie<CategorySelect spaceId={spaceId} label="Catégorie de la règle" value={categoryId} onChange={setCategoryId} /></label>
-          <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Ajouter la règle</button>
-        </form>
-      )}
-    </div>
+      {del && <ConfirmModal title="Supprimer cette règle ?" body={`Libellé contenant « ${del.name} »`} confirmLabel="Supprimer" critical onCancel={() => setDel(null)} onConfirm={() => m.deleteRule.mutate(del.id, { onSuccess: () => setDel(null), onError: fail })} />}
+    </>
   );
 }
