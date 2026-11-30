@@ -10,6 +10,7 @@ import {
 import { EmptyState } from "../components/EmptyState";
 import { formatEuro, monthBounds, monthKey, monthLabel, parseEuro, shiftMonth } from "../lib/money";
 import { useToast } from "../store/toast";
+import { PageHeader, Segmented } from "../ds";
 import { Overview } from "./finance/Overview";
 import { Goals, Recurring, Rules, Transactions } from "./finance/Manage";
 
@@ -236,12 +237,7 @@ export function Finance() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div>
-          <div className="page__title">Finances</div>
-        </div>
-        <SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />
-      </div>
+      <PageHeader title="Finances" actions={<SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />} />
       {!isLoading && !space && (
         <div className="card">
           <EmptyState title="Module Finances non disponible" description="Le responsable du foyer doit l’activer et vous donner accès." />
@@ -250,9 +246,7 @@ export function Finance() {
       )}
       {space && (
         <>
-          <div className="seg seg--scroll" role="tablist" aria-label="Sections">
-            {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
-          </div>
+          <div><Segmented mode="tabs" label="Sections" value={tab} onChange={setTab} options={TABS.map(([value, label]) => ({ value, label }))} /></div>
           {!space.canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule dans cet espace.</div>}
           {tab === "overview" && <Overview key={space.spaceId} spaceId={space.spaceId} />}
           {tab === "accounts" && <Transactions key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}

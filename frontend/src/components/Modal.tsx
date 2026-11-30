@@ -9,7 +9,11 @@ export function Modal({ title, onClose, children, actions, wide }: { title: stri
   // immediately unmounted the dialog. A <dialog> leaves the top layer by itself when its element is removed.
   useEffect(() => {
     const d = ref.current;
-    if (d && !d.open) d.showModal();
+    if (d && !d.open) {
+      d.showModal();
+      // first field of the form (not the × button): typing can start immediately
+      d.querySelector<HTMLElement>("[data-autofocus], .dlg__content input:not([type=hidden]):not([type=checkbox]), .dlg__content select, .dlg__content textarea")?.focus();
+    }
   }, []);
   return (
     <dialog ref={ref} className={`dlg${wide ? " dlg--wide" : ""}`} aria-labelledby={id} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>

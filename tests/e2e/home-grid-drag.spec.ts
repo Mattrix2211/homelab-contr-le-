@@ -21,7 +21,7 @@ const box = async (page: Page, name: string) => (await page.getByRole('region', 
 
 test('desktop: really drag and resize a widget, layout survives a reload; a phone reorder leaves the desktop layout intact', async ({ browser }) => {
  const state: { layout: Layout } = { layout: null };
- const desk = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+ const desk = await browser.newContext({ viewport: { width: 1280, height: 1400 } });   // tall enough to drag the resize handle without leaving the viewport
  const page = await setup(desk, state);
  await page.goto('/');
  await page.getByRole('button', { name: 'Personnaliser' }).click();

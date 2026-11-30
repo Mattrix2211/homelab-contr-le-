@@ -121,27 +121,49 @@ function DeletePanel({ spaceId, account, text, setText, busy, onCancel, onConfir
   if (isLoading) return <div role="status">Analyse du compte…</div>;
   if (isError || !r) return <div role="alert" style={{ color: "var(--color-red)" }}>Analyse impossible : rien n’a été modifié.</div>;
   const KIND = { starting: "Solde initial", operation: "Opération", transfer: "Virement" } as const;
-  return (<>
-    <strong>Revue de « {account.name} » avant suppression</strong>
-    <div className="row-list">
-      {r.entries.length === 0 && <div className="row"><span className="row__primary">Aucune écriture</span></div>}
-      {r.entries.map((e) => (
-        <div key={e.id} className="row"><span className="row__primary">{KIND[e.kind]}{e.payee && e.kind !== "starting" ? ` · ${e.payee}` : ""}<div className="row__secondary">{e.date}</div></span><span className="num">{formatEuro(e.amount)}</span></div>
-      ))}
+  const count = (k: keyof typeof KIND) => r.entries.filter((e) => e.kind === k).length;
+  const deps = [...r.reasons, ...(r.links.length ? [`Lié à : ${r.links.join(", ")}`] : []), ...(r.schedules ? [`${r.schedules} récurrent(s) rattaché(s)`] : [])];
+  const impact = r.budgetTotalAfter - r.budgetTotalBefore;
+  return (<div className="ds-review">
+    <div className="ds-review__head">
+      <strong>Revue de « {account.name} » avant suppression</strong>
+      <span className={`ds-pill ${r.eligible ? "tone-warn" : "tone-crit"}`}>{r.eligible ? "Suppression possible" : "Suppression impossible"}</span>
     </div>
-    <div>Solde du budget : <strong className="num">{formatEuro(r.budgetTotalBefore)}</strong> → <strong className="num">{formatEuro(r.budgetTotalAfter)}</strong></div>
-    {!r.eligible ? (
-      <div role="alert" style={{ color: "var(--color-red)" }}>
-        Suppression impossible : {r.reasons.join(" ; ")}. Un compte contenant de vraies opérations ne se supprime jamais automatiquement : clôturez-le pour conserver son historique.
+    <div className="ds-review__summary" aria-label="Résumé de la revue">
+      {(["starting", "operation", "transfer"] as const).map((k) => <div key={k}><b className="num">{count(k)}</b><span>{KIND[k]}{count(k) > 1 ? "s" : ""}</span></div>)}
+      <div><b className={`num${impact < 0 ? " tone-crit" : ""}`}>{impact === 0 ? "Aucun" : formatEuro(impact)}</b><span>effet sur le budget</span></div>
+    </div>
+    <div className="ds-review__budget">Solde du budget : <strong className="num">{formatEuro(r.budgetTotalBefore)}</strong> → <strong className="num">{formatEuro(r.budgetTotalAfter)}</strong></div>
+    {deps.length > 0 && (
+      <div role="alert" className="ds-review__block">
+        <strong>Dépendances bloquantes</strong>
+        <ul>{deps.map((d) => <li key={d}>{d}</li>)}</ul>
       </div>
-    ) : (<>
-      <div style={{ color: "var(--color-red)" }}><strong>Suppression définitive.</strong> Le solde initial de {formatEuro(r.startingCents)} disparaît avec le compte ; aucun virement n’est créé.</div>
-      <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />Je confirme que ce solde initial de {formatEuro(r.startingCents)} est une duplication erronée</label>
-      <label className="field">Saisissez « {account.name} » pour confirmer<input value={text} onChange={(e) => setText(e.target.value)} /></label>
-    </>)}
-    <div className="row" style={{ justifyContent: "flex-end" }}>
-      <button className="btn btn--sm btn--ghost" onClick={onCancel}>Annuler</button>
-      {r.eligible && <button className="btn btn--sm btn--danger" disabled={busy || !ack || text.trim() !== account.name.trim()} onClick={() => onConfirm(r.startingCents)}>Supprimer définitivement</button>}
+    )}
+    <details className="ds-review__details">
+      <summary>Détail des écritures ({r.entries.length})</summary>
+      <div className="ds-list">
+        {r.entries.length === 0 && <div className="ds-item" style={{ gridTemplateColumns: "1fr" }}><span className="ds-item__meta">Aucune écriture</span></div>}
+        {r.entries.map((e) => (
+          <div key={e.id} className="ds-item" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+            <div className="ds-item__main"><span className="ds-item__title">{KIND[e.kind]}{e.payee && e.kind !== "starting" ? ` · ${e.payee}` : ""}</span><span className="ds-item__meta">{e.date}</span></div>
+            <span className="num">{formatEuro(e.amount)}</span>
+          </div>
+        ))}
+      </div>
+    </details>
+    <div className="ds-review__actions" role="group" aria-label="Confirmation de la suppression">
+      {!r.eligible ? (
+        <div role="alert" className="tone-crit">Un compte contenant de vraies opérations ne se supprime jamais automatiquement : clôturez-le pour conserver son historique.</div>
+      ) : (<>
+        <div className="tone-crit" id="del-warn"><strong>Suppression définitive.</strong> Le solde initial de {formatEuro(r.startingCents)} disparaît avec le compte ; aucun virement n’est créé.</div>
+        <label className="ds-review__ack"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} aria-describedby="del-warn" />Je confirme que ce solde initial de {formatEuro(r.startingCents)} est une duplication erronée</label>
+        <label className="ds-field"><span className="ds-field__label">Saisissez « {account.name} » pour confirmer</span><input className="ds-inline-input" style={{ borderRadius: "var(--radius-md)" }} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" /></label>
+      </>)}
+      <div className="ds-review__buttons">
+        <button className="btn btn--ghost" onClick={onCancel}>Annuler</button>
+        {r.eligible && <button className="btn btn--danger" disabled={busy || !ack || text.trim() !== account.name.trim()} onClick={() => onConfirm(r.startingCents)}>Supprimer définitivement</button>}
+      </div>
     </div>
-  </>);
+  </div>);
 }

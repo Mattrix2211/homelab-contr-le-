@@ -10,6 +10,8 @@ import { SOURCE_LABEL, defaultSourceColor } from "../calendar/shim";
 import { EmptyState } from "../components/EmptyState";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { useToast } from "../store/toast";
+import { Modal } from "../components/Modal";
+import { Field, PageHeader, Segmented, Switch } from "../ds";
 
 function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean }) {
   const { data } = useCalendarAccounts(spaceId);
@@ -61,19 +63,18 @@ function Accounts({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
 function ProSettings({ prefs, set }: { prefs: CalendarPrefs; set: (p: CalendarPrefs) => void }) {
   const toggle = (k: string) => set({ ...prefs, hidden: prefs.hidden.includes(k) ? prefs.hidden.filter((x) => x !== k) : [...prefs.hidden, k] });
   return (
-    <div className="card" style={{ display: "grid", gap: 12 }}>
-      <div className="section-title">Affichage du calendrier</div>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-        <label className="field">Vue<select value={prefs.view} onChange={(e) => set({ ...prefs, view: e.target.value as CalendarPrefs["view"] })}><option value="month">Mois</option><option value="grid">Semaine (grille)</option><option value="column">Semaine (colonnes)</option><option value="list">Agenda</option></select></label>
-        <label className="field">Premier jour<select value={prefs.firstDay} onChange={(e) => set({ ...prefs, firstDay: e.target.value as CalendarPrefs["firstDay"] })}><option value="monday">Lundi</option><option value="sunday">Dimanche</option><option value="system">Selon la langue</option></select></label>
-        <label style={{ display: "flex", gap: 6, alignItems: "end" }}><input type="checkbox" checked={prefs.weekNumbers} onChange={(e) => set({ ...prefs, weekNumbers: e.target.checked })} />Numéros de semaine</label>
-      </div>
-      <div style={{ display: "grid", gap: 6 }}>
+    <div className="ds-form">
+      <Field label="Vue" group><Segmented label="Vue" value={prefs.view} onChange={(v) => set({ ...prefs, view: v })} options={[{ value: "month", label: "Mois" }, { value: "grid", label: "Grille" }, { value: "column", label: "Colonnes" }, { value: "list", label: "Liste" }] as { value: CalendarPrefs["view"]; label: string }[]} /></Field>
+      <Field label="Premier jour" group><Segmented label="Premier jour" value={prefs.firstDay} onChange={(v) => set({ ...prefs, firstDay: v })} options={[{ value: "system", label: "Système" }, { value: "monday", label: "Lundi" }, { value: "sunday", label: "Dimanche" }] as { value: CalendarPrefs["firstDay"]; label: string }[]} /></Field>
+      <label className="ds-switchrow"><span>Numéros de semaine</span><Switch checked={prefs.weekNumbers} onChange={(v) => set({ ...prefs, weekNumbers: v })} label="Numéros de semaine" /></label>
+      <div className="ds-field"><span className="ds-field__label">Sources affichées</span>
         {Object.keys(SOURCE_LABEL).map((k) => (
-          <div key={k} style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            <input type="checkbox" aria-label={`Afficher ${SOURCE_LABEL[k]}`} checked={!prefs.hidden.includes(k)} onChange={() => toggle(k)} />
-            <input type="color" aria-label={`Couleur ${SOURCE_LABEL[k]}`} value={prefs.sourceColors[k] ?? defaultSourceColor(k)} onChange={(e) => set({ ...prefs, sourceColors: { ...prefs.sourceColors, [k]: e.target.value } })} />
-            {SOURCE_LABEL[k]}
+          <div key={k} className="ds-switchrow">
+            <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              <input type="color" aria-label={`Couleur ${SOURCE_LABEL[k]}`} value={prefs.sourceColors[k] ?? defaultSourceColor(k)} onChange={(e) => set({ ...prefs, sourceColors: { ...prefs.sourceColors, [k]: e.target.value } })} className="ds-color" />
+              {SOURCE_LABEL[k]}
+            </span>
+            <Switch checked={!prefs.hidden.includes(k)} onChange={() => toggle(k)} label={`Afficher ${SOURCE_LABEL[k]}`} />
           </div>
         ))}
       </div>
@@ -95,20 +96,17 @@ export function CalendarPage() {
 
   return (
     <div className="page">
-      <div className="page__header">
-        <div><div className="page__title">Calendrier</div></div>
+      <PageHeader title="Calendrier" actions={<>
         <SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />
-      </div>
+        {space && <button className="btn btn--sm btn--ghost" onClick={() => setManage(true)}>Calendriers connectés</button>}
+        {space && <button className="btn btn--sm btn--ghost" aria-haspopup="dialog" onClick={() => setCustomize(true)}>Personnaliser</button>}
+      </>} />
       {!isLoading && !space && <div className="card"><EmptyState title="Module Organisation non disponible" description="Le responsable du foyer doit l’activer et vous donner accès." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>}
       {space && (
         <>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button className="btn btn--sm btn--ghost" aria-expanded={customize} onClick={() => setCustomize(!customize)}>Personnaliser</button>
-          </div>
-          {customize && <ProSettings prefs={prefs} set={(p) => setPrefs.mutate(p)} />}
           <div className="card" style={{ padding: 8 }}><ProCalendar spaceId={space.spaceId} prefs={prefs} /></div>
-          <div><button className="btn btn--sm btn--ghost" aria-expanded={manage} onClick={() => setManage(!manage)}>{manage ? "Masquer" : "Gérer les calendriers connectés"}</button></div>
-          {manage && <Accounts spaceId={space.spaceId} canWrite={space.canWrite} />}
+          {customize && <Modal title="Affichage du calendrier" onClose={() => setCustomize(false)}><ProSettings prefs={prefs} set={(p) => setPrefs.mutate(p)} /></Modal>}
+          {manage && <Modal title="Calendriers connectés" wide onClose={() => setManage(false)}><Accounts spaceId={space.spaceId} canWrite={space.canWrite} /></Modal>}
         </>
       )}
     </div>

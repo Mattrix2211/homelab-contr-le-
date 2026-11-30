@@ -6,7 +6,7 @@ export interface GridPref { id: string; visible: boolean; size: "s" | "m" | "l";
 export interface Item { i: string; x: number; y: number; w: number; h: number; minW: number; minH: number }
 
 const WIDTH = { s: 4, m: 6, l: 12 } as const;
-export const DEFAULT_HEIGHT: Record<string, number> = { tasks: 8, calendar: 9, finance: 5, upcoming: 7, alerts: 6, homelab: 5, household: 5, shortcuts: 4 };
+export const DEFAULT_HEIGHT: Record<string, number> = { tasks: 8, calendar: 8, finance: 5, upcoming: 7, alerts: 5, homelab: 5, household: 5, shortcuts: 5 };
 const heightOf = (id: string) => DEFAULT_HEIGHT[id] ?? 6;
 export const sizeFromWidth = (w: number): "s" | "m" | "l" => (w >= 9 ? "l" : w >= 5 ? "m" : "s");
 const valid = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);

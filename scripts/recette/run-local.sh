@@ -17,4 +17,6 @@ for f in fake-food fake-caldav fake-ha; do node "scripts/demo/$f.mjs" >"$WORK/$f
 (cd frontend && npx vite --port 5173 >"$WORK/vite.log" 2>&1) & PIDS+=($!)
 for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4000/api/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1 && break; sleep 2; done
 BASE_URL=http://127.0.0.1:4000 ADMIN_EMAIL=admin@example.invalid ADMIN_PASSWORD=admin-pass-123 node scripts/demo/seed.mjs >"$WORK/seed.log" 2>&1 || { cat "$WORK/seed.log"; exit 1; }
-BASE_URL=http://127.0.0.1:5173 ADMIN_EMAIL=admin@example.invalid ADMIN_PASSWORD=admin-pass-123 node scripts/recette/capture.mjs --label "$LABEL"
+export BASE_URL=http://127.0.0.1:5173 ADMIN_EMAIL=admin@example.invalid ADMIN_PASSWORD=admin-pass-123
+# RECETTE_CMD: run another command against the seeded instance (e.g. the B3-02 prototypes) instead of the full archive.
+if [ -n "${RECETTE_CMD:-}" ]; then bash -c "$RECETTE_CMD"; else node scripts/recette/capture.mjs --label "$LABEL"; fi

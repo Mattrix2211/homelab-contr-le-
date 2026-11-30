@@ -15,14 +15,15 @@ export function SpaceBadge({ kind }: { kind: "private" | "common" }) {
 export function SpaceSelect({ spaces, value, onChange }: { spaces: OrgSpace[]; value: string | undefined; onChange: (id: string) => void }) {
   if (spaces.length === 0) return null;
   const cur = spaces.find((s) => s.spaceId === value) ?? spaces[0];
+  // One compact line (badge + selector); with a single space there is nothing to choose, only the badge remains.
   return (
-    <label className="field space-select">Espace
-      <span className="space-select__row">
-        <SpaceBadge kind={cur.kind} />
-        <select value={cur.spaceId} onChange={(e) => onChange(e.target.value)}>
+    <span className="space-select space-select--inline">
+      <SpaceBadge kind={cur.kind} />
+      {spaces.length > 1 && (
+        <select aria-label="Espace" value={cur.spaceId} onChange={(e) => onChange(e.target.value)}>
           {spaces.map((s) => <option key={s.spaceId} value={s.spaceId}>{s.kind === "private" ? "Personnel" : "Commun"} · {s.household}</option>)}
         </select>
-      </span>
-    </label>
+      )}
+    </span>
   );
 }

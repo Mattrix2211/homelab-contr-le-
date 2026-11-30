@@ -1,6 +1,9 @@
 import { useSpacesInActiveHousehold } from "../../lib/activeHousehold";
 import { SpaceSelect } from "../../components/SpaceSelect";
 import { useState } from "react";
+import { mdiPlus } from "@mdi/js";
+import { Icon, Kpi, KpiGrid, PageHeader, Switch } from "../../ds";
+import { Modal } from "../../components/Modal";
 import { Link } from "react-router-dom";
 import { useAssetMutations, useAssetRecords, useAssetSpaces, useAssetSummary, useAssets, type Asset, type AssetKind, type AssetRecord, type AssetSpace, type AssetSummary, type DueItem } from "../../api/assets";
 import { useFinanceAccounts } from "../../api/hooks";
@@ -52,11 +55,7 @@ function dueTone(d: DueItem) {
 const dueText = (d: DueItem) => (d.overdue ? `en retard de ${-d.daysLeft} j` : d.daysLeft === 0 ? "aujourd’hui" : `dans ${d.daysLeft} j`);
 
 function FigureRow({ kind, s }: { kind: AssetKind; s: AssetSummary }) {
-  return (
-    <div className="asset-figures">
-      {figures(kind, s).map((f) => <div key={f.label}><div className="asset-figure" style={{ color: f.tone }}>{f.value}</div><div className="stat__label">{f.label}</div></div>)}
-    </div>
-  );
+  return <KpiGrid>{figures(kind, s).map((f) => <Kpi key={f.label} label={f.label} value={<span style={{ color: f.tone }}>{f.value}</span>} />)}</KpiGrid>;
 }
 
 function subtitle(a: Asset): string {
@@ -69,12 +68,14 @@ function subtitle(a: Asset): string {
 function AssetCard({ a, onOpen }: { a: Asset; onOpen: () => void }) {
   const s = a.summary ?? {};
   const next = (s.dues ?? [])[0];
+  const [hero, ...rest] = figures(a.kind, s);
+  const dueCls = next ? (next.overdue ? "tone-crit" : next.daysLeft <= 30 ? "tone-warn" : "") : "";
   return (
-    <button className="card asset-card" onClick={onOpen} aria-label={`Ouvrir ${a.name}`}>
-      <div className="asset-card__head"><strong>{a.name}</strong>{a.archivedAt && <span className="text-tertiary" style={{ fontSize: 12 }}>archivé</span>}</div>
-      <div className="text-tertiary" style={{ fontSize: 12.5 }}>{subtitle(a) || " "}</div>
-      <FigureRow kind={a.kind} s={s} />
-      {next && <div className="asset-due" style={{ color: dueTone(next) }}>{recordLabel(a.kind, next.kind)} · {formatDay(next.date)} ({dueText(next)})</div>}
+    <button className="ds-card ds-asset" onClick={onOpen} aria-label={`Ouvrir ${a.name}`}>
+      <div className="ds-asset__head"><div><strong>{a.name}</strong><span>{subtitle(a) || " "}</span></div>{a.archivedAt && <span className="ds-pill">Archivé</span>}</div>
+      <div className="ds-asset__hero"><span style={{ color: hero.tone }}>{hero.value}</span><small>{hero.label}</small></div>
+      <div className="ds-asset__grid">{rest.map((f) => <div key={f.label}><b style={{ color: f.tone }}>{f.value}</b><small>{f.label}</small></div>)}</div>
+      {next && <span className={`ds-pill ${dueCls}`}>{recordLabel(a.kind, next.kind)} · {formatDay(next.date)} ({dueText(next)})</span>}
     </button>
   );
 }
@@ -225,26 +226,25 @@ export function AssetsModule({ kind }: { kind: AssetKind }) {
   return (
     <div className="page">
       {!(space && open) && (
-        <div className="page__header">
-          <div><div className="page__title">{cfg.title}</div></div>
+        <PageHeader title={cfg.title} actions={<>
           <SpaceSelect spaces={spaces} value={space?.spaceId} onChange={(id) => { setSpaceId(id); setOpenId(null); }} />
-        </div>
+          {space?.canWrite && <button className="btn btn--primary btn--sm" onClick={() => setAdding(true)}><Icon path={mdiPlus} size={16} /> {cfg.addLabel}</button>}
+        </>} />
       )}
       {!isLoading && !space && <div className="card"><EmptyState title={`Module ${cfg.title} non disponible`} description="Le responsable du foyer doit l’activer et vous donner accès." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>}
       {space && open && <Detail key={open.id} space={space} asset={open} onBack={() => setOpenId(null)} />}
       {space && !open && (
         <>
           {!space.canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule dans cet espace.</div>}
-          {space.canWrite && (
-            <div className="card">
-              {adding ? <AssetForm kind={kind} busy={m.create.isPending} onCancel={() => setAdding(false)} onSubmit={(name, d) => m.create.mutate({ kind, name, data: d }, { onSuccess: (r) => { setAdding(false); if (r?.id) setOpenId(r.id); }, onError: (e) => push("error", e instanceof Error ? e.message : "Création impossible") })} />
-                : <button className="btn btn--sm btn--primary" onClick={() => setAdding(true)}>{cfg.addLabel}</button>}
-            </div>
+          {adding && (
+            <Modal title={cfg.addLabel} wide onClose={() => setAdding(false)}>
+              <AssetForm kind={kind} busy={m.create.isPending} onCancel={() => setAdding(false)} onSubmit={(name, d) => m.create.mutate({ kind, name, data: d }, { onSuccess: (r) => { setAdding(false); if (r?.id) setOpenId(r.id); }, onError: (e) => push("error", e instanceof Error ? e.message : "Création impossible") })} />
+            </Modal>
           )}
-          {!loadingList && assets.length === 0 && <div className="card"><EmptyState title={cfg.emptyTitle} description={space.canWrite ? cfg.emptyHint : "Aucun élément n’a encore été ajouté dans cet espace."} /></div>}
+          {!loadingList && assets.length === 0 && <div className="ds-card"><div className="ds-empty"><strong>{cfg.emptyTitle}</strong><span>{space.canWrite ? cfg.emptyHint : "Aucun élément n’a encore été ajouté dans cet espace."}</span>{space.canWrite && <button className="btn btn--primary btn--sm" onClick={() => setAdding(true)}>{cfg.addLabel}</button>}</div></div>}
           <div className="grid grid--two">{assets.map((a) => <AssetCard key={a.id} a={a} onOpen={() => setOpenId(a.id)} />)}</div>
-          <label className="text-tertiary" style={{ fontSize: 12.5, display: "flex", gap: 6, alignItems: "center" }}>
-            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Afficher les {cfg.plural} archivés
+          <label className="ds-note" style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <Switch checked={showArchived} onChange={setShowArchived} label={`Afficher les ${cfg.plural} archivés`} /> Afficher les {cfg.plural} archivés
           </label>
         </>
       )}

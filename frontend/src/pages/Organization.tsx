@@ -1,20 +1,20 @@
+import { useState } from "react";
+import { mdiPlus } from "@mdi/js";
 import { useSpacesInActiveHousehold } from "../lib/activeHousehold";
 import { SpaceSelect } from "../components/SpaceSelect";
-import { useState } from "react";
-import { Link } from "react-router-dom";
 import { useOrgMutations, useOrgOverview, useOrgProjects, useOrgSpaces, useOrgTasks, type OrgTask } from "../api/hooks";
 import { ConfirmModal } from "../components/ConfirmModal";
-import { EmptyState } from "../components/EmptyState";
 import { formatDay, formatEuro, parseEuro } from "../lib/money";
 import { useToast } from "../store/toast";
+import { Card, DateQuick, Field, FormDialog, Icon, Kpi, KpiGrid, MenuButton, PageHeader, ProgressBar, Segmented } from "../ds";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const REC: Record<string, string> = { none: "Une fois", daily: "Chaque jour", weekly: "Chaque semaine", monthly: "Chaque mois", yearly: "Chaque année" };
-const PRIO = ["Basse", "Normale", "Haute"];
 
-function dueTone(t: OrgTask) {
-  if (!t.dueDate || t.doneAt) return undefined;
-  return t.dueDate < todayIso() ? "var(--color-red)" : t.dueDate === todayIso() ? "var(--color-amber)" : undefined;
+function dueInfo(t: OrgTask): { tone?: "crit" | "warn"; label: string } | null {
+  if (!t.dueDate) return null;
+  if (t.doneAt) return { label: formatDay(t.dueDate) };
+  return t.dueDate < todayIso() ? { tone: "crit", label: `En retard · ${formatDay(t.dueDate)}` } : t.dueDate === todayIso() ? { tone: "warn", label: "Aujourd’hui" } : { label: formatDay(t.dueDate) };
 }
 
 function TaskRow({ spaceId, t, canWrite, projects }: { spaceId: string; t: OrgTask; canWrite: boolean; projects: Map<string, string> }) {
@@ -22,62 +22,84 @@ function TaskRow({ spaceId, t, canWrite, projects }: { spaceId: string; t: OrgTa
   const { push } = useToast();
   const [confirm, setConfirm] = useState(false);
   const fail = (e: unknown) => push("error", e instanceof Error ? e.message : "Action impossible");
+  const due = dueInfo(t);
+  const meta = [t.recurrence !== "none" ? REC[t.recurrence] : "", t.projectId ? projects.get(t.projectId) ?? "" : ""].filter(Boolean).join(" · ");
   return (
-    <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-      <label className="row__primary" style={{ display: "flex", gap: 10, alignItems: "center", textDecoration: t.doneAt ? "line-through" : undefined }}>
-        <input type="checkbox" checked={!!t.doneAt} disabled={!canWrite} aria-label={`${t.title} fait`}
-          onChange={(e) => e.target.checked ? m.complete.mutate({ id: t.id, dueDate: t.dueDate }, { onSuccess: (r) => r.nextDue && push("success", `Prochaine occurrence : ${formatDay(r.nextDue)}`), onError: fail }) : m.reopen.mutate(t.id, { onError: fail })} />
-        <span>
-          {t.title}
-          <div className="row__secondary">
-            {[t.recurrence !== "none" ? REC[t.recurrence] : "", t.projectId ? projects.get(t.projectId) ?? "" : "", t.priority === 2 ? "Priorité haute" : ""].filter(Boolean).join(" · ")}
-          </div>
-        </span>
-      </label>
-      {t.dueDate && <span className="num" style={{ fontSize: 12, color: dueTone(t) }}>{formatDay(t.dueDate)}</span>}
-      {canWrite && <button className="btn btn--sm btn--ghost" aria-label={`Supprimer ${t.title}`} onClick={() => setConfirm(true)}>Supprimer</button>}
+    <div className={`ds-item${t.doneAt ? " is-done" : ""}`}>
+      <input type="checkbox" className="ds-check" checked={!!t.doneAt} disabled={!canWrite} aria-label={`${t.title} fait`}
+        onChange={(e) => e.target.checked ? m.complete.mutate({ id: t.id, dueDate: t.dueDate }, { onSuccess: (r) => r.nextDue && push("success", `Prochaine occurrence : ${formatDay(r.nextDue)}`), onError: fail }) : m.reopen.mutate(t.id, { onError: fail })} />
+      <div className="ds-item__main"><span className="ds-item__title">{t.title}</span>{meta && <span className="ds-item__meta">{meta}</span>}</div>
+      <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        {t.priority === 2 && <span className="ds-pill tone-warn">Prioritaire</span>}
+        {due && <span className={`ds-pill${due.tone ? ` tone-${due.tone}` : ""}`}>{due.label}</span>}
+      </span>
+      {canWrite ? <MenuButton label={`Actions pour ${t.title}`} items={[{ label: "Supprimer", danger: true, onSelect: () => setConfirm(true) }]} /> : <span />}
       {confirm && <ConfirmModal title="Supprimer cette tâche ?" body={t.title} confirmLabel="Supprimer" critical onCancel={() => setConfirm(false)} onConfirm={() => m.deleteTask.mutate(t.id, { onSuccess: () => setConfirm(false), onError: fail })} />}
     </div>
   );
 }
 
+function NewTaskDialog({ spaceId, projects, onClose }: { spaceId: string; projects: { id: string; name: string }[]; onClose: () => void }) {
+  const m = useOrgMutations(spaceId); const { push } = useToast();
+  const [f, setF] = useState({ title: "", dueDate: "", recurrence: "none", priority: "1", projectId: "" });
+  const needsDate = f.recurrence !== "none" && !f.dueDate;
+  return (
+    <FormDialog title="Nouvelle tâche" submitLabel="Ajouter" onClose={onClose} disabled={!f.title.trim() || needsDate}
+      onSubmit={() => m.createTask.mutateAsync({ title: f.title.trim(), dueDate: f.dueDate || null, recurrence: f.recurrence as OrgTask["recurrence"], priority: Number(f.priority), projectId: f.projectId || null }).then(onClose, (e) => push("error", e instanceof Error ? e.message : "Création impossible"))}>
+      <Field label="Titre"><input required maxLength={200} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Que faut-il faire ?" /></Field>
+      <Field label="Échéance" group><DateQuick label="Échéance" value={f.dueDate} onChange={(v) => setF({ ...f, dueDate: v })} /></Field>
+      <Field label="Répétition" hint={needsDate ? "Une tâche récurrente a besoin d’une échéance de départ." : undefined} group>
+        <Segmented label="Répétition" value={f.recurrence} onChange={(v) => setF({ ...f, recurrence: v })} options={Object.entries(REC).map(([value, label]) => ({ value, label }))} />
+      </Field>
+      <Field label="Priorité" group><Segmented label="Priorité" value={f.priority} onChange={(v) => setF({ ...f, priority: v })} options={[{ value: "0", label: "Basse" }, { value: "1", label: "Normale" }, { value: "2", label: "Haute" }]} /></Field>
+      {projects.length > 0 && <Field label="Projet"><select value={f.projectId} onChange={(e) => setF({ ...f, projectId: e.target.value })}><option value="">Aucun</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
+    </FormDialog>
+  );
+}
+
 function Tasks({ spaceId, canWrite }: { spaceId: string; canWrite: boolean }) {
   const [view, setView] = useState<"open" | "today" | "late" | "done">("open");
+  const [adding, setAdding] = useState(false);
   const { data } = useOrgTasks(spaceId, view === "done" ? "done" : "open");
   const { data: ov } = useOrgOverview(spaceId);
   const { data: pr } = useOrgProjects(spaceId);
-  const m = useOrgMutations(spaceId);
-  const { push } = useToast();
-  const fail = (e: unknown) => push("error", e instanceof Error ? e.message : "Action impossible");
-  const [f, setF] = useState({ title: "", dueDate: "", recurrence: "none", priority: "1", projectId: "" });
   const projects = new Map((pr?.projects ?? []).map((p) => [p.id, p.name]));
   const all = data?.tasks ?? [];
   const tasks = all.filter((t) => view === "today" ? t.dueDate === todayIso() : view === "late" ? !!t.dueDate && t.dueDate < todayIso() : true);
   return (
-    <div className="card">
-      <div className="page__header" style={{ marginBottom: 8 }}>
-        <div className="section-title">Tâches{ov ? ` · ${ov.open} à faire` : ""}</div>
-        <div className="seg seg--scroll" role="group" aria-label="Vue">
-          {([["open", "À faire"], ["today", `Aujourd’hui${ov?.today ? ` (${ov.today})` : ""}`], ["late", `En retard${ov?.overdue ? ` (${ov.overdue})` : ""}`], ["done", "Terminées"]] as const).map(([id, l]) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>{l}</button>)}
-        </div>
-      </div>
-      {canWrite && (
-        <form style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }} onSubmit={(e) => {
-          e.preventDefault();
-          m.createTask.mutate({ title: f.title, dueDate: f.dueDate || null, recurrence: f.recurrence as OrgTask["recurrence"], priority: Number(f.priority), projectId: f.projectId || null }, { onSuccess: () => setF({ ...f, title: "" }), onError: fail });
-        }}>
-          <label className="field" style={{ flex: 1, minWidth: 180 }}>Nouvelle tâche<input required maxLength={200} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-          <label className="field">Échéance<input type="date" value={f.dueDate} onChange={(e) => setF({ ...f, dueDate: e.target.value })} /></label>
-          <label className="field">Répétition<select value={f.recurrence} onChange={(e) => setF({ ...f, recurrence: e.target.value })}>{Object.entries(REC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label className="field">Priorité<select value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>{PRIO.map((p, i) => <option key={p} value={i}>{p}</option>)}</select></label>
-          {(pr?.projects ?? []).length > 0 && <label className="field">Projet<select value={f.projectId} onChange={(e) => setF({ ...f, projectId: e.target.value })}><option value="">—</option>{pr!.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-          <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }} disabled={f.recurrence !== "none" && !f.dueDate} title={f.recurrence !== "none" && !f.dueDate ? "Une tâche répétée a besoin d’une échéance" : undefined}>Ajouter</button>
-        </form>
+    <>
+      {ov && (
+        <Card><KpiGrid cols={3}>
+          <Kpi label="À faire" value={ov.open} />
+          <Kpi label="Aujourd’hui" value={ov.today} tone={ov.today ? "warn" : "muted"} />
+          <Kpi label="En retard" value={ov.overdue} tone={ov.overdue ? "crit" : "muted"} />
+        </KpiGrid></Card>
       )}
-      {tasks.length === 0 ? <EmptyState title={view === "done" ? "Aucune tâche terminée" : "Rien à faire ici"} description={view === "open" ? "Ajoutez une tâche ci-dessus." : undefined} /> : (
-        <div className="row-list">{tasks.map((t) => <TaskRow key={t.id} spaceId={spaceId} t={t} canWrite={canWrite} projects={projects} />)}</div>
-      )}
-    </div>
+      <Card heading={<Segmented mode="tabs" label="Vue" value={view} onChange={setView} size="sm" options={[{ value: "open", label: "À faire" }, { value: "today", label: "Aujourd’hui", count: ov?.today }, { value: "late", label: "En retard", count: ov?.overdue }, { value: "done", label: "Terminées" }]} />}
+        actions={canWrite && <button className="btn btn--primary btn--sm" onClick={() => setAdding(true)}><Icon path={mdiPlus} size={16} /> Nouvelle tâche</button>}>
+        {tasks.length === 0 ? (
+          <div className="ds-empty"><strong>{view === "done" ? "Aucune tâche terminée" : "Rien à faire ici"}</strong>{view === "open" && canWrite && <button className="btn btn--sm" onClick={() => setAdding(true)}>Ajouter une tâche</button>}</div>
+        ) : <div className="ds-list">{tasks.map((t) => <TaskRow key={t.id} spaceId={spaceId} t={t} canWrite={canWrite} projects={projects} />)}</div>}
+      </Card>
+      {adding && <NewTaskDialog spaceId={spaceId} projects={pr?.projects ?? []} onClose={() => setAdding(false)} />}
+    </>
+  );
+}
+
+function NewProjectDialog({ spaceId, onClose }: { spaceId: string; onClose: () => void }) {
+  const m = useOrgMutations(spaceId); const { push } = useToast();
+  const [f, setF] = useState({ name: "", dueDate: "", budget: "" });
+  return (
+    <FormDialog title="Nouveau projet" submitLabel="Créer" onClose={onClose} disabled={!f.name.trim()}
+      onSubmit={async () => {
+        const b = f.budget ? parseEuro(f.budget) : null;
+        if (f.budget && b === null) return push("error", "Budget invalide");
+        await m.createProject.mutateAsync({ name: f.name.trim(), dueDate: f.dueDate || null, budgetCents: b }).then(onClose, (e) => push("error", e instanceof Error ? e.message : "Création impossible"));
+      }}>
+      <Field label="Nom"><input required maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Travaux, voyage, déménagement…" /></Field>
+      <Field label="Échéance" group><DateQuick label="Échéance du projet" value={f.dueDate} onChange={(v) => setF({ ...f, dueDate: v })} /></Field>
+      <Field label="Budget (€)" hint="Facultatif"><input inputMode="decimal" value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value })} /></Field>
+    </FormDialog>
   );
 }
 
@@ -86,51 +108,40 @@ function Projects({ spaceId, canWrite }: { spaceId: string; canWrite: boolean })
   const m = useOrgMutations(spaceId);
   const { push } = useToast();
   const fail = (e: unknown) => push("error", e instanceof Error ? e.message : "Action impossible");
-  const [f, setF] = useState({ name: "", dueDate: "", budget: "" });
+  const [adding, setAdding] = useState(false);
+  const [del, setDel] = useState<{ id: string; name: string } | null>(null);
   const [ms, setMs] = useState<Record<string, string>>({});
+  const list = data?.projects ?? [];
   return (
     <>
-      {(data?.projects ?? []).length === 0 && <div className="card"><EmptyState title="Aucun projet" description="Ex. travaux, déménagement, voyage : regroupez tâches, jalons et budget." /></div>}
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>{canWrite && <button className="btn btn--primary btn--sm" onClick={() => setAdding(true)}><Icon path={mdiPlus} size={16} /> Nouveau projet</button>}</div>
+      {list.length === 0 && <Card><div className="ds-empty"><strong>Aucun projet</strong><span>Regroupez tâches, jalons et budget (travaux, voyage, déménagement).</span></div></Card>}
       <div className="grid grid--two">
-        {data?.projects.map((p) => (
-          <div className="card" key={p.id} style={{ display: "grid", gap: 8 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><strong>{p.name}</strong><span className="num">{p.pct} %</span></div>
-            <div role="progressbar" aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Avancement de ${p.name}`} style={{ height: 8, background: "var(--color-border)", borderRadius: 4, overflow: "hidden" }}><div style={{ width: `${p.pct}%`, height: "100%", background: "var(--accent)" }} /></div>
-            <div className="text-tertiary" style={{ fontSize: 12 }}>{p.tasksDone}/{p.tasks} tâches · {p.milestonesDone}/{p.milestones} jalons{p.dueDate ? ` · pour le ${formatDay(p.dueDate)}` : ""}{p.budgetCents ? ` · budget ${formatEuro(p.budgetCents)}` : ""}</div>
-            <div className="row-list">
-              {p.milestoneList.map((x) => (
-                <label className="row" key={x.id} style={{ gap: 10 }}>
-                  <input type="checkbox" checked={!!x.doneAt} disabled={!canWrite} onChange={(e) => m.setMilestone.mutate({ id: x.id, done: e.target.checked }, { onError: fail })} aria-label={`${x.title} atteint`} />
-                  <span className="row__primary" style={{ textDecoration: x.doneAt ? "line-through" : undefined }}>{x.title}</span>
-                  {x.dueDate && <span className="num" style={{ fontSize: 12 }}>{formatDay(x.dueDate)}</span>}
-                </label>
-              ))}
+        {list.map((p) => (
+          <Card key={p.id} title={p.name} actions={<>{<span className="num">{p.pct} %</span>}{canWrite && <MenuButton label={`Actions pour ${p.name}`} items={[{ label: "Supprimer le projet", danger: true, onSelect: () => setDel({ id: p.id, name: p.name }) }]} />}</>}>
+            <div style={{ display: "grid", gap: 10 }}>
+              <ProgressBar value={p.pct} label={`Avancement de ${p.name}`} tone={p.pct >= 100 ? "ok" : "accent"} />
+              <div className="ds-item__meta">{p.tasksDone}/{p.tasks} tâches · {p.milestonesDone}/{p.milestones} jalons{p.dueDate ? ` · pour le ${formatDay(p.dueDate)}` : ""}{p.budgetCents != null ? ` · budget ${formatEuro(p.budgetCents)}` : ""}</div>
+              <div className="ds-list">
+                {p.milestoneList.map((x) => (
+                  <label className={`ds-item${x.doneAt ? " is-done" : ""}`} key={x.id} style={{ gridTemplateColumns: "auto minmax(0,1fr) auto" }}>
+                    <input type="checkbox" className="ds-check" checked={!!x.doneAt} disabled={!canWrite} onChange={(e) => m.setMilestone.mutate({ id: x.id, done: e.target.checked }, { onError: fail })} aria-label={`${x.title} atteint`} />
+                    <span className="ds-item__title">{x.title}</span>{x.dueDate && <span className="ds-pill">{formatDay(x.dueDate)}</span>}
+                  </label>
+                ))}
+              </div>
+              {canWrite && (
+                <form style={{ display: "flex", gap: 8 }} onSubmit={(e) => { e.preventDefault(); m.addMilestone.mutate({ projectId: p.id, title: ms[p.id] }, { onSuccess: () => setMs({ ...ms, [p.id]: "" }), onError: fail }); }}>
+                  <input aria-label={`Nouveau jalon pour ${p.name}`} placeholder="Nouveau jalon…" required value={ms[p.id] ?? ""} onChange={(e) => setMs({ ...ms, [p.id]: e.target.value })} className="ds-inline-input" />
+                  <button className="btn btn--sm btn--ghost" type="submit">Ajouter</button>
+                </form>
+              )}
             </div>
-            {canWrite && (
-              <form style={{ display: "flex", gap: 8 }} onSubmit={(e) => { e.preventDefault(); m.addMilestone.mutate({ projectId: p.id, title: ms[p.id] }, { onSuccess: () => setMs({ ...ms, [p.id]: "" }), onError: fail }); }}>
-                <input aria-label={`Nouveau jalon pour ${p.name}`} placeholder="Nouveau jalon…" required value={ms[p.id] ?? ""} onChange={(e) => setMs({ ...ms, [p.id]: e.target.value })} style={{ flex: 1 }} />
-                <button className="btn btn--sm btn--ghost" type="submit">Ajouter</button>
-                <button className="btn btn--sm btn--ghost" type="button" onClick={() => m.deleteProject.mutate(p.id, { onError: fail })}>Supprimer</button>
-              </form>
-            )}
-          </div>
+          </Card>
         ))}
       </div>
-      {canWrite && (
-        <div className="card">
-          <form style={{ display: "flex", gap: 8, flexWrap: "wrap" }} onSubmit={(e) => {
-            e.preventDefault();
-            const b = f.budget ? parseEuro(f.budget) : null;
-            if (f.budget && b === null) return fail(new Error("Budget invalide"));
-            m.createProject.mutate({ name: f.name, dueDate: f.dueDate || null, budgetCents: b }, { onSuccess: () => setF({ name: "", dueDate: "", budget: "" }), onError: fail });
-          }}>
-            <label className="field" style={{ flex: 1, minWidth: 180 }}>Nouveau projet<input required maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-            <label className="field">Échéance<input type="date" value={f.dueDate} onChange={(e) => setF({ ...f, dueDate: e.target.value })} /></label>
-            <label className="field" style={{ width: 120 }}>Budget (€)<input inputMode="decimal" value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value })} /></label>
-            <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Créer</button>
-          </form>
-        </div>
-      )}
+      {adding && <NewProjectDialog spaceId={spaceId} onClose={() => setAdding(false)} />}
+      {del && <ConfirmModal title="Supprimer ce projet ?" body={`${del.name} : ses jalons seront supprimés.`} confirmLabel="Supprimer" critical onCancel={() => setDel(null)} onConfirm={() => m.deleteProject.mutate(del.id, { onSuccess: () => setDel(null), onError: fail })} />}
     </>
   );
 }
@@ -143,17 +154,12 @@ export function Organization() {
   const space = spaces.find((s) => s.spaceId === spaceId) ?? spaces.find((s) => s.kind === "common") ?? spaces[0];
   return (
     <div className="page">
-      <div className="page__header">
-        <div><div className="page__title">Organisation</div></div>
-        <SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />
-      </div>
-      {!isLoading && !space && <div className="card"><EmptyState title="Module Organisation non disponible" description="Le responsable du foyer doit l’activer et vous donner accès." /><p style={{ textAlign: "center" }}><Link to="/foyer">Ouvrir le foyer</Link></p></div>}
+      <PageHeader title="Organisation" actions={<SpaceSelect spaces={spaces} value={space?.spaceId} onChange={setSpaceId} />} />
+      {!isLoading && !space && <Card><div className="ds-empty"><strong>Module Organisation non disponible</strong><span>Le responsable du foyer doit l’activer et vous donner accès.</span></div></Card>}
       {space && (
         <>
-          <div className="seg seg--scroll" role="tablist" aria-label="Sections">
-            {([["tasks", "Tâches"], ["projects", "Projets"]] as const).map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{l}</button>)}
-          </div>
-          {!space.canWrite && <div className="text-tertiary" style={{ fontSize: 12 }}>Lecture seule dans cet espace.</div>}
+          <div><Segmented mode="tabs" label="Sections" value={tab} onChange={setTab} options={[{ value: "tasks", label: "Tâches" }, { value: "projects", label: "Projets" }]} /></div>
+          {!space.canWrite && <div role="status" className="ds-note">Lecture seule dans cet espace.</div>}
           {tab === "tasks" ? <Tasks key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} /> : <Projects key={space.spaceId} spaceId={space.spaceId} canWrite={space.canWrite} />}
         </>
       )}

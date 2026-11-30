@@ -1,5 +1,7 @@
 import { InfoButton } from "../../components/InfoButton";
 import { useMemo, useState } from "react";
+import { mdiChevronLeft, mdiChevronRight, mdiPlus } from "@mdi/js";
+import { Card, DateQuick, Field, FormDialog, Icon, IconButton, Kpi, KpiGrid, MenuButton, Segmented } from "../../ds";
 import {
   useFinanceAccounts, useFinanceCategories, useFinanceGoals, useFinanceMutations, useFinanceMutations2, useFinanceRules, useFinanceSchedules,
   useFinanceTransactions, type FinanceTx, type LoanGoal, type SavingsGoal, type ScheduleKind,
@@ -32,45 +34,38 @@ function TxRow({ spaceId, tx, canWrite }: { spaceId: string; tx: FinanceTx; canW
   const fail = useFail();
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [f, setF] = useState({ payee: tx.payee, date: tx.date, amount: (tx.amount / 100).toString().replace(".", ","), notes: tx.notes });
+  const [f, setF] = useState({ payee: tx.payee, date: tx.date, amount: (tx.amount / 100).toString().replace(".", ","), notes: tx.notes, categoryId: tx.category ?? "" });
   const catName = useMemo(() => new Map((cats?.groups ?? []).flatMap((g) => g.categories.map((c) => [c.id, c.name] as const))), [cats]);
 
-  if (editing) {
-    return (
-      <form className="row" style={{ flexWrap: "wrap", gap: 8 }} onSubmit={(e) => {
-        e.preventDefault();
-        const cents = parseEuro(f.amount);
-        if (cents === null) return fail(new Error("Montant invalide"));
-        m.updateTx.mutate({ id: tx.id, patch: { payee: f.payee, date: f.date, amount: cents, notes: f.notes } }, { onSuccess: () => setEditing(false), onError: fail });
-      }}>
-        <input type="date" aria-label="Date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
-        <input aria-label="Libellé" value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} style={{ flex: 1, minWidth: 120 }} />
-        <input aria-label="Montant" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} style={{ width: 100 }} />
-        <button className="btn btn--sm btn--primary" type="submit">Enregistrer</button>
-        <button className="btn btn--sm btn--ghost" type="button" onClick={() => setEditing(false)}>Annuler</button>
-      </form>
-    );
-  }
+  const label = tx.starting ? "Solde initial" : tx.transfer ? `Virement · ${tx.payee || ""}` : tx.payee || "—";
+  const note = tx.starting ? "hors revenus" : tx.transfer ? "hors dépenses" : tx.category ? catName.get(tx.category) ?? "" : "";
   return (
-    <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-      <span className="num" style={{ width: 64, fontSize: 12 }}>{formatDay(tx.date)}</span>
-      <span className="row__primary">
-        {tx.starting ? "Solde initial" : tx.transfer ? `Virement · ${tx.payee || ""}` : tx.payee || "—"}
-        {tx.notes && <div className="row__secondary">{tx.notes}</div>}
-      </span>
-      {tx.starting || tx.transfer ? (
-        <span className="text-tertiary" style={{ fontSize: 12 }}>{tx.starting ? "hors revenus" : "hors dépenses"}</span>
-      ) : canWrite ? (
-        <CategorySelect spaceId={spaceId} label={`Catégorie de ${tx.payee || "la transaction"}`} value={tx.category ?? ""} onChange={(v) => m.updateTx.mutate({ id: tx.id, patch: { categoryId: v || null } }, { onError: fail })} />
-      ) : (
-        <span className="text-tertiary" style={{ fontSize: 12 }}>{tx.category ? catName.get(tx.category) : "Non catégorisée"}</span>
-      )}
-      <span className="num" style={{ minWidth: 90, textAlign: "right", color: tone(tx.amount) }}>{formatEuro(tx.amount)}</span>
-      {canWrite && !tx.starting && (
-        <>
-          <button className="btn btn--sm btn--ghost" aria-label={`Modifier ${tx.payee}`} onClick={() => setEditing(true)}>Modifier</button>
-          <button className="btn btn--sm btn--ghost" aria-label={`Supprimer ${tx.payee}`} onClick={() => setConfirm(true)}>Supprimer</button>
-        </>
+    <div className="ds-item" style={{ gridTemplateColumns: "56px minmax(0,1fr) auto auto" }}>
+      <span className="ds-item__meta">{formatDay(tx.date)}</span>
+      <div className="ds-item__main">
+        <span className="ds-item__title">{label}</span>
+        <span className="ds-item__meta">{[note || (tx.starting || tx.transfer ? "" : "Non catégorisée"), tx.notes].filter(Boolean).join(" · ")}</span>
+      </div>
+      <span className={`num ${tx.amount < 0 ? "tone-crit" : tx.amount > 0 ? "tone-ok" : ""}`} style={{ textAlign: "right" }}>{formatEuro(tx.amount)}</span>
+      {canWrite && !tx.starting ? (
+        <MenuButton label={`Actions pour ${tx.payee || "la transaction"}`} items={[
+          { label: "Modifier", onSelect: () => setEditing(true) },
+          { label: "Supprimer", danger: true, onSelect: () => setConfirm(true) },
+        ]} />
+      ) : <span style={{ width: 36 }} />}
+      {editing && (
+        <FormDialog title="Modifier la transaction" onClose={() => setEditing(false)}
+          onSubmit={async () => {
+            const cents = parseEuro(f.amount);
+            if (cents === null) return fail(new Error("Montant invalide"));
+            await m.updateTx.mutateAsync({ id: tx.id, patch: { payee: f.payee, date: f.date, amount: cents, notes: f.notes, categoryId: f.categoryId || null } }).then(() => setEditing(false), fail);
+          }}>
+          <Field label="Libellé"><input value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} maxLength={120} /></Field>
+          <Field label="Montant (€)"><input inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+          <Field label="Date" group><DateQuick label="Date" value={f.date} onChange={(v) => setF({ ...f, date: v || f.date })} /></Field>
+          <Field label="Catégorie"><CategorySelect spaceId={spaceId} label="Catégorie" value={f.categoryId} onChange={(v) => setF({ ...f, categoryId: v })} /></Field>
+          <Field label="Note"><input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+        </FormDialog>
       )}
       {confirm && (
         <ConfirmModal title="Supprimer cette transaction ?" body={`${tx.payee || "Transaction"} · ${formatEuro(tx.amount)} du ${tx.date}. Cette action est définitive.`} confirmLabel="Supprimer" critical
@@ -92,87 +87,84 @@ export function Transactions({ spaceId, canWrite }: { spaceId: string; canWrite:
   const { from, to } = monthBounds(month);
   const { data: tx } = useFinanceTransactions(spaceId, current?.id, from, to);
   const [dialog, setDialog] = useState<"new" | "manage" | null>(null);
+  const [txDialog, setTxDialog] = useState<"tx" | "transfer" | null>(null);
   const [form, setForm] = useState({ date: today(), payee: "", amount: "", kind: "expense", categoryId: "" });
   const [tr, setTr] = useState({ to: "", amount: "", date: today() });
   const total = accounts.filter((a) => !a.offbudget).reduce((s, a) => s + a.balance, 0);
   const savings = accounts.filter((a) => a.offbudget).reduce((s, a) => s + a.balance, 0);
 
+  const yr = new Date().getFullYear();
   return (
     <>
-      <div className="card">
-        <div className="page__header" style={{ marginBottom: 8 }}>
-          <div className="section-title">Comptes</div>
-          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
-            {canWrite && <button className="btn btn--sm btn--primary" onClick={() => setDialog("new")}>+ Compte</button>}
-            {canWrite && accounts.length > 0 && <button className="btn btn--sm btn--ghost" onClick={() => setDialog("manage")}>Gérer</button>}
-            <span><span className="stat__label">Budget </span><strong className="num">{formatEuro(total)}</strong></span>
-            {accounts.some((a) => a.offbudget) && <span><span className="stat__label">Épargne </span><strong className="num">{formatEuro(savings)}</strong></span>}
-          </div>
-        </div>
+      <Card title="Comptes" actions={<>
+        {canWrite && <button className="btn btn--sm btn--primary" onClick={() => setDialog("new")}><Icon path={mdiPlus} size={16} /> Compte</button>}
+        {canWrite && accounts.length > 0 && <button className="btn btn--sm btn--ghost" onClick={() => setDialog("manage")}>Gérer</button>}
+      </>}>
+        {accounts.length > 0 && (
+          <KpiGrid>
+            <Kpi label="Budget" value={formatEuro(total)} tone={total < 0 ? "crit" : undefined} />
+            {accounts.some((a) => a.offbudget) && <Kpi label="Épargne" value={formatEuro(savings)} />}
+          </KpiGrid>
+        )}
         {accounts.length === 0 ? <EmptyState title="Aucun compte" description={canWrite ? "Ajoutez un compte, ou importez un relevé." : "Aucun compte dans cet espace."} /> : (
-          <div className="row-list">
+          <div className="ds-accts" role="listbox" aria-label="Comptes">
             {accounts.map((a) => (
-              <button key={a.id} className="row" style={{ textAlign: "left", cursor: "pointer", background: current?.id === a.id ? "var(--tint-signal)" : undefined }} onClick={() => setSelected(a.id)}>
-                <span className="row__primary">{a.name}{a.offbudget ? " · épargne" : ""}</span>
-                <span className="num" style={{ color: tone(a.balance) }}>{formatEuro(a.balance)}</span>
+              <button key={a.id} role="option" aria-selected={current?.id === a.id} className="ds-acct" onClick={() => setSelected(a.id)}>
+                <span className="ds-acct__name">{a.name}{a.offbudget && <span className="ds-pill">Épargne</span>}</span>
+                <span className={`ds-acct__bal num${a.balance < 0 ? " tone-crit" : ""}`}>{formatEuro(a.balance)}</span>
               </button>
             ))}
           </div>
         )}
         {dialog === "new" && <NewAccountDialog spaceId={spaceId} onClose={() => setDialog(null)} />}
         {dialog === "manage" && <AccountManagerDialog spaceId={spaceId} onClose={() => setDialog(null)} />}
-      </div>
+      </Card>
 
       {current && (
-        <div className="card">
-          <div className="page__header" style={{ marginBottom: 8 }}>
-            <div className="section-title">{current.name}</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <button className="btn btn--sm btn--ghost" aria-label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))}>‹</button>
-              <span style={{ minWidth: 130, textAlign: "center", textTransform: "capitalize" }}>{monthLabel(month)}</span>
-              <button className="btn btn--sm btn--ghost" aria-label="Mois suivant" onClick={() => setMonth(shiftMonth(month, 1))}>›</button>
-            </div>
-          </div>
-          {canWrite && (
-            <form style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }} onSubmit={(e) => {
-              e.preventDefault();
-              const cents = parseEuro(form.amount);
-              if (cents === null || cents === 0) return fail(new Error("Montant invalide"));
-              m.addTransaction.mutate({ accountId: current.id, date: form.date, amount: form.kind === "expense" ? -Math.abs(cents) : Math.abs(cents), payee: form.payee, categoryId: form.categoryId || null }, { onSuccess: () => setForm((f) => ({ ...f, payee: "", amount: "" })), onError: fail });
-            }}>
-              <label className="field">Date<input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
-              <label className="field" style={{ flex: 1, minWidth: 140 }}>Libellé<input value={form.payee} onChange={(e) => setForm({ ...form, payee: e.target.value })} maxLength={120} /></label>
-              <label className="field">Type<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}><option value="expense">Dépense</option><option value="income">Revenu</option></select></label>
-              <label className="field" style={{ width: 110 }}>Montant (€)<input required inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
-              <label className="field">Catégorie<CategorySelect spaceId={spaceId} label="Catégorie" value={form.categoryId} onChange={(v) => setForm({ ...form, categoryId: v })} /></label>
-              <button className="btn btn--sm btn--primary" type="submit" style={{ alignSelf: "end" }}>Enregistrer</button>
-            </form>
-          )}
+        <Card title={current.name} actions={<>
+          <IconButton path={mdiChevronLeft} label="Mois précédent" onClick={() => setMonth(shiftMonth(month, -1))} />
+          <span style={{ minWidth: 120, textAlign: "center", textTransform: "capitalize", fontWeight: 600 }}>{monthLabel(month)}</span>
+          <IconButton path={mdiChevronRight} label="Mois suivant" onClick={() => setMonth(shiftMonth(month, 1))} />
+          {canWrite && <button className="btn btn--sm btn--primary" onClick={() => setTxDialog("tx")}><Icon path={mdiPlus} size={16} /> Transaction</button>}
+          <MenuButton label="Plus d’actions" items={[
+            ...(canWrite && accounts.length > 1 ? [{ label: "Virement depuis ce compte…", onSelect: () => setTxDialog("transfer") }] : []),
+            { label: `Exporter en CSV · ${monthLabel(month)}`, onSelect: () => { window.location.href = `/api/finance/${spaceId}/export?from=${monthBounds(month).from}&to=${monthBounds(month).to}`; } },
+            { label: `Exporter en CSV · année ${yr}`, onSelect: () => { window.location.href = `/api/finance/${spaceId}/export?from=${yr}-01-01&to=${yr}-12-31`; } },
+          ]} />
+        </>}>
           {(tx?.transactions ?? []).length === 0 ? <EmptyState title="Aucune transaction ce mois-ci" /> : (
             <div className="row-list">
               {[...(tx?.transactions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).map((t) => <TxRow key={t.id} spaceId={spaceId} tx={t} canWrite={canWrite} />)}
             </div>
           )}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 16, paddingTop: 12, borderTop: "1px solid var(--color-border)" }}>
-            <span className="section-title">Exporter tous les comptes</span>
-            <a className="btn btn--sm btn--ghost" href={`/api/finance/${spaceId}/export?from=${monthBounds(month).from}&to=${monthBounds(month).to}`}>CSV · {monthLabel(month)}</a>
-            <a className="btn btn--sm btn--ghost" href={`/api/finance/${spaceId}/export?from=${new Date().getFullYear()}-01-01&to=${new Date().getFullYear()}-12-31`}>CSV · année {new Date().getFullYear()}</a>
-          </div>
-          {canWrite && accounts.length > 1 && (
-            <form style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16, paddingTop: 12, borderTop: "1px solid var(--color-border)" }} onSubmit={(e) => {
-              e.preventDefault();
-              const cents = parseEuro(tr.amount);
-              if (cents === null || cents <= 0 || !tr.to) return fail(new Error("Virement invalide"));
-              m2.transfer.mutate({ fromAccountId: current.id, toAccountId: tr.to, date: tr.date, amount: cents }, { onSuccess: () => setTr({ ...tr, amount: "" }), onError: fail });
-            }}>
-              <span className="section-title" style={{ alignSelf: "center" }}>Virement depuis ce compte</span>
-              <label className="field">Vers<select value={tr.to} onChange={(e) => setTr({ ...tr, to: e.target.value })} required><option value="">—</option>{accounts.filter((a) => a.id !== current.id).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-              <label className="field" style={{ width: 110 }}>Montant (€)<input inputMode="decimal" value={tr.amount} onChange={(e) => setTr({ ...tr, amount: e.target.value })} required /></label>
-              <label className="field">Date<input type="date" value={tr.date} onChange={(e) => setTr({ ...tr, date: e.target.value })} required /></label>
-              <button className="btn btn--sm btn--ghost" type="submit" style={{ alignSelf: "end" }}>Virer</button>
-            </form>
-          )}
-        </div>
+        </Card>
+      )}
+
+      {current && txDialog === "tx" && (
+        <FormDialog title="Nouvelle transaction" submitLabel="Enregistrer" onClose={() => setTxDialog(null)} disabled={!form.amount}
+          onSubmit={async () => {
+            const cents = parseEuro(form.amount);
+            if (cents === null || cents === 0) return fail(new Error("Montant invalide"));
+            await m.addTransaction.mutateAsync({ accountId: current.id, date: form.date, amount: form.kind === "expense" ? -Math.abs(cents) : Math.abs(cents), payee: form.payee, categoryId: form.categoryId || null }).then(() => { setForm({ ...form, payee: "", amount: "" }); setTxDialog(null); }, fail);
+          }}>
+          <Field label="Type" group><Segmented label="Type" value={form.kind} onChange={(v) => setForm({ ...form, kind: v })} options={[{ value: "expense", label: "Dépense" }, { value: "income", label: "Revenu" }]} /></Field>
+          <Field label="Montant (€)"><input required inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0,00" /></Field>
+          <Field label="Libellé"><input value={form.payee} onChange={(e) => setForm({ ...form, payee: e.target.value })} maxLength={120} /></Field>
+          <Field label="Date" group><DateQuick label="Date" value={form.date} onChange={(v) => setForm({ ...form, date: v || today() })} /></Field>
+          <Field label="Catégorie"><CategorySelect spaceId={spaceId} label="Catégorie" value={form.categoryId} onChange={(v) => setForm({ ...form, categoryId: v })} /></Field>
+        </FormDialog>
+      )}
+      {current && txDialog === "transfer" && (
+        <FormDialog title={`Virement depuis ${current.name}`} submitLabel="Virer" onClose={() => setTxDialog(null)} disabled={!tr.to || !tr.amount}
+          onSubmit={async () => {
+            const cents = parseEuro(tr.amount);
+            if (cents === null || cents <= 0 || !tr.to) return fail(new Error("Virement invalide"));
+            await m2.transfer.mutateAsync({ fromAccountId: current.id, toAccountId: tr.to, date: tr.date, amount: cents }).then(() => { setTr({ ...tr, amount: "" }); setTxDialog(null); }, fail);
+          }}>
+          <Field label="Vers"><select value={tr.to} onChange={(e) => setTr({ ...tr, to: e.target.value })} required><option value="">Choisir un compte</option>{accounts.filter((a) => a.id !== current.id).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+          <Field label="Montant (€)"><input inputMode="decimal" value={tr.amount} onChange={(e) => setTr({ ...tr, amount: e.target.value })} required placeholder="0,00" /></Field>
+          <Field label="Date" group><DateQuick label="Date du virement" value={tr.date} onChange={(v) => setTr({ ...tr, date: v || today() })} /></Field>
+        </FormDialog>
       )}
     </>
   );

@@ -14,18 +14,21 @@ import { useOrgOverview, useOrgSpaces, useOrgTasks } from "../api/hooks";
 import { useAuth } from "../store/auth";
 import { EmptyState } from "../components/EmptyState";
 import { NAV_ITEMS } from "../lib/nav";
+import { Kpi, KpiGrid, ProgressBar, PageHeader } from "../ds";
+
+const More = ({ to, children }: { to: string; children: ReactNode }) => <Link className="ds-more" to={to}>{children}</Link>;
 
 type WidgetDef = { id: string; label: string; defaultSize: "s" | "m" | "l"; render: () => ReactNode };
 
 function Alerts() {
   const { data } = useAlerts();
   const alerts = data?.alerts ?? [];
-  if (alerts.length === 0) return <div className="text-secondary" style={{ fontSize: 13 }}>Aucune alerte active.</div>;
+  if (alerts.length === 0) return <div className="ds-calm"><span aria-hidden="true">✓</span>Aucune alerte active</div>;
   return (
-    <div className="row-list">
+    <div className="ds-list">
       {alerts.slice(0, 5).map((a) => (
-        <div className="row" key={a.id}>
-          <span className="row__primary">{a.message}</span>
+        <div className="ds-item" key={a.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
+          <span className="ds-item__title">{a.message}</span>
           <span className={`status-badge status-badge--${a.severity === "critical" ? "offline" : "warning"}`}>
             <span className="status-badge__dot" />
             {a.severity === "critical" ? "Critique" : "Alerte"}
@@ -41,16 +44,16 @@ function HomelabSummary() {
   const { data: services } = useServices();
   const h = hosts?.hosts ?? [];
   const s = services?.services ?? [];
-  if (h.length === 0 && s.length === 0) return <div className="text-secondary" style={{ fontSize: 13 }}>Aucune machine visible pour ce compte.</div>;
+  if (h.length === 0 && s.length === 0) return <div className="ds-note">Aucune machine visible pour ce compte.</div>;
   const online = h.filter((x) => x.status === "online").length;
   const problems = s.filter((x) => x.status === "offline" || x.status === "degraded" || x.status === "warning").length;
   return (
     <>
-      <div className="stat-row">
-        <div><div className="stat">{online}/{h.length}</div><div className="stat__label">machines en ligne</div></div>
-        <div><div className="stat">{problems}</div><div className="stat__label">service(s) en difficulté</div></div>
-      </div>
-      <p style={{ marginTop: 12 }}><Link to="/homelab">Ouvrir le cockpit Homelab →</Link></p>
+      <KpiGrid cols={2}>
+        <Kpi label="Machines en ligne" value={<>{online}<small className="ds-of"> / {h.length}</small></>} tone={h.length === 0 ? "muted" : online === h.length ? "ok" : online === 0 ? "crit" : "warn"} />
+        <Kpi label="Services en difficulté" value={problems} tone={problems ? "warn" : "ok"} />
+      </KpiGrid>
+      <More to="/homelab">Ouvrir le cockpit</More>
     </>
   );
 }
@@ -61,9 +64,9 @@ function Shortcuts() {
   const enabled = new Set((data?.households ?? []).flatMap((h) => h.modules.filter((m) => m.implemented && m.enabled && m.level !== "none").map((m) => m.id)));
   const links = NAV_ITEMS.filter((i) => i.id !== "home" && (!i.module || enabled.has(i.module)) && (!i.admin || user?.role === "admin") && i.group !== "homelab");
   return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      {links.map((l) => <Link key={l.id} className="btn btn--sm btn--ghost" to={l.path}>{l.label}</Link>)}
-      <Link className="btn btn--sm btn--ghost" to="/homelab">Homelab</Link>
+    <div className="ds-chips">
+      {links.map((l) => <Link key={l.id} className="ds-chip" to={l.path}>{l.label}</Link>)}
+      <Link className="ds-chip" to="/homelab">Homelab</Link>
     </div>
   );
 }
@@ -75,15 +78,11 @@ function Household() {
   const enabled = hh[0].modules.filter((m) => m.enabled);
   return (
     <>
-      <div className="text-secondary" style={{ fontSize: 13, marginBottom: 8 }}>{hh[0].name} · {hh[0].spaces.length} espace(s)</div>
+      <Kpi label="Nom du foyer" value={hh[0].name} sub={`${hh[0].spaces.length} espace(s)`} />
       {enabled.length === 0 ? (
-        <div style={{ fontSize: 13 }}>
-          Aucun module activé. <Link to="/foyer">Choisir les modules du foyer</Link>
-        </div>
+        <div className="ds-note">Aucun module activé. <Link to="/foyer">Choisir les modules du foyer</Link></div>
       ) : (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {enabled.map((m) => <span key={m.id} className="num" style={{ fontSize: 12 }}>{m.label}</span>)}
-        </div>
+        <div className="ds-chips" style={{ marginTop: 10 }}>{enabled.map((m) => <span key={m.id} className="ds-pill">{m.label}</span>)}</div>
       )}
     </>
   );
@@ -96,7 +95,7 @@ function useFinanceSpace() {
   return { space: spaces.find((s) => s.kind === "private") ?? spaces[0], isLoading };
 }
 function FinanceCta() {
-  return <div style={{ fontSize: 13 }} className="text-secondary">Module Finances non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
+  return <div className="ds-note">Module Finances non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
 }
 
 function FinanceSummary() {
@@ -109,12 +108,12 @@ function FinanceSummary() {
   const cur = st?.months[0];
   return (
     <>
-      <div className="stat-row">
-        <div><div className="stat">{formatEuro(total)}</div><div className="stat__label">solde des comptes</div></div>
-        {cur && <div><div className="stat" style={{ color: cur.income - cur.expenses < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(cur.income - cur.expenses)}</div><div className="stat__label">solde du mois</div></div>}
-      </div>
-      {cur && <div className="text-tertiary" style={{ fontSize: 12, marginTop: 8 }}>Revenus {formatEuro(cur.income)} · dépenses {formatEuro(cur.expenses)}</div>}
-      <p style={{ marginTop: 10 }}><Link to="/finances">Ouvrir les finances →</Link></p>
+      <KpiGrid cols={2}>
+        <Kpi label="Solde des comptes" value={formatEuro(total)} />
+        {cur && <Kpi label="Solde du mois" value={formatEuro(cur.income - cur.expenses)} tone={cur.income - cur.expenses < 0 ? "crit" : "ok"} />}
+      </KpiGrid>
+      {cur && <div className="ds-note">Revenus {formatEuro(cur.income)} · dépenses {formatEuro(cur.expenses)}</div>}
+      <More to="/finances">Ouvrir les finances</More>
     </>
   );
 }
@@ -124,14 +123,14 @@ function FinanceUpcoming() {
   const { data } = useFinanceForecast(space?.spaceId, 2);
   if (!space) return isLoading ? null : <FinanceCta />;
   const up = (data?.upcoming ?? []).slice(0, 5);
-  if (up.length === 0) return <div className="text-secondary" style={{ fontSize: 13 }}>Aucune échéance à venir. <Link to="/finances">Ajouter des récurrents</Link></div>;
+  if (up.length === 0) return <div className="ds-note">Aucune échéance à venir. <Link to="/finances">Ajouter des récurrents</Link></div>;
   return (
-    <div className="row-list">
+    <div className="ds-list">
       {up.map((u, i) => (
-        <div className="row" key={i}>
-          <span className="num" style={{ width: 64, fontSize: 12 }}>{formatDay(u.date)}</span>
-          <span className="row__primary">{u.name}</span>
-          <span className="num" style={{ color: u.amount < 0 ? "var(--color-red)" : "var(--color-green-tech)" }}>{formatEuro(u.amount)}</span>
+        <div className="ds-item" key={i} style={{ gridTemplateColumns: "56px minmax(0,1fr) auto" }}>
+          <span className="ds-item__meta">{formatDay(u.date)}</span>
+          <span className="ds-item__title">{u.name}</span>
+          <span className={`num ${u.amount < 0 ? "tone-crit" : "tone-ok"}`}>{formatEuro(u.amount)}</span>
         </div>
       ))}
     </div>
@@ -144,17 +143,17 @@ function TasksWidget() {
   const space = list.find((s) => s.kind === "common") ?? list[0];
   const { data: ov } = useOrgOverview(space?.spaceId);
   const { data } = useOrgTasks(space?.spaceId);
-  if (!space) return isLoading ? null : <div style={{ fontSize: 13 }} className="text-secondary">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
+  if (!space) return isLoading ? null : <div className="ds-note">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
   const next = (data?.tasks ?? []).slice(0, 4);
   return (
     <>
-      <div className="stat-row">
-        <div><div className="stat" style={{ color: ov?.overdue ? "var(--color-red)" : undefined }}>{ov?.overdue ?? 0}</div><div className="stat__label">en retard</div></div>
-        <div><div className="stat">{ov?.today ?? 0}</div><div className="stat__label">aujourd’hui</div></div>
-        <div><div className="stat">{ov?.next7 ?? 0}</div><div className="stat__label">7 prochains jours</div></div>
-      </div>
-      {next.length > 0 && <div className="row-list" style={{ marginTop: 10 }}>{next.map((t) => <div className="row" key={t.id}><span className="row__primary">{t.title}</span>{t.dueDate && <span className="num" style={{ fontSize: 12 }}>{formatDay(t.dueDate)}</span>}</div>)}</div>}
-      <p style={{ marginTop: 10 }}><Link to="/organisation">Ouvrir les tâches →</Link></p>
+      <KpiGrid cols={3}>
+        <Kpi label="En retard" value={ov?.overdue ?? 0} tone={ov?.overdue ? "crit" : "muted"} />
+        <Kpi label="Aujourd’hui" value={ov?.today ?? 0} tone={ov?.today ? "warn" : "muted"} />
+        <Kpi label="7 prochains jours" value={ov?.next7 ?? 0} />
+      </KpiGrid>
+      {next.length > 0 && <div className="ds-list" style={{ marginTop: 10 }}>{next.map((t) => <div className="ds-item" key={t.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}><span className="ds-item__title">{t.title}</span>{t.dueDate && <span className="ds-pill">{formatDay(t.dueDate)}</span>}</div>)}</div>}
+      <More to="/organisation">Ouvrir les tâches</More>
     </>
   );
 }
@@ -166,11 +165,11 @@ function CalendarWidget() {
   const { data: prefs } = useCalendarPrefs();
   const list = useSpacesInActiveHousehold(sp?.spaces ?? []);
   const space = list.find((s) => s.kind === "common") ?? list[0];
-  if (!space) return isLoading ? null : <div style={{ fontSize: 13 }} className="text-secondary">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
+  if (!space) return isLoading ? null : <div className="ds-note">Module Organisation non activé. <Link to="/foyer">Ouvrir le foyer</Link></div>;
   return (
     <>
       <div style={{ height: "calc(100% - 30px)", minHeight: 160 }}><ProCalendar spaceId={space.spaceId} prefs={prefs ?? DEFAULT_CALENDAR_PREFS} view="list" toolbar={false} height="100%" /></div>
-      <p style={{ marginTop: 6 }}><Link to="/calendrier">Ouvrir le calendrier →</Link></p>
+      <More to="/calendrier">Ouvrir le calendrier</More>
     </>
   );
 }
@@ -179,11 +178,11 @@ export const HOME_WIDGETS: WidgetDef[] = [
   { id: "tasks", label: "Tâches", defaultSize: "m", render: () => <TasksWidget /> },
   { id: "calendar", label: "Calendrier", defaultSize: "m", render: () => <CalendarWidget /> },
   { id: "finance", label: "Finances", defaultSize: "s", render: () => <FinanceSummary /> },
-  { id: "upcoming", label: "Échéances à venir", defaultSize: "m", render: () => <FinanceUpcoming /> },
-  { id: "alerts", label: "Alertes", defaultSize: "m", render: () => <Alerts /> },
+  { id: "upcoming", label: "Échéances à venir", defaultSize: "s", render: () => <FinanceUpcoming /> },
+  { id: "alerts", label: "Alertes", defaultSize: "s", render: () => <Alerts /> },
   { id: "homelab", label: "Homelab", defaultSize: "s", render: () => <HomelabSummary /> },
   { id: "household", label: "Foyer", defaultSize: "s", render: () => <Household /> },
-  { id: "shortcuts", label: "Raccourcis", defaultSize: "l", render: () => <Shortcuts /> },
+  { id: "shortcuts", label: "Raccourcis", defaultSize: "s", render: () => <Shortcuts /> },
 ];
 
 // Saved layout reconciled with the current catalogue (unknown ids dropped,
@@ -201,12 +200,13 @@ function SetupCard() {
   if (!data?.items || data.dismissed || data.complete) return null;
   const done = data.items.filter((i) => i.done).length;
   return (
-    <section className="card setup-card" aria-label="Premiers pas">
+    <section className="ds-card setup-card" aria-label="Premiers pas">
       <div className="widget__head">
         <div className="section-title">Premiers pas · {done}/{data.items.length}</div>
         <button className="btn btn--sm btn--ghost" onClick={() => dismiss.mutate()}>Masquer</button>
       </div>
-      <ul className="setup-list">
+      <ProgressBar value={done} max={data.items.length} label="Avancement des premiers pas" />
+      <ul className="setup-list setup-list--cols">
         {data.items.map((i) => (
           <li key={i.id} className={i.done ? "is-done" : ""}>
             <span aria-hidden className="setup-check">{i.done ? "✓" : ""}</span>
@@ -262,15 +262,12 @@ export function Home() {
   const phoneIds = ordered.map((o) => o.id);
   return (
     <div className="page">
-      <div className="page__header">
-        <div className="page__title">Bonjour {user?.displayName}</div>
-        <div style={{ display: "flex", gap: 8 }}>
+      <PageHeader title={`Bonjour ${user?.displayName ?? ""}`.trim()} actions={<>
           {editing && <button className="btn btn--sm btn--ghost" onClick={() => save.mutate({ widgets: resetLayout(widgets).map((w) => ({ ...w, visible: true })) })}>Réinitialiser</button>}
           <button className="btn btn--sm btn--ghost" onClick={() => setEditing((e) => !e)} aria-pressed={editing}>{editing ? "Terminer" : "Personnaliser"}</button>
-        </div>
-      </div>
+      </>} />
       {editing && hidden.length > 0 && (
-        <div className="card" role="group" aria-label="Widgets disponibles" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="ds-card" role="group" aria-label="Widgets disponibles" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <span className="section-title">Ajouter</span>
           {hidden.map((w) => { const d = HOME_WIDGETS.find((x) => x.id === w.id)!; return <button key={w.id} className="btn btn--sm" onClick={() => patch(w.id, { visible: true, x: undefined, y: undefined })}>+ {d.label}</button>; })}
         </div>
@@ -280,7 +277,7 @@ export function Home() {
         {!grid ? (
           <div className="widget-grid">
             {ordered.map((w, i) => { const def = HOME_WIDGETS.find((d) => d.id === w.id)!; return (
-              <section key={w.id} className="card widget" aria-label={def.label}>{header(w, def, i, ordered.length)}{def.render()}</section>
+              <section key={w.id} className="ds-card widget" aria-label={def.label}>{header(w, def, i, ordered.length)}{def.render()}</section>
             ); })}
           </div>
         ) : mounted && (
@@ -294,7 +291,7 @@ export function Home() {
             onResizeStop={(l) => update(applyLayout(widgets, l))}
           >
             {visible.map((w) => { const def = HOME_WIDGETS.find((d) => d.id === w.id)!; const idx = ordered.findIndex((o) => o.id === w.id); return (
-              <section key={w.id} className="card widget widget--cell" aria-label={def.label}>{header(w, def, idx, ordered.length)}<div className="widget__body">{def.render()}</div></section>
+              <section key={w.id} className="ds-card widget widget--cell" aria-label={def.label}>{header(w, def, idx, ordered.length)}<div className="widget__body">{def.render()}</div></section>
             ); })}
           </ReactGridLayout>
         )}
