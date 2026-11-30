@@ -25,7 +25,7 @@ const meta = (pair, r) => {
   const device = isDev ? dt[0] : "?"; const theme = isDev ? dt[1] : "?"; const rest = isDev ? seg.slice(1) : seg;
   return { pair, device, theme, area: rest.length > 1 ? rest.slice(0, -1).join("/") : "-", name: rest[rest.length - 1].replace(/\.(png|jpe?g)$/, "") };
 };
-const manifest = []; const report = []; const converted = (src, dst) => execFileSync("convert", [src, "-quality", "88", dst]);
+const manifest = []; const report = []; const converted = (src, dst) => execFileSync("convert", [src, "-quality", "80", dst]);
 for (const pr of PAIRS) {
   const a = walk(pr.after), b = new Set(walk(pr.before));
   for (const r of a) { converted(join(pr.after, r), join(ROOT, "apres", flat(pr.name, r))); manifest.push({ file: `apres/${flat(pr.name, r)}`, stage: "après", commit: short, ...meta(pr.name, r), synthetic: true }); }
@@ -33,7 +33,7 @@ for (const pr of PAIRS) {
   const both = a.filter((r) => b.has(r)); const onlyAfter = a.filter((r) => !b.has(r)); const onlyBefore = [...b].filter((r) => !a.includes(r));
   for (const r of both) {
     const out = join(ROOT, "comparatifs", flat(pr.name, r));
-    execFileSync("montage", ["-background", "#0b0d11", "-fill", "#e6ebf2", "-pointsize", "26", "-label", `AVANT (${BREV})`, join(pr.before, r), "-label", `APRÈS (${short})`, join(pr.after, r), "-tile", "2x1", "-geometry", "+18+14", "-quality", "82", out]);
+    execFileSync("montage", ["-background", "#0b0d11", "-fill", "#e6ebf2", "-pointsize", "26", "-label", `AVANT (${BREV})`, join(pr.before, r), "-label", `APRÈS (${short})`, join(pr.after, r), "-tile", "2x1", "-geometry", "+18+14", "-quality", "72", out]);
     manifest.push({ file: `comparatifs/${flat(pr.name, r)}`, stage: "comparatif", ...meta(pr.name, r), synthetic: true });
   }
   const ov = (d) => { const f = join(d, "overflow.json"); return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null; };

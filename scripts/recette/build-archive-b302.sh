@@ -14,8 +14,8 @@ for f in run-local.sh prototypes.mjs scenarios.mjs fixtures-homelab.mjs; do cp "
 stage() { # $1 = tree, $2 = before|after
   ( cd "$1" && RECETTE_CMD="node scripts/recette/capture.mjs --label $2 --out $OUT/pages-$2 && node scripts/recette/prototypes.mjs --stage $2 --out $OUT/scenarios-$2" bash scripts/recette/run-local.sh "$2" )
 }
-rm -rf "$OUT"/pages-before "$OUT"/pages-after "$OUT"/scenarios-before "$OUT"/scenarios-after
-stage "$BASE" before
+rm -rf "$OUT"/pages-after "$OUT"/scenarios-after
+if [ "${REUSE_BEFORE:-0}" != 1 ] || [ ! -d "$OUT/pages-before" ]; then rm -rf "$OUT"/pages-before "$OUT"/scenarios-before; stage "$BASE" before; fi   # REUSE_BEFORE=1: keep a previous "before" capture of the same reference revision
 stage "$REPO" after
 git worktree remove --force "$BASE" || true
 node scripts/recette/archive-b302.mjs --before-rev "$BEFORE_REV" --out "$OUT" \

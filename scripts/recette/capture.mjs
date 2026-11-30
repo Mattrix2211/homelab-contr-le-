@@ -110,16 +110,16 @@ for (const profile of ["operator", "viewer"]) for (const dev of Object.keys(DEVI
 
 // 3. modals, panels and menus (administrator, dark, desktop + mobile)
 const MODALS = [
-  { name: "finances-nouveau-compte", route: "/finances", tab: "Comptes", click: { role: "button", name: "+ Compte" }, module: "finance" },
+  { name: "finances-nouveau-compte", route: "/finances", tab: "Comptes", click: { role: "button", name: "Compte", exact: true }, module: "finance" },
   { name: "finances-gerer-comptes", route: "/finances", tab: "Comptes", click: { role: "button", name: "Gérer" }, module: "finance" },
-  { name: "foyer-renommer", route: "/foyer", click: { role: "button", name: "Renommer", first: true }, module: "foyer" },
-  { name: "foyer-supprimer", route: "/foyer", click: { role: "button", name: "Supprimer", first: true }, module: "foyer" },
+  { name: "foyer-renommer", route: "/foyer", module: "foyer", steps: async (page) => { await page.getByRole("button", { name: /^Actions pour le foyer/ }).click(); await page.getByRole("menuitem", { name: "Renommer" }).click(); await page.getByRole("dialog").waitFor(); } },
+  { name: "foyer-supprimer", route: "/foyer", module: "foyer", steps: async (page) => { await page.getByRole("button", { name: /^Actions pour le foyer/ }).click(); await page.getByRole("menuitem", { name: /Supprimer/ }).click(); await page.getByRole("dialog").waitFor(); } },
   { name: "accueil-personnaliser", route: "/", click: { role: "button", name: "Personnaliser" }, module: "accueil" },
   { name: "recherche-ctrl-k", route: "/", key: "Control+k", module: "global" },
   { name: "aide-infobutton", route: "/administration", click: { css: ".info-btn" }, module: "administration" },
   { name: "finances-revue-suppression-compte", route: "/finances", tab: "Comptes", module: "finance", steps: async (page) => {
       await page.getByRole("button", { name: "Gérer", exact: true }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Supprimer", exact: true }).first().click(); await page.getByText("Revue de").waitFor();
+      await page.getByRole("dialog").getByRole("button", { name: /^Actions pour / }).first().click(); await page.getByRole("menuitem", { name: /Supprimer/ }).click(); await page.getByText("Revue de").waitFor();
       await page.locator(".dlg__content").evaluate((el) => { el.scrollTop = el.scrollHeight; }); await page.waitForTimeout(300); } },
   { name: "administration-diagnostic", route: "/administration", module: "administration", steps: async (page) => {
       await page.getByRole("button", { name: "Lancer le diagnostic" }).click(); const done = page.getByRole("status").filter({ hasText: "ignoré" }).first(); await done.waitFor({ timeout: 30000 }); await done.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); } },
