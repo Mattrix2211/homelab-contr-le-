@@ -1,7 +1,7 @@
 import type { HostStatus } from "../api/types";
 import { formatPercent, formatUptime } from "../lib/format";
 import { loadTone, useDisplaySettings } from "../lib/displaySettings";
-import { StatusBadge } from "./StatusBadge";
+import { StateBadge } from "./StatusBadge";
 
 export function HostCard({ host, onClick }: { host: HostStatus; onClick?: () => void }) {
   const display = useDisplaySettings();
@@ -12,12 +12,13 @@ export function HostCard({ host, onClick }: { host: HostStatus; onClick?: () => 
           <div className="host-card__name">{host.name}</div>
           <div className="host-card__role">{host.role}</div>
         </div>
-        <StatusBadge status={host.status} />
+        <StateBadge state={host.state} status={host.status} />
       </div>
 
-      {host.status !== "online" && host.unavailableReason ? (
+      {host.status !== "online" && (host.stateReason ?? host.unavailableReason) ? (
         <div className="text-tertiary" style={{ fontSize: 12 }}>
-          {host.unavailableReason}
+          {host.stateReason ?? host.unavailableReason}
+          {host.lastSeenAt && <div>Dernière remontée : {new Date(host.lastSeenAt).toLocaleString("fr-FR")}</div>}
         </div>
       ) : (
         <div className="host-card__metrics">

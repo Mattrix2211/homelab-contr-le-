@@ -1,6 +1,6 @@
 import type { ServiceStatus } from "../api/types";
 import { cpuCoresHint, formatCategory, formatMb, formatPercent, formatUptime } from "../lib/format";
-import { StatusBadge } from "./StatusBadge";
+import { StateBadge } from "./StatusBadge";
 
 export function ServiceCard({ service, onClick }: { service: ServiceStatus; onClick?: () => void }) {
   return (
@@ -10,12 +10,13 @@ export function ServiceCard({ service, onClick }: { service: ServiceStatus; onCl
           <div className="host-card__name">{service.name}</div>
           <div className="host-card__role">{formatCategory(service.category)}</div>
         </div>
-        <StatusBadge status={service.status} />
+        <StateBadge state={service.state} status={service.status} />
       </div>
 
-      {service.status !== "online" && service.unavailableReason ? (
+      {service.status !== "online" && (service.stateReason ?? service.unavailableReason) ? (
         <div className="text-tertiary" style={{ fontSize: 12 }}>
-          {service.unavailableReason}
+          {service.stateReason ?? service.unavailableReason}
+          {service.lastSeenAt && <div>Dernière remontée : {new Date(service.lastSeenAt).toLocaleString("fr-FR")}</div>}
         </div>
       ) : (
         <div className="host-card__metrics">

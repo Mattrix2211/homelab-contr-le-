@@ -11,7 +11,7 @@
 // time-series data stays in Prometheus and is never duplicated into SQLite.
 
 import { env } from "../config/env.js";
-import { HOSTS } from "../config/registry.js";
+import { activeHostDefs } from "./infra.js";
 import { prometheusAvailable, promInstanceFor, promMetrics, queryRange } from "../integrations/prometheus.js";
 import { eventsRepo } from "../db/repo.js";
 import { raiseAlert } from "./monitoring.js";
@@ -118,7 +118,7 @@ export async function refreshAnomalies(): Promise<void> {
     return;
   }
 
-  const targets = HOSTS.filter((h) => h.ip && h.ip !== "unknown");
+  const targets = activeHostDefs().filter((h) => h.ip && h.ip !== "unknown");
   const results = await Promise.all(
     targets.flatMap((h) => METRICS.map((m) => checkOne(h.id, h.name, promInstanceFor(h), m)))
   );

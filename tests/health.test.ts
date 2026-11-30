@@ -5,6 +5,21 @@ const base = { criticalAlerts: 0, warnings: 0, restrictedScope: false };
 const on = { status: 'online' as const }; const off = { status: 'offline' as const };
 const unk = { status: 'unknown' as const }; const deg = { status: 'degraded' as const };
 
+describe('Cockpit overall health uses the server-presented states', () => {
+  const st = (state: any, status: any = 'unknown') => ({ status, state });
+  it('voluntary stops do not make the verdict worse, and are told (note), never hidden', () => {
+    const r = overallHealth({ ...base, hosts: [st('operational', 'online'), st('stopped', 'offline')], services: [st('operational', 'online')] });
+    expect(r.kind).toBe('healthy'); expect(r.note).toMatch(/1 élément/);
+  });
+  it('when everything is voluntarily stopped there is no live state: incomplete, not healthy', () => {
+    expect(overallHealth({ ...base, hosts: [st('stopped', 'offline')], services: [st('stopped', 'offline')] }).kind).toBe('incomplete');
+  });
+  it('unavailable, not configured and stale resources prevent "tout va bien"; down wins over them', () => {
+    for (const s of ['unavailable', 'not_configured', 'stale', 'unknown']) expect(overallHealth({ ...base, hosts: [st('operational', 'online')], services: [st(s)] }).kind).toBe('incomplete');
+    expect(overallHealth({ ...base, hosts: [st('down', 'offline'), st('unavailable')], services: [] }).kind).toBe('attention');
+  });
+});
+
 describe('Cockpit overall health never reports success without data', () => {
   it('a failed collection is an error state, never an empty or healthy one (regression: 502 showed "aucune machine")', () => {
     const r = overallHealth({ ...base, fetchError: true, hosts: [], services: [] });

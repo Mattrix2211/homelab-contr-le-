@@ -6,6 +6,8 @@ import rateLimit from "express-rate-limit";
 import { env } from "./config/env.js";
 import { loadAuth, requireAuth } from "./middleware/auth.js";
 import { requireFullTech } from "./engines/authz.js";
+import { infraRouter } from "./routes/infra.js";
+import { diagnosticsRouter } from "./routes/diagnostics.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
 import { VERSION } from "./version.js";
@@ -70,6 +72,8 @@ app.use("/api/hosts", requireAuth, hostsRouter);
 app.use("/api/services", requireAuth, servicesRouter);
 app.use("/api/containers", requireAuth, containersRouter);
 app.use("/api/proxmox", requireAuth, requireFullTech, proxmoxRouter);
+app.use("/api/diagnostics", requireAuth, diagnosticsRouter);
+app.use("/api/infra", requireAuth, infraRouter); // reads are filtered per user; writes are admin-only
 app.use("/api/metrics", requireAuth, requireFullTech, metricsRouter);
 app.use("/api/events", requireAuth, eventsRouter);
 app.use("/api/quick-actions", requireAuth, quickActionsRouter);

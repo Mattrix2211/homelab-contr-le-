@@ -1,4 +1,5 @@
 import { InfoButton } from "../components/InfoButton";
+import { DiagnosticsPanel } from "../components/DiagnosticsPanel";
 import { Fragment, useState, type CSSProperties } from "react";
 import { useAuth } from "../store/auth";
 import { ApiError } from "../api/client";
@@ -623,6 +624,7 @@ export function Administration() {
       ) : (
         <>
           <IntegrationsPanel />
+      <DiagnosticsPanel />
           <BackupPanel />
 
           <UsersPanel />

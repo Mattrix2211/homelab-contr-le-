@@ -1,7 +1,11 @@
 export type Status = "online" | "degraded" | "warning" | "offline" | "unknown";
 export type Role = "viewer" | "operator" | "admin";
 
-export interface HostStatus {
+export type ResourceState = "operational" | "degraded" | "down" | "stopped" | "unavailable" | "unknown" | "not_configured" | "stale";
+// Presented state computed by the server after authorisation (see backend engines/health/resourceState.ts).
+export interface StateFields { reasonCode?: string; state?: ResourceState; stateReason?: string; lastSeenAt?: string | null; expected?: "running" | "stopped" }
+
+export interface HostStatus extends StateFields {
   id: string;
   name: string;
   role: string;
@@ -16,7 +20,7 @@ export interface HostStatus {
   unavailableReason?: string;
 }
 
-export interface ServiceStatus {
+export interface ServiceStatus extends StateFields {
   id: string;
   name: string;
   category: string;

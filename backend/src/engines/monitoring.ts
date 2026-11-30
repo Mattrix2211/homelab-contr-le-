@@ -1,4 +1,6 @@
-import { HOSTS, SERVICES, DOCKER_HOST_ID, type HostDef, type ServiceDef } from "../config/registry.js";
+import { type HostDef, type ServiceDef } from "../config/registry.js";
+import { activeHostDefs, activeServiceDefs, dockerHostId, isExpectedStopped, getNode, containerCandidates, reconcileDiscovery } from "./infra.js";
+import { deriveState } from "./health/resourceState.js";
 import { dockerAvailable, dockerLastError, listContainers } from "../integrations/docker.js";
 import { getNodeStatus, proxmoxAvailable, proxmoxLastError } from "../integrations/proxmox.js";
 import { promInstanceFor, promMetrics, prometheusAvailable } from "../integrations/prometheus.js";
@@ -37,13 +39,13 @@ function findContainer(containers: ContainerInfo[], names: string[] | undefined)
 // "offline" would raise a critical alert and drive the host_down automation.
 async function buildHostStatusFromPrometheus(host: HostDef, reason: string): Promise<HostStatus> {
   const base = { id: host.id, name: host.name, role: host.role, ip: host.ip, kind: host.kind };
-  if (!prometheusAvailable()) return { ...base, status: "unknown", unavailableReason: reason };
+  if (!prometheusAvailable()) return { ...base, status: "unknown", reasonCode: "not_configured", unavailableReason: reason };
 
   const instance = promInstanceFor(host);
   const up = await promMetrics.up(instance);
-  if (up === null) return { ...base, status: "unknown", unavailableReason: `${reason} ; aucune cible Prometheus « ${instance} »` };
+  if (up === null) return { ...base, status: "unknown", reasonCode: "no_data", unavailableReason: `${reason ? reason + " ; " : ""}aucune cible Prometheus « ${instance} »` };
   if (up < 1) {
-    return { ...base, status: "degraded", unavailableReason: `La cible Prometheus « ${instance} » est arrêtée (node_exporter injoignable)` };
+    return { ...base, status: "degraded", reasonCode: "unreachable", unavailableReason: `La cible Prometheus « ${instance} » est arrêtée (node_exporter injoignable)` };
   }
 
   const [cpu, ram, temp, uptime] = await Promise.all([
@@ -74,6 +76,7 @@ async function buildHostStatus(host: HostDef, containers: ContainerInfo[]): Prom
         ip: host.ip,
         kind: host.kind,
         status: "offline",
+        reasonCode: "unreachable" as const,
         unavailableReason: proxmoxLastError() ?? "API Proxmox injoignable",
       };
     }
@@ -104,6 +107,7 @@ async function buildHostStatus(host: HostDef, containers: ContainerInfo[]): Prom
         ip: host.ip,
         kind: host.kind,
         status: error ? "offline" : "unknown",
+        reasonCode: (error ? "unreachable" : "no_data") as "unreachable" | "no_data",
         unavailableReason: error ?? "Aucun pool remonté",
       };
     }
@@ -134,6 +138,7 @@ async function buildHostStatus(host: HostDef, containers: ContainerInfo[]): Prom
       tempC: prom.tempC,
       uptimeSeconds: prom.uptimeSeconds,
       status: ha ? "online" : "offline",
+      reasonCode: ha ? undefined : ("unreachable" as const),
       unavailableReason: ha ? undefined : (homeAssistantLastError() ?? "Home Assistant injoignable"),
     };
   }
@@ -151,17 +156,17 @@ function buildServiceStatus(svc: ServiceDef, containers: ContainerInfo[]): Servi
     dependsOn: svc.dependsOn,
   };
 
-  if (svc.hostId === DOCKER_HOST_ID && svc.containerNames) {
+  if (svc.hostId === dockerHostId() && svc.containerNames) {
     if (!dockerAvailable()) {
-      return { ...base, status: "unknown", unavailableReason: "Intégration Docker non configurée" };
+      return { ...base, status: "unknown", reasonCode: "not_configured", unavailableReason: "Intégration Docker non configurée" };
     }
     const fetchError = dockerLastError();
     if (fetchError) {
-      return { ...base, status: "unknown", unavailableReason: fetchError };
+      return { ...base, status: "unknown", reasonCode: "unreachable", unavailableReason: fetchError };
     }
     const container = findContainer(containers, svc.containerNames);
     if (!container) {
-      return { ...base, status: "unknown", unavailableReason: "Conteneur introuvable" };
+      return { ...base, status: "unknown", reasonCode: "no_data", unavailableReason: "Conteneur introuvable" };
     }
     return {
       ...base,
@@ -174,14 +179,14 @@ function buildServiceStatus(svc: ServiceDef, containers: ContainerInfo[]): Servi
   }
 
   if (svc.id === "home-assistant") {
-    return { ...base, status: homeAssistantAvailable() ? "online" : "unknown", unavailableReason: homeAssistantAvailable() ? undefined : "Intégration Home Assistant non configurée" };
+    return { ...base, status: homeAssistantAvailable() ? "online" : "unknown", reasonCode: homeAssistantAvailable() ? undefined : "not_configured" as const, unavailableReason: homeAssistantAvailable() ? undefined : "Intégration Home Assistant non configurée" };
   }
 
   if (svc.id === "truenas") {
-    return { ...base, status: truenasAvailable() ? "online" : "unknown", unavailableReason: truenasAvailable() ? undefined : "Intégration TrueNAS non configurée" };
+    return { ...base, status: truenasAvailable() ? "online" : "unknown", reasonCode: truenasAvailable() ? undefined : "not_configured" as const, unavailableReason: truenasAvailable() ? undefined : "Intégration TrueNAS non configurée" };
   }
 
-  return { ...base, status: "unknown", unavailableReason: "Aucune source de données en direct associée" };
+  return { ...base, status: "unknown", reasonCode: "not_configured", unavailableReason: "Aucune source de données en direct associée" };
 }
 
 // A single failed poll is a connector error, not a confirmed outage: it must
@@ -203,6 +208,7 @@ export function confirmHostStatuses(hosts: HostStatus[]): HostStatus[] {
     return {
       ...h,
       status: "unknown" as Status,
+      reasonCode: "unconfirmed" as const,
       unavailableReason: `${h.unavailableReason ?? "Injoignable"} — échec ${n}/${OFFLINE_CONFIRM_TICKS}, panne non confirmée`,
     };
   });
@@ -216,7 +222,7 @@ export function inheritHostState(services: ServiceStatus[], hosts: HostStatus[])
     if (s.id !== "home-assistant" && s.id !== "truenas") return s;
     const host = hosts.find((h) => h.id === s.hostId);
     if (!host || s.status === "unknown") return s; // not configured: keep the explicit reason
-    return { ...s, status: host.status, unavailableReason: host.status === "online" ? undefined : host.unavailableReason };
+    return { ...s, status: host.status, reasonCode: host.status === "online" ? undefined : host.reasonCode, unavailableReason: host.status === "online" ? undefined : host.unavailableReason };
   });
 }
 
@@ -248,12 +254,13 @@ export function raiseAlert(source: string, severity: "warning" | "critical", mes
 // dependent services necessarily go dark too. Rather than raise one alert
 // per affected service, roll them into the single host-level alert so a
 // single physical failure reads as one actionable item, not ten.
-function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) {
+export function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) {
   const downHostIds = new Set<string>();
 
   for (const h of hosts) {
     const source = `host:${h.id}`;
-    const def = HOSTS.find((x) => x.id === h.id);
+    const def = activeHostDefs().find((x) => x.id === h.id);
+    if (h.state === "stopped") { eventsRepo.resolveAlertsBySource(source); continue; } // voluntary stop / maintenance: never an incident
     if (def?.critical && CRITICAL_STATUSES.includes(h.status)) {
       downHostIds.add(h.id);
       const affected = services.filter((s) => s.hostId === h.id && s.critical).map((s) => s.name);
@@ -270,15 +277,15 @@ function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) {
   // Docker daemon unreachable on its host, independent of the host itself
   // being up (e.g. the LXC is up but the Docker service inside it crashed):
   // also rolls all Docker-hosted critical services into one alert.
-  const dockerHost = hosts.find((h) => h.id === DOCKER_HOST_ID);
-  const dockerDown = !downHostIds.has(DOCKER_HOST_ID) && dockerAvailable() && !!dockerLastError() && dockerFailTicks >= OFFLINE_CONFIRM_TICKS;
+  const dockerHost = hosts.find((h) => h.id === dockerHostId());
+  const dockerDown = !downHostIds.has(dockerHostId()) && dockerAvailable() && !!dockerLastError() && dockerFailTicks >= OFFLINE_CONFIRM_TICKS;
   const dockerSource = "integration:docker";
   if (dockerDown) {
-    const affected = services.filter((s) => s.hostId === DOCKER_HOST_ID && s.critical).map((s) => s.name);
+    const affected = services.filter((s) => s.hostId === dockerHostId() && s.critical).map((s) => s.name);
     const message =
       affected.length > 0
-        ? `Docker injoignable sur ${dockerHost?.name ?? DOCKER_HOST_ID} — ${affected.length} service(s) touché(s) : ${affected.join(", ")}`
-        : `Docker injoignable sur ${dockerHost?.name ?? DOCKER_HOST_ID}`;
+        ? `Docker injoignable sur ${dockerHost?.name ?? dockerHostId()} — ${affected.length} service(s) touché(s) : ${affected.join(", ")}`
+        : `Docker injoignable sur ${dockerHost?.name ?? dockerHostId()}`;
     raiseAlert(dockerSource, "critical", message);
   } else {
     eventsRepo.resolveAlertsBySource(dockerSource);
@@ -286,7 +293,8 @@ function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) {
 
   for (const s of services) {
     const source = `service:${s.id}`;
-    const suppressed = downHostIds.has(s.hostId) || (dockerDown && s.hostId === DOCKER_HOST_ID);
+    if (s.state === "stopped") { eventsRepo.resolveAlertsBySource(source); continue; }
+    const suppressed = downHostIds.has(s.hostId) || (dockerDown && s.hostId === dockerHostId());
     if (suppressed) {
       // Already covered by the host/docker rollup alert above.
       eventsRepo.resolveAlertsBySource(source);
@@ -300,6 +308,26 @@ function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) {
   }
 }
 
+// Last time each resource was seen online (kept in memory: a restart simply starts "never seen", which is displayed as such).
+const lastSeen = new Map<string, number>();
+
+// Adds the presented state, the voluntary-stop flag and the last-seen date. Pure with respect to its arguments (except lastSeen bookkeeping).
+export function applyStates<T extends { id: string; status: Status; reasonCode?: any; unavailableReason?: string; dataAge?: number }>(
+  items: T[], opts: { hostOf?: (x: T) => string | undefined; hostState?: Map<string, string>; now?: number } = {}
+): (T & { state: any; stateReason?: string; lastSeenAt: string | null; expected: "running" | "stopped" })[] {
+  const now = opts.now ?? Date.now();
+  return items.map((x) => {
+    if (x.status === "online") lastSeen.set(x.id, now);
+    const node = getNode(x.id);
+    const maintenance = !!node?.maintenanceUntil && new Date(node.maintenanceUntil).getTime() > now;
+    const hostStopped = !!opts.hostOf && opts.hostState?.get(opts.hostOf(x) ?? "") === "stopped";
+    const expectedStopped = isExpectedStopped(x.id, now) || hostStopped;
+    const st = deriveState({ status: x.status, reasonCode: x.reasonCode, reason: x.unavailableReason, expectedStopped, maintenance, dataAgeMs: x.dataAge });
+    const seen = lastSeen.get(x.id);
+    return { ...x, state: st.state, stateReason: hostStopped && st.state === "stopped" ? "Hôte arrêté volontairement" : st.stateReason, lastSeenAt: seen ? new Date(seen).toISOString() : null, expected: node?.expected ?? "running" };
+  });
+}
+
 export async function refreshSnapshot(): Promise<Snapshot> {
   // listContainers() never throws - a failed fetch is signaled via
   // dockerLastError(), not an exception - so a failed tick is detected
@@ -311,14 +339,19 @@ export async function refreshSnapshot(): Promise<Snapshot> {
   if (!fetchFailed) {
     lastGoodContainers = fetched;
     lastGoodContainersAt = Date.now();
+    // New containers become PROPOSALS in the topology (validated by an administrator); a container that disappears is never deleted.
+    if (fetched.length) { try { reconcileDiscovery(containerCandidates(fetched, dockerHostId())); } catch { /* discovery must never break monitoring */ } }
   }
 
   dockerFailTicks = fetchFailed ? dockerFailTicks + 1 : 0;
-  const hosts = confirmHostStatuses(
-    await Promise.all(HOSTS.map(async (h) => ({ ...(await buildHostStatus(h, containers)), promInstance: promInstanceFor(h) })))
+  const rawHosts = confirmHostStatuses(
+    await Promise.all(activeHostDefs().map(async (h) => ({ ...(await buildHostStatus(h, containers)), promInstance: promInstanceFor(h) })))
   );
-  const services = inheritHostState(SERVICES.map((s) => buildServiceStatus(s, containers)), hosts);
+  const hosts = applyStates(rawHosts);
+  const hostState = new Map(hosts.map((h) => [h.id, h.state as string]));
+  const services = applyStates(inheritHostState(activeServiceDefs().map((s) => buildServiceStatus(s, containers)), rawHosts), { hostOf: (x) => (x as ServiceStatus).hostId, hostState });
 
+  // A voluntarily stopped resource (or one in maintenance) is not an incident: no alert, no automation.
   reconcileAlerts(hosts, services);
 
   snapshot = {

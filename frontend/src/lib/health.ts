@@ -1,4 +1,4 @@
-import type { Status } from "../api/types";
+import type { ResourceState, Status } from "../api/types";
 
 // Overall technical health shown by the Cockpit. Hard rule: "all good" is only ever returned when there is at least one
 // resource, every one of them is online, nothing is stale and there is no alert. Missing, unauthorised or unknown data is
@@ -18,11 +18,12 @@ export interface OverallHealth {
   status: Status;
   label: string;
   reason: string | null; // always visible when not healthy
+  note?: string;         // information that does not change the verdict (e.g. voluntarily stopped resources)
 }
 
 export interface HealthInput {
-  hosts: { status: Status }[];
-  services: { status: Status }[];
+  hosts: { status: Status; state?: ResourceState }[];
+  services: { status: Status; state?: ResourceState }[];
   criticalAlerts: number;
   warnings: number;
   fetchError?: boolean;          // hosts/services/containers request failed
@@ -50,17 +51,26 @@ export function overallHealth(i: HealthInput): OverallHealth {
       return { kind: "stale", status: "unknown", label: "DONNÉES ANCIENNES", reason: `Dernière collecte il y a ${Math.round(age / 1000)} s.` };
     }
   }
-  const down = all.filter((r) => r.status === "offline").length;
+  // Effective state: the server's presented state when available, else derived from the status (older servers).
+  const st = (r: { status: Status; state?: ResourceState }): ResourceState =>
+    r.state ?? (r.status === "online" ? "operational" : r.status === "offline" ? "down" : r.status === "unknown" ? "unknown" : "degraded");
+  const stopped = all.filter((r) => st(r) === "stopped").length;
+  const active = all.filter((r) => st(r) !== "stopped");
+  const note = stopped > 0 ? `${stopped} élément(s) arrêté(s) volontairement.` : undefined;
+  if (active.length === 0) {
+    return { kind: "incomplete", status: "unknown", label: "DONNÉES INCOMPLÈTES", reason: "Tous les éléments sont arrêtés volontairement : aucun état en direct.", note };
+  }
+  const down = active.filter((r) => st(r) === "down").length;
   if (i.criticalAlerts > 0 || down > 0) {
-    return { kind: "attention", status: "offline", label: "ATTENTION REQUISE", reason: down > 0 ? `${down} élément(s) en panne.` : `${i.criticalAlerts} alerte(s) critique(s).` };
+    return { kind: "attention", status: "offline", label: "ATTENTION REQUISE", reason: down > 0 ? `${down} élément(s) en panne.` : `${i.criticalAlerts} alerte(s) critique(s).`, note };
   }
-  const degraded = all.filter((r) => r.status === "degraded" || r.status === "warning").length;
+  const degraded = active.filter((r) => st(r) === "degraded").length;
   if (i.warnings > 0 || degraded > 0) {
-    return { kind: "degraded", status: "warning", label: "DÉGRADÉ", reason: degraded > 0 ? `${degraded} élément(s) dégradé(s).` : `${i.warnings} avertissement(s).` };
+    return { kind: "degraded", status: "warning", label: "DÉGRADÉ", reason: degraded > 0 ? `${degraded} élément(s) dégradé(s).` : `${i.warnings} avertissement(s).`, note };
   }
-  const unknown = all.filter((r) => r.status === "unknown").length;
+  const unknown = active.filter((r) => ["unknown", "unavailable", "not_configured", "stale"].includes(st(r))).length;
   if (unknown > 0) {
-    return { kind: "incomplete", status: "unknown", label: "DONNÉES INCOMPLÈTES", reason: `${unknown} sur ${all.length} sans état connu (intégration non configurée, indisponible ou non remontée).` };
+    return { kind: "incomplete", status: "unknown", label: "DONNÉES INCOMPLÈTES", reason: `${unknown} sur ${active.length} sans état fiable (non configuré, indisponible, inconnu ou ancien).`, note };
   }
-  return { kind: "healthy", status: "online", label: "TOUT VA BIEN", reason: null };
+  return { kind: "healthy", status: "online", label: "TOUT VA BIEN", reason: null, note };
 }

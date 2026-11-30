@@ -17,6 +17,10 @@ declare global {
 }
 
 export type Status = "online" | "degraded" | "warning" | "offline" | "unknown";
+// WHY a resource has no usable value (set where the status is built, never guessed from a message).
+export type ReasonCode = "not_configured" | "unreachable" | "no_data" | "unconfirmed";
+// Presented state of a resource (computed server-side, after authorization filtering).
+export type ResourceState = "operational" | "degraded" | "down" | "stopped" | "unavailable" | "unknown" | "not_configured" | "stale";
 
 export interface HostStatus {
   id: string;
@@ -32,6 +36,11 @@ export interface HostStatus {
   uptimeSeconds?: number;
   dataAge?: number; // ms since last successful sync, if stale
   unavailableReason?: string;
+  reasonCode?: ReasonCode;
+  state?: ResourceState;      // presented state (see engines/health/resourceState.ts)
+  stateReason?: string;
+  lastSeenAt?: string | null; // last time the resource was seen online
+  expected?: "running" | "stopped";
 }
 
 export interface ServiceStatus {
@@ -48,6 +57,11 @@ export interface ServiceStatus {
   externalUrl?: string;
   containerName?: string;
   unavailableReason?: string;
+  reasonCode?: ReasonCode;
+  state?: ResourceState;      // presented state (see engines/health/resourceState.ts)
+  stateReason?: string;
+  lastSeenAt?: string | null; // last time the resource was seen online
+  expected?: "running" | "stopped";
 }
 
 export interface ContainerInfo {

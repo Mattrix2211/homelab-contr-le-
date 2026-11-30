@@ -171,6 +171,7 @@ export function Cockpit() {
           <SummaryStat label="Avertissements" value={warnings} tone={warnings > 0 ? "warn" : "muted"} />
         </div>
         {overall.reason && <div role="status" className="summary__reason">{overall.reason}</div>}
+        {overall.note && <div className="summary__reason" style={{ borderTop: overall.reason ? "none" : undefined, marginTop: overall.reason ? 4 : undefined }}>{overall.note}</div>}
       </div>
 
       {alerts.length > 0 && (

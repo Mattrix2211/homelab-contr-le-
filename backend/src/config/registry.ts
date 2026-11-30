@@ -4,7 +4,7 @@
 // integration is live. Runtime status is always layered on top of this by
 // the monitoring engine - nothing here is a live value.
 
-export type HostId = "rpi" | "m83" | "m710q";
+export type HostId = string; // was a closed union: hosts are now dynamic (infra_nodes); the registry only seeds the topology
 
 export interface HostDef {
   id: HostId;

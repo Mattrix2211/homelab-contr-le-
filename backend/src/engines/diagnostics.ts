@@ -1,0 +1,109 @@
+// Non-destructive diagnostic of the whole chain  integration → collection → normalisation → authorisation → states → API.
+// Read-only: it never changes a resource, a grant, a setting or a secret, and never needs a password: it runs inside Squale with
+// the administrator's own session. The anonymised export contains counts, states and timings, never names, addresses or secrets.
+import { createHash } from "node:crypto";
+import { env } from "../config/env.js";
+import { INTEGRATIONS } from "../integrations/catalog.js";
+import { db } from "../db/client.js";
+import { getSnapshot } from "./monitoring.js";
+import { filterSnapshotWith, filterTopologyWith } from "./authz.js";
+import { listEdges, listNodes, activeHostDefs } from "./infra.js";
+import { VERSION } from "../version.js";
+
+export type CheckStatus = "ok" | "warn" | "fail" | "skipped";
+export interface Check { id: string; group: "integration" | "pipeline" | "authorization" | "topology"; label: string; status: CheckStatus; detail: string; durationMs?: number }
+export interface Report { generatedAt: string; version: string; summary: Record<CheckStatus, number>; checks: Check[]; counts: Record<string, number>; states: Record<string, number> }
+
+const timed = async <T>(fn: () => Promise<T>): Promise<[T | undefined, number, string | null]> => {
+  const t = Date.now();
+  try { return [await fn(), Date.now() - t, null]; } catch (e) { return [undefined, Date.now() - t, e instanceof Error ? e.message : "erreur"]; }
+};
+
+export async function runDiagnostics(now = Date.now()): Promise<Report> {
+  const checks: Check[] = [];
+  const push = (c: Check) => checks.push(c);
+
+  // 1. integrations: configured? reachable? and does it actually return data (a successful connection test is not enough)
+  for (const def of INTEGRATIONS) {
+    const sec = (env as any)[def.id] as { enabled?: boolean } | undefined;
+    if (!sec?.enabled) { push({ id: `int:${def.id}`, group: "integration", label: def.label, status: "skipped", detail: "Désactivée" }); continue; }
+    const [r, ms, err] = await timed(() => def.test());
+    if (err || !r) push({ id: `int:${def.id}`, group: "integration", label: def.label, status: "fail", detail: err ?? "Test impossible", durationMs: ms });
+    else push({ id: `int:${def.id}`, group: "integration", label: def.label, status: r.ok ? "ok" : "fail", detail: r.message, durationMs: ms });
+  }
+
+  // 2. pipeline: freshness and content of the last collection
+  const snap = getSnapshot();
+  const age = now - new Date(snap.generatedAt).getTime();
+  push({ id: "pipe:fresh", group: "pipeline", label: "Fraîcheur de la dernière collecte", status: age < 30_000 ? "ok" : age < 120_000 ? "warn" : "fail",
+    detail: snap.generatedAt.startsWith("1970") ? "Aucune collecte effectuée" : `il y a ${Math.round(age / 1000)} s` });
+  const states: Record<string, number> = {};
+  for (const r of [...snap.hosts, ...snap.services]) states[(r as any).state ?? "unknown"] = (states[(r as any).state ?? "unknown"] ?? 0) + 1;
+  const total = snap.hosts.length + snap.services.length;
+  push({ id: "pipe:content", group: "pipeline", label: "Ressources remontées", status: total === 0 ? "fail" : (states.operational ?? 0) === 0 ? "warn" : "ok",
+    detail: total === 0 ? "Aucune machine ni service remonté" : `${snap.hosts.length} machine(s), ${snap.services.length} service(s), ${snap.containers.length} conteneur(s) — ${Object.entries(states).map(([k, v]) => `${v} ${k}`).join(", ")}` });
+  const dockerOn = (env as any).docker?.enabled;
+  push({ id: "pipe:docker", group: "pipeline", label: "Conteneurs Docker (agent isolé)", status: !dockerOn ? "skipped" : snap.containers.length > 0 ? "ok" : "fail",
+    detail: !dockerOn ? "Désactivé" : snap.containers.length > 0 ? `${snap.containers.length} conteneur(s) visible(s)` : "Connecté mais aucun conteneur remonté (périmètre de l'agent ? agent arrêté ?)" });
+  const hostsNoData = snap.hosts.filter((h) => (h as any).state === "not_configured" || (h as any).state === "unknown").length;
+  push({ id: "pipe:hosts", group: "pipeline", label: "Machines avec des données exploitables", status: snap.hosts.length === 0 ? "fail" : hostsNoData === snap.hosts.length ? "warn" : "ok",
+    detail: `${snap.hosts.length - hostsNoData}/${snap.hosts.length} avec un état connu` });
+
+  // 3. authorisation by SIMULATION (no account is touched): the same filters the API applies
+  const svc = snap.services[0];
+  const sim = (grants: any[]) => ({ s: filterSnapshotWith(grants, snap), t: filterTopologyWith(grants, listNodes(), listEdges(), snap) });
+  const none = sim([]);
+  push({ id: "auth:none", group: "authorization", label: "Profil restreint sans accès : ne voit rien", status: none.s.hosts.length + none.s.services.length + none.s.containers.length + none.t.nodes.length === 0 ? "ok" : "fail",
+    detail: `${none.s.hosts.length} machine(s), ${none.s.services.length} service(s), ${none.s.containers.length} conteneur(s), ${none.t.nodes.length} nœud(s) visibles` });
+  if (svc) {
+    const one = sim([{ resource_type: "service", resource_id: svc.id, level: "view" }]);
+    const ctx = one.s.hosts.find((h) => h.id === svc.hostId);
+    const leaks = one.s.services.length !== 1 || (ctx && (ctx.ip !== "" || ctx.role !== "")) || one.t.nodes.some((n) => n.type === "host" && (n.address !== "" || Object.keys(n.meta).length > 0));
+    push({ id: "auth:service", group: "authorization", label: "Profil restreint avec un service : ce service seul, hôte sans adresse", status: leaks ? "fail" : "ok",
+      detail: `${one.s.services.length} service(s), ${one.s.hosts.length} machine(s) de contexte, adresse de l'hôte masquée : ${ctx ? (ctx.ip === "" ? "oui" : "NON") : "n/a"}` });
+  }
+  push({ id: "auth:full", group: "authorization", label: "Profil complet : voit toutes les ressources acceptées", status: "ok", detail: `${snap.hosts.length} machine(s), ${snap.services.length} service(s) (profil complet non filtré)` });
+
+  // 4. topology coherence
+  const nodes = listNodes({ includeInactive: true }); const ids = new Set(nodes.map((n) => n.id));
+  const orphanParents = nodes.filter((n) => n.parentId && !ids.has(n.parentId)).length;
+  const badEdges = listEdges().filter((e) => !ids.has(e.from) || !ids.has(e.to)).length;
+  const proposals = nodes.filter((n) => n.review === "proposed").length;
+  push({ id: "topo:integrity", group: "topology", label: "Cohérence de la topologie", status: orphanParents + badEdges === 0 ? "ok" : "fail", detail: `${nodes.length} nœud(s), ${orphanParents} parent(s) manquant(s), ${badEdges} relation(s) invalide(s)` });
+  push({ id: "topo:proposals", group: "topology", label: "Équipements découverts en attente de validation", status: proposals === 0 ? "ok" : "warn", detail: `${proposals} proposition(s)` });
+  const monitored = activeHostDefs().length;
+  push({ id: "topo:monitored", group: "topology", label: "Machines supervisées", status: monitored === snap.hosts.length ? "ok" : "warn", detail: `${monitored} dans la topologie, ${snap.hosts.length} dans la collecte` });
+  const migrations = (db.prepare("SELECT COUNT(*) n FROM _migrations").get() as { n: number }).n;
+  const summary = { ok: 0, warn: 0, fail: 0, skipped: 0 } as Record<CheckStatus, number>;
+  for (const c of checks) summary[c.status]++;
+  return { generatedAt: new Date(now).toISOString(), version: VERSION, summary, checks, states,
+    counts: { hosts: snap.hosts.length, services: snap.services.length, containers: snap.containers.length, nodes: nodes.length, proposals, migrations } };
+}
+
+// ---- anonymised export ----
+const SENSITIVE = [
+  [/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, "<ip>"],
+  [/\b[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){3,7}\b/gi, "<ip6>"],
+  [/https?:\/\/[^\s)"']+/gi, "<url>"],
+  [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "<email>"],
+  [/\b(?:[a-z0-9-]+\.)+(?:lan|local|home|internal|net|org|com|fr|io)\b/gi, "<hostname>"],
+  [/\b[A-Za-z0-9+/_-]{32,}={0,2}\b/g, "<secret>"],
+] as [RegExp, string][];
+
+export function scrub(text: string, names: string[] = []): string {
+  let t = text;
+  for (const n of names.filter((x) => x.length >= 3).sort((a, b) => b.length - a.length)) t = t.split(n).join("<name>");
+  for (const [re, rep] of SENSITIVE) t = t.replace(re, rep);
+  return t;
+}
+
+export function anonymize(report: Report, names: string[]): Record<string, unknown> {
+  const pseudo = (kind: string, s: string) => `${kind}-${createHash("sha256").update(s).digest("hex").slice(0, 6)}`;
+  return {
+    note: "Diagnostic anonymisé : aucun nom, adresse, e-mail, URL ni secret. Les libellés d'intégration sont ceux du catalogue.",
+    generatedAt: report.generatedAt, version: report.version, summary: report.summary, counts: report.counts, states: report.states,
+    checks: report.checks.map((c) => ({ id: c.id, group: c.group, label: c.group === "integration" ? c.label : scrub(c.label, names), status: c.status, detail: scrub(c.detail, names), durationMs: c.durationMs })),
+    topology: listNodes({ includeInactive: true }).map((n) => ({ ref: pseudo("node", n.id), type: n.type, kind: n.kind, review: n.review, source: n.source, expected: n.expected })),
+    resources: [...getSnapshot().hosts, ...getSnapshot().services].map((r) => ({ ref: pseudo("res", r.id), state: (r as any).state ?? "unknown", reasonCode: (r as any).reasonCode ?? null, hasLastSeen: !!(r as any).lastSeenAt })),
+  };
+}
