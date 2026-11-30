@@ -9,12 +9,14 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
+      kind: { description: "standard (full archive) or b302 (before/after design-system archive)", default: "standard", required: false }
+      before_rev: { description: "Reference revision for the b302 comparison", default: "3ae104c", required: false }
       label: { description: "Archive label", default: "ci", required: false }
 permissions:
   contents: read
 jobs:
   archive:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[recette]')
+    if: (github.event_name == 'workflow_dispatch' && inputs.kind != 'b302') || startsWith(github.ref, 'refs/tags/') || (contains(github.event.head_commit.message, '[recette]') && !contains(github.event.head_commit.message, '[recette-b302]'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -45,4 +47,43 @@ jobs:
           path: |
             recette-out/*.zip
             recette-out/*.sha256
+          retention-days: 30
+
+  archive-b302:
+    # B3-02 closing archive: every page / modal / state, BEFORE (reference revision) and AFTER (this commit), side-by-side comparisons,
+    # manifest, index, coverage report, SHA-256. Triggered by a pushed commit message containing [recette-b302], or manually (kind = b302).
+    if: (github.event_name == 'workflow_dispatch' && inputs.kind == 'b302') || contains(github.event.head_commit.message, '[recette-b302]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+            finance-worker/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: npm ci --prefix finance-worker
+      - run: sudo apt-get update && sudo apt-get install -y imagemagick zip
+      - run: npx playwright install --with-deps chromium
+      - name: Build the before/after archive
+        run: |
+          export CHROMIUM_PATH="$(node -e "console.log(require('playwright').chromium.executablePath())")"
+          scripts/recette/build-archive-b302.sh "${{ inputs.before_rev || '3ae104c' }}"
+      - name: Show checksum
+        run: cat recette-out/*.sha256 && ls -la recette-out/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: squale-recette-visuelle-b302
+          path: |
+            recette-out/Squale-B3-02-recette-visuelle-*.zip
+            recette-out/Squale-B3-02-recette-visuelle-*.zip.sha256
           retention-days: 30

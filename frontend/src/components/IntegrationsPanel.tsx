@@ -1,3 +1,5 @@
+import { Modal } from "./Modal";
+import { Switch } from "../ds";
 import { InfoButton } from "./InfoButton";
 import { useState } from "react";
 import { useIntegrationSettings, useRotateSecrets, useSaveIntegration, useTestIntegration } from "../api/hooks";
@@ -53,17 +55,16 @@ function IntegrationCard({ item }: { item: IntegrationState }) {
   return (
     <div className="row" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <button className="btn btn--ghost btn--sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          {open ? "▾" : "▸"} {item.label}
-        </button>
+        <strong style={{ fontFamily: "var(--font-display)" }}>{item.label}</strong>
         <StatusBadge status={item.enabled ? status : "unknown"} label={label} />
-        <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center", marginLeft: "auto" }}>
-          <input type="checkbox" checked={item.enabled} onChange={(e) => submit(e.target.checked)} />
-          Activée
-        </label>
+        <span style={{ marginLeft: "auto", display: "flex", gap: 10, alignItems: "center" }}>
+          <button className="btn btn--sm btn--ghost" onClick={() => setOpen(true)} aria-haspopup="dialog">Configurer</button>
+          <Switch checked={item.enabled} onChange={(v) => submit(v)} label={`${item.enabled ? "Désactiver" : "Activer"} ${item.label}`} />
+        </span>
       </div>
       {item.lastTest?.message && <div className="text-tertiary" style={{ fontSize: 12 }}>{item.lastTest.message}</div>}
       {open && (
+        <Modal title={`Configurer ${item.label}`} wide onClose={() => setOpen(false)}>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -118,6 +119,7 @@ function IntegrationCard({ item }: { item: IntegrationState }) {
             </button>
           </div>
         </form>
+        </Modal>
       )}
     </div>
   );
