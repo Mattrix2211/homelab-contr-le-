@@ -1,0 +1,47 @@
+// Widget catalogue (server side): which types exist, their settings schema and the access they require.
+// The frontend registry (frontend/src/dashboard/registry.ts) mirrors the ids; unknown ids are rejected at save time.
+import { z } from "zod";
+import type { Target } from "./model.js";
+
+export type ModuleNeed = { module: string; level: "read" | "write" };
+export type TechNeed = "none" | "any" | "full";   // 'any' = full scope OR at least one granted resource; 'full' = full technical scope only
+
+export interface WidgetCatalogEntry {
+  type: string;
+  title: string;
+  category: "foyer" | "finances" | "homelab" | "organisation" | "outils";
+  targets: Target[];
+  needs: { module?: ModuleNeed; tech: TechNeed };
+  /** settings keys that hold resource ids: each id is re-checked against the user's CURRENT access on save and on read */
+  resources: { key: string; kind: "host" | "service" }[];
+  settings: z.ZodType<Record<string, unknown>>;
+  defaultFormat: "compact" | "standard" | "detail";
+  empty: "show" | "reduce" | "hide";
+  /** legacy ids (user_preferences.home_layout) mapped to this type by the lazy migration */
+  legacyHomeId?: string;
+}
+
+const none = z.object({}).strict();
+const variant = z.enum(["number", "gauge", "bars", "sparkline", "list", "table", "chart"]);
+const rid = z.string().min(1).max(64);
+
+export const CATALOG: WidgetCatalogEntry[] = [
+  { type: "alerts", title: "Alertes", category: "homelab", targets: ["home", "homelab"], needs: { tech: "any" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce", legacyHomeId: "alerts" },
+  { type: "tasks", title: "Tâches", category: "organisation", targets: ["home"], needs: { module: { module: "organization", level: "read" }, tech: "none" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "show", legacyHomeId: "tasks" },
+  { type: "calendar", title: "Calendrier", category: "organisation", targets: ["home"], needs: { module: { module: "organization", level: "read" }, tech: "none" }, resources: [], settings: none, defaultFormat: "standard", empty: "show", legacyHomeId: "calendar" },
+  { type: "finance-summary", title: "Finances", category: "finances", targets: ["home"], needs: { module: { module: "finance", level: "read" }, tech: "none" }, resources: [], settings: z.object({ variant: z.enum(["number", "gauge", "bars"]).optional() }).strict(), defaultFormat: "standard", empty: "show", legacyHomeId: "finance" },
+  { type: "finance-upcoming", title: "Échéances à venir", category: "finances", targets: ["home"], needs: { module: { module: "finance", level: "read" }, tech: "none" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce", legacyHomeId: "upcoming" },
+  { type: "host-metrics", title: "Machine", category: "homelab", targets: ["home", "homelab"], needs: { tech: "any" }, resources: [{ key: "hostId", kind: "host" }], settings: z.object({ hostId: rid.optional(), variant: variant.optional() }).strict(), defaultFormat: "standard", empty: "show" },
+  { type: "critical-services", title: "Services critiques", category: "homelab", targets: ["home", "homelab"], needs: { tech: "any" }, resources: [], settings: z.object({ onlyProblems: z.boolean().optional() }).strict(), defaultFormat: "standard", empty: "reduce" },
+  { type: "quick-actions", title: "Actions rapides", category: "outils", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "standard", empty: "hide" },
+  { type: "homelab-summary", title: "Homelab", category: "homelab", targets: ["home"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "compact", empty: "show", legacyHomeId: "homelab" },
+  { type: "household", title: "Foyer", category: "foyer", targets: ["home"], needs: { tech: "none" }, resources: [], settings: none, defaultFormat: "compact", empty: "show", legacyHomeId: "household" },
+  { type: "shortcuts", title: "Raccourcis", category: "outils", targets: ["home"], needs: { tech: "none" }, resources: [], settings: none, defaultFormat: "compact", empty: "show", legacyHomeId: "shortcuts" },
+  // composite sections of the legacy Cockpit (ported on the engine in B3-03d); never offered on the Home
+  { type: "cockpit-quick-actions", title: "Actions rapides", category: "homelab", targets: ["homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "detail", empty: "hide" },
+  { type: "cockpit-machines", title: "Machines", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "detail", empty: "show" },
+  { type: "cockpit-services", title: "Services", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "detail", empty: "show" },
+  { type: "cockpit-resources", title: "Ressources", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "detail", empty: "show" },
+];
+
+export const catalogEntry = (type: string) => CATALOG.find((c) => c.type === type);

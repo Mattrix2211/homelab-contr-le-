@@ -46,6 +46,7 @@ import { foodBatchRouter } from "./routes/foodBatch.js";
 import { flowsRouter } from "./routes/flows.js";
 import { assetsRouter } from "./routes/assets.js";
 import { integrationsRouter } from "./routes/integrations.js";
+import { dashboardsRouter } from "./routes/dashboards.js";
 
 export function createApp() {
 const app = express();
@@ -89,6 +90,7 @@ app.use("/api/updates", requireAuth, requireFullTech, updatesRouter);
 app.use("/api/automation-rules", requireAuth, requireFullTech, automationRouter);
 app.use("/api/notification-channels", requireAuth, requireFullTech, notificationsRouter);
 app.use("/api/preferences", requireAuth, preferencesRouter);
+app.use("/api/dashboards", requireAuth, dashboardsRouter);
 app.use("/api/uptime-kuma", requireAuth, requireFullTech, uptimeKumaRouter);
 app.use("/api/integrations", requireAuth, requireFullTech, integrationsRouter);
 app.use("/api/households", requireAuth, householdsRouter);

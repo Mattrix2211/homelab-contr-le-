@@ -62,6 +62,7 @@ export const usersRepo = {
       db.prepare("DELETE FROM calendar_accounts WHERE space_id IN (SELECT id FROM spaces WHERE kind = 'private' AND owner_user_id = ?)").run(id);
       db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
       db.prepare("DELETE FROM user_preferences WHERE user_id = ?").run(id);
+      db.prepare("DELETE FROM dashboards WHERE user_id = ?").run(id);
       db.prepare("DELETE FROM resource_grants WHERE user_id = ?").run(id);
       // A rule must not outlive the identity that authored it.
       db.prepare("UPDATE automation_rules SET enabled = 0 WHERE created_by = ?").run(id);
@@ -461,5 +462,51 @@ export const grantsRepo = {
       for (const g of grants) ins.run(userId, g.resourceType, g.resourceId, g.level);
     });
     tx();
+  },
+};
+
+export interface DashboardRow {
+  id: string; user_id: string; target: "home" | "homelab"; name: string; position: number; is_default: number;
+  schema_version: number; version: number; config: string; created_at: string; updated_at: string;
+}
+export const dashboardsRepo = {
+  list(userId: string, target?: string): DashboardRow[] {
+    return (target
+      ? db.prepare("SELECT * FROM dashboards WHERE user_id = ? AND target = ? ORDER BY position, created_at").all(userId, target)
+      : db.prepare("SELECT * FROM dashboards WHERE user_id = ? ORDER BY target, position, created_at").all(userId)) as DashboardRow[];
+  },
+  // Always scoped by user: another user's id answers "not found" (404), never 403.
+  get(userId: string, id: string): DashboardRow | undefined {
+    return db.prepare("SELECT * FROM dashboards WHERE id = ? AND user_id = ?").get(id, userId) as DashboardRow | undefined;
+  },
+  countForTarget(userId: string, target: string): number {
+    return (db.prepare("SELECT COUNT(*) n FROM dashboards WHERE user_id = ? AND target = ?").get(userId, target) as { n: number }).n;
+  },
+  countForUser(userId: string): number {
+    return (db.prepare("SELECT COUNT(*) n FROM dashboards WHERE user_id = ?").get(userId) as { n: number }).n;
+  },
+  insert(d: { id: string; userId: string; target: string; name: string; position: number; isDefault: boolean; config: unknown }) {
+    db.prepare("INSERT INTO dashboards (id, user_id, target, name, position, is_default, config) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(d.id, d.userId, d.target, d.name, d.position, d.isDefault ? 1 : 0, JSON.stringify(d.config));
+  },
+  // Optimistic concurrency: returns false when `expected` is no longer the stored version.
+  update(userId: string, id: string, expected: number, p: { name?: string; config?: unknown }): boolean {
+    const r = db.prepare(
+      `UPDATE dashboards SET name = COALESCE(?, name), config = COALESCE(?, config), version = version + 1, updated_at = datetime('now')
+       WHERE id = ? AND user_id = ? AND version = ?`
+    ).run(p.name ?? null, p.config === undefined ? null : JSON.stringify(p.config), id, userId, expected);
+    return r.changes === 1;
+  },
+  setDefault(userId: string, id: string, target: string) {
+    db.transaction(() => {
+      db.prepare("UPDATE dashboards SET is_default = 0 WHERE user_id = ? AND target = ?").run(userId, target);
+      db.prepare("UPDATE dashboards SET is_default = 1 WHERE id = ? AND user_id = ?").run(id, userId);
+    })();
+  },
+  remove(userId: string, id: string) {
+    db.prepare("DELETE FROM dashboards WHERE id = ? AND user_id = ?").run(id, userId);
+  },
+  reorder(userId: string, target: string, ids: string[]) {
+    db.transaction(() => ids.forEach((id, i) => db.prepare("UPDATE dashboards SET position = ? WHERE id = ? AND user_id = ? AND target = ?").run(i, id, userId, target)))();
   },
 };
