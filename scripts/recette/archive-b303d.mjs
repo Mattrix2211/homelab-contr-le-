@@ -78,6 +78,7 @@ ${["cockpit-before", "cockpit-after"].map((n) => `- ${n.endsWith("before") ? "av
 ## Limites
 - Chromium (Playwright) uniquement ; pas d'iOS/Safari réel : les zones de sécurité iOS et le clavier virtuel ne sont qu'émulés (hauteur de fenêtre réduite, \`env(safe-area-inset-*)\`) et **non validés sur appareil**.
 - Données et mesures Homelab **synthétiques** : aucune qualification de l'infrastructure réelle (rien n'a été branché sur le Homelab du PO).
+- **Profils restreints (Carla, lecteur) : les mesures Homelab des captures sont injectées dans le navigateur sans filtrage par profil** — un compte à une seule machine accordée peut donc y voir des compteurs « 2 / 4 machines ». C'est un artefact de recette, pas le comportement du produit : le filtrage serveur (machines, services, conteneurs, alertes) est vérifié par les tests \`tests/dashboards-profiles.test.ts\` et \`tests/authz.test.ts\`, pas par ces captures.
 - « Avant » capturé sur une instance de la révision de référence avec le même jeu de données.
 - Le bandeau « Dernière collecte il y a N s / DONNÉES ANCIENNES » visible sur certaines captures du Cockpit est un artefact de recette (horodatage figé au lancement du script) ; il existe aussi sur l'ancien Cockpit.
 `);
