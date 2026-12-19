@@ -10,7 +10,7 @@
 import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { SHOTS } from "../demo/matrix.mjs";
 
@@ -41,6 +41,12 @@ async function api(method, path, body, session) {
   const t = await r.text(); return { status: r.status, json: t ? JSON.parse(t) : {}, headers: r.headers };
 }
 async function session(p) {
+  const CACHE = process.env.RECETTE_SESSION_CACHE;   // shared with the other recette scripts: the login endpoint is rate limited (10 / 15 min / IP)
+  const cache = CACHE && existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {};
+  if (cache[p.email]) return cache[p.email];
+  const s = await rawSession(p); if (CACHE) writeFileSync(CACHE, JSON.stringify({ ...cache, [p.email]: s })); return s;
+}
+async function rawSession(p) {
   const r = await api("POST", "/auth/login", { email: p.email, password: p.password });
   if (r.status !== 200) throw new Error(`login ${p.email} -> ${r.status}`);
   return { cookie: r.headers.get("set-cookie").split(";")[0], csrf: r.json.csrfToken };

@@ -1,12 +1,20 @@
 // Shared helpers for the B3-03 recette scripts (API login, users, browser contexts). Synthetic data only.
 import { chromium } from "playwright-core";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 export const BASE = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 export const ADMIN = { email: process.env.ADMIN_EMAIL ?? "admin@example.invalid", password: process.env.ADMIN_PASSWORD ?? "admin-pass-123" };
 export async function api(method, path, body, s) {
   const r = await fetch(BASE + "/api" + path, { method, headers: { "content-type": "application/json", ...(s ? { cookie: s.cookie, "x-csrf-token": s.csrf } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const t = await r.text(); return { status: r.status, json: t ? JSON.parse(t) : {}, headers: r.headers };
 }
+// The login endpoint is rate limited (10 / 15 min / IP, on purpose): sessions are cached for the lifetime of the recette instance.
+const CACHE = process.env.RECETTE_SESSION_CACHE;
 export async function login(p) {
+  const cache = CACHE && existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {};
+  if (cache[p.email]) return cache[p.email];
+  const s = await rawLogin(p); if (CACHE) writeFileSync(CACHE, JSON.stringify({ ...cache, [p.email]: s })); return s;
+}
+async function rawLogin(p) {
   const r = await api("POST", "/auth/login", { email: p.email, password: p.password });
   if (r.status !== 200) throw new Error(`login ${p.email} -> ${r.status}`);
   return { cookie: r.headers.get("set-cookie").split(";")[0], csrf: r.json.csrfToken };
