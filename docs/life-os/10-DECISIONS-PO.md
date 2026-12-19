@@ -66,3 +66,9 @@ Le PO conserve la décision finale. **Arrêt obligatoire** : aucun développemen
 
 ## Questions ouvertes [M]
 Existence d'un dépôt/branche supplémentaire hébergeant B3 non lu ; RAM/stockage du serveur ; version et mode d'exécution du MCP Garmin ; confirmation que le maillage est bien une FREMM et son auteur (non démontré) ; performances GPU/mobile de la vue 3D (non mesurées) ; approbation éventuelle du programme développeur Garmin ; avis sur la création d'un module Abonnements & contrats avant le Life OS.
+
+## 11 — Revue du point de contrôle B3-03c / SLO-01 / SLO-03 (2026-12-19)
+- B3-03a et B3-03b : avis favorable. B3-03c : validation graphique en attente de la revue de l'archive v2.
+- SLO-01 : toute écriture d'agent exige une approbation humaine (V1) ; approbation à usage unique consommée atomiquement avant tout effet ; liée à l'action exacte ; aucune route/écran/appel IA. Voir `14-SLO-01-FONDATIONS-SECURITE.md`.
+- SLO-03 : protocole et pondération acceptés comme base ; **budget API 0 €** ; étape 1 à fournisseurs simulés, étape 2 à modèles locaux après stabilité du PC de jeu ; plafonds 10 € / 2 € en attente d'arbitrage ; aucune installation sur l'infrastructure réelle ; aucune exécution de moteur externe avant validation de l'isolation et du matériel.
+- B3-03d (Cockpit) : prochaine priorité **après** validation graphique ; non commencé.
