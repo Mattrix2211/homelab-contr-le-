@@ -505,12 +505,12 @@ button {
 .btn:hover { border-color: var(--color-signal); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn--primary {
-  background: var(--color-signal);
-  border-color: var(--color-signal);
-  color: var(--color-on-accent);
+  background: var(--btn-primary-bg, var(--color-signal));
+  border-color: var(--btn-primary-bg, var(--color-signal));
+  color: var(--btn-primary-fg, var(--color-on-accent));
   font-weight: 600;
 }
-.btn--primary:hover { background: var(--color-wake); border-color: var(--color-wake); }
+.btn--primary:hover { background: var(--btn-primary-hover, var(--color-wake)); border-color: var(--btn-primary-hover, var(--color-wake)); }
 .btn--danger {
   background: transparent;
   border-color: var(--color-red);

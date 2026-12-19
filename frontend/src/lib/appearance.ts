@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
+import { primaryButtonColors } from "./contrast";
 
 export type ThemeChoice = "system" | "light" | "dark";
 export interface Appearance {
@@ -48,7 +49,9 @@ export function applyAppearance(a: Appearance) {
   root.setAttribute("data-theme", resolveTheme(a.theme));
   root.setAttribute("data-density", a.density);
   root.style.setProperty("--accent", a.accent);
-  root.style.setProperty("--color-on-accent", onAccent(a.accent)); // readable text on accent buttons whatever the chosen accent
+  root.style.setProperty("--color-on-accent", onAccent(a.accent)); // readable text on accent surfaces (switch, today cell…) whatever the chosen accent
+  const pb = primaryButtonColors(a.accent);                           // shared primary button: AA contrast at rest/hover for any accent, both themes
+  root.style.setProperty("--btn-primary-bg", pb.bg); root.style.setProperty("--btn-primary-hover", pb.hover); root.style.setProperty("--btn-primary-fg", pb.fg);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme: a.theme, accent: a.accent, density: a.density }));
   } catch {
