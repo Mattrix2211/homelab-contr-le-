@@ -26,4 +26,11 @@ describe('topology layout', () => {
     for (const s of ['unknown', 'stopped', 'maintenance', 'not_configured']) expect(nodeTone(n('x', 'host', null, s))).toBe('muted');
     expect(nodeTone(n('x', 'host', null, 'operational'))).toBe('ok'); expect(hasProblem(n('x', 'host', null, 'down'))).toBe(true);
   });
+  it('a voluntary stop is not a problem and a proposal carries no health verdict', () => {
+    const base: any = { id: 'x', name: 'x', type: 'host', kind: 'standalone', review: 'accepted', parentId: null, live: { status: 'offline', state: 'stopped' } };
+    expect(hasProblem(base)).toBe(false);
+    expect(hasProblem({ ...base, live: { status: 'offline', state: 'down' } })).toBe(true);
+    expect(hasProblem({ ...base, review: 'proposed', live: { status: 'offline', state: 'down' } })).toBe(false);
+    expect(nodeTone({ ...base, review: 'proposed', live: { status: 'online', state: 'operational' } })).toBe('muted');
+  });
 });

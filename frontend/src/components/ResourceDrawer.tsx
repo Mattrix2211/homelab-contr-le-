@@ -1,11 +1,12 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import type { Status } from "../api/types";
-import { StatusBadge } from "./StatusBadge";
+import type { ResourceState, Status } from "../api/types";
+import { StateBadge, StatusBadge } from "./StatusBadge";
 import { useEscapeKey } from "../lib/useEscapeKey";
 
 export function ResourceDrawer({
   title,
   status,
+  state,
   subtitle,
   onClose,
   children,
@@ -13,6 +14,7 @@ export function ResourceDrawer({
 }: {
   title: string;
   status?: Status;
+  state?: ResourceState;   // presented state (voluntary stop, stale…) wins over the raw status
   subtitle?: string;
   onClose: () => void;
   children?: ReactNode;
@@ -42,7 +44,7 @@ export function ResourceDrawer({
             {subtitle && <div className="text-tertiary" style={{ fontSize: 12, marginTop: 4 }}>{subtitle}</div>}
             {status && (
               <div style={{ marginTop: 8 }}>
-                <StatusBadge status={status} />
+                {state ? <StateBadge state={state} status={status} /> : <StatusBadge status={status} />}
               </div>
             )}
           </div>

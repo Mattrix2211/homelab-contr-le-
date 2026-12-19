@@ -30,8 +30,9 @@ const KIND_RANK: Record<string, number> = { proxmox: 0, truenas: 1, standalone: 
 const rank = (n: InfraNode) => KIND_RANK[n.kind] ?? (n.type === "host" ? 2 : n.type === "device" ? 4 : 7);
 
 export const PROBLEM_STATES: ResourceState[] = ["down", "unavailable", "degraded", "stale"];
-export const hasProblem = (n: InfraNode) => PROBLEM_STATES.includes(n.live.state as ResourceState) || n.live.status === "offline" || n.live.status === "degraded";
+export const hasProblem = (n: InfraNode) => n.review !== "proposed" && (PROBLEM_STATES.includes(n.live.state as ResourceState) || (n.live.status === "offline" && n.live.state !== "stopped" && n.live.state !== "maintenance") || n.live.status === "degraded");
 const toneOf = (n: InfraNode): "ok" | "warn" | "crit" | "muted" => {
+  if (n.review === "proposed") return "muted";   // a proposal is not validated yet: it carries no health verdict
   const s = n.live.state;
   if (s === "down") return "crit";
   if (s === "degraded" || s === "unavailable" || s === "stale") return "warn";

@@ -6,7 +6,7 @@ import { StateBadge } from "./StatusBadge";
 export function HostCard({ host, onClick }: { host: HostStatus; onClick?: () => void }) {
   const display = useDisplaySettings();
   return (
-    <div className={`card card--interactive card--status-${host.status}`} onClick={onClick}>
+    <div className={`card card--interactive card--status-${host.state === "stopped" || host.state === "maintenance" ? "unknown" : host.status}`} onClick={onClick}>
       <div className="host-card__header">
         <div>
           <div className="host-card__name">{host.name}</div>

@@ -1,0 +1,75 @@
+// Recette-only entry point (B3-05): the REAL backend (routes, authentication, authorisation filtering, WebSocket, database, events) over a SYNTHETIC
+// realistic Homelab. The topology is seeded in the real infra_nodes/infra_edges tables, discovery runs for real (proposals, Compose stacks),
+// the Proxmox API, the Docker agent and Prometheus are SIMULATED by local HTTP servers answering the real integrations' requests (so /infra/:id/series,
+// /containers/summary|usage|:id/detail and /proxmox/overview run their real code). Only the monitoring poll loop is replaced by buildWorld().
+// Scenario switch (no restart):  curl http://127.0.0.1:4090/scenario/<functional|degraded|hypervisor-outage|nas-down|stale|connection-errors>
+// RECETTE_INFRA=empty boots an EMPTY installation (no resource, nothing discovered).
+import http from "node:http";
+import { env } from "../../backend/src/config/env.js";
+import { runMigrations, db } from "../../backend/src/db/client.js";
+import { seedAdmin } from "../../backend/src/db/seed.js";
+import { getSnapshot, raiseAlert, setAlertListener } from "../../backend/src/engines/monitoring.js";
+import { createSnapshotBroadcaster } from "../../backend/src/ws/index.js";
+import { ensureDefaultHousehold } from "../../backend/src/engines/households.js";
+import { applyAllIntegrationSettings } from "../../backend/src/integrations/settings.js";
+import { createApp } from "../../backend/src/app.js";
+import { eventsRepo } from "../../backend/src/db/repo.js";
+import { runDiscovery } from "../../backend/src/routes/infra.js";
+import { agentReply, buildWorld, promSeries, proxmoxReply, seedNodes, SCENARIOS, type Scenario, type World } from "./synthetic-infra.js";
+
+const empty = process.env.RECETTE_INFRA === "empty";
+let scenario: Scenario = "functional"; let world: World = buildWorld(scenario);
+runMigrations(); applyAllIntegrationSettings(); seedAdmin(); ensureDefaultHousehold();
+const snap: any = getSnapshot();
+
+const hits: Record<string, number> = { proxmox: 0, agent: 0, prometheus: 0 };
+const serve = (port: number, name: string, h: (path: string, q: URLSearchParams) => { code: number; body: unknown }) => http.createServer((req, res) => {
+  const u = new URL(req.url ?? "/", "http://x"); hits[name]++; const r = h(u.pathname, u.searchParams);
+  res.writeHead(r.code, { "content-type": "application/json" }); res.end(JSON.stringify(r.body));
+}).listen(port, "127.0.0.1");
+serve(3110, "proxmox", (p) => proxmoxReply(p, world));
+serve(3111, "agent", (p) => agentReply(p, world));
+serve(3109, "prometheus", (p, q) => {
+  if (world.prom === "down") return { code: 503, body: { status: "error" } };
+  if (p === "/api/v1/query_range") return { code: 200, body: { status: "success", data: { resultType: "matrix", result: [{ metric: {}, values: promSeries(q.get("query") ?? "", Number(q.get("start")), Number(q.get("end")), Number(q.get("step")), world) }] } } };
+  if (p === "/api/v1/query") return { code: 200, body: { status: "success", data: { resultType: "vector", result: [{ metric: {}, value: [Math.floor(Date.now() / 1000), "30"] }] } } };
+  return { code: 404, body: {} };
+});
+
+function seedTopology() {
+  const { nodes, edges } = seedNodes();
+  const ins = db.prepare(`INSERT OR IGNORE INTO infra_nodes (id, type, kind, name, role, address, source, external_ref, review, expected, parent_id, critical, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'accepted', ?, ?, ?, ?)`);
+  const ie = db.prepare("INSERT OR IGNORE INTO infra_edges (id, from_id, to_id, kind) VALUES (?, ?, ?, ?)");
+  db.transaction(() => { for (const n of nodes) ins.run(n.id, n.type, n.kind, n.name, n.role ?? "", n.address ?? "", n.ext ? "discovered" : "manual", n.ext ?? null, n.expected ?? "running", n.parent ?? null, n.critical ? 1 : 0, JSON.stringify(n.meta ?? {})); for (const [f, t, k] of edges) ie.run(`${f}->${k}->${t}`, f, t, k); })();
+}
+
+function apply(sc: Scenario) {
+  scenario = sc; world = buildWorld(sc);
+  if (empty) { Object.assign(snap, { hosts: [], services: [], containers: [], generatedAt: new Date().toISOString() }); return; }
+  Object.assign(snap, { hosts: world.hosts, services: world.services, containers: world.containers, generatedAt: new Date().toISOString() });
+  db.prepare("UPDATE infra_nodes SET expected = ? WHERE id = 'nas'").run(sc === "nas-down" ? "running" : "stopped");
+  db.prepare("UPDATE events SET active = 0, resolved_at = datetime('now') WHERE category = 'alert' AND active = 1").run();
+  for (const a of world.alerts) raiseAlert(a.source, a.severity, a.message);
+}
+setAlertListener(() => {});
+if (!empty) {
+  seedTopology();
+  // a short, realistic activity history (the real event store; alerts come from the scenario)
+  const hist: [string, string, string, string, number][] = [["system", "info", "monitoring", "Sauvegarde Proxmox terminée : docker (LXC 100)", 20], ["action", "info", "svc-dns-filtrant", "Protection DNS réactivée", 7], ["system", "info", "monitoring", "Arrêt volontaire : NAS", 26], ["system", "info", "monitoring", "Mise à jour détectée : 3 images Docker", 40], ["action", "info", "ct:grocy", "Redémarrage de grocy", 52]];
+  for (const [c, s, src, m, hAgo] of hist) { eventsRepo.record({ category: c, severity: s, source: src, message: m, metadata: null } as any); db.prepare("UPDATE events SET created_at = ? WHERE message = ?").run(new Date(Date.now() - hAgo * 3_600_000).toISOString().replace("T", " ").slice(0, 19), m); }
+}
+apply("functional");
+const refresh = () => { Object.assign(snap, { hosts: world.hosts, services: world.services, containers: world.containers, generatedAt: new Date().toISOString() }); return snap; };
+const app = createApp(); const server = http.createServer(app); const bc = createSnapshotBroadcaster(server);
+setInterval(() => { if (!empty) { world = buildWorld(scenario); } bc.broadcast(empty ? snap : refresh()); }, 10_000);
+server.on("listening", async () => {
+  if (!empty) await runDiscovery().then((r) => console.log("[recette] discovery", JSON.stringify(r))).catch((e) => console.log("[recette] discovery failed", e?.message));
+  setTimeout(() => bc.broadcast(snap), 500);
+});
+http.createServer((req, res) => {
+  if (req.url === "/stats") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(hits)); }
+  const m = (req.url ?? "").match(/^\/scenario\/([a-z-]+)$/); const sc = m?.[1] as Scenario | undefined;
+  if (!sc || !SCENARIOS.includes(sc)) { res.writeHead(404); return res.end("unknown scenario"); }
+  apply(sc); bc.broadcast(snap); res.end(`ok ${sc}\n`);
+}).listen(4090, "127.0.0.1");
+server.listen(env.port, () => console.log(`[recette] synthetic infra backend on :${env.port} (${empty ? "empty" : "realistic"}, control :4090)`));

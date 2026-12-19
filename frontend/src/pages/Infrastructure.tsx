@@ -38,6 +38,7 @@ export function Infrastructure() {
   const [q, setQ] = useState("");
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [allProposals, setAllProposals] = useState(false);
   const [draft, setDraft] = useState({ kind: 0, name: "", address: "", parentId: "" });
 
   const canManage = !!data?.canManage;
@@ -91,14 +92,14 @@ export function Infrastructure() {
         <div className="card" style={{ marginBottom: 12 }}>
           <div className="section-title" style={{ marginBottom: 8 }}>{proposals.length} ressource{proposals.length > 1 ? "s" : ""} à valider</div>
           <div className="row-list">
-            {proposals.slice(0, 8).map((p) => (
+            {proposals.slice(0, allProposals ? 30 : 3).map((p) => (
               <div className="row" key={p.id}>
                 <span className="row__primary" style={{ overflowWrap: "anywhere" }}>{p.name} <span className="text-tertiary">{kindLabel(p)}</span></span>
                 <button className="btn btn--sm btn--primary" onClick={() => patch.mutate({ id: p.id, patch: { review: "accepted" } })}>Valider</button>
                 <button className="btn btn--sm btn--ghost" onClick={() => patch.mutate({ id: p.id, patch: { review: "hidden" } })}>Masquer</button>
               </div>
             ))}
-            {proposals.length > 8 && <div className="ds-note">+ {proposals.length - 8} autres : ouvrez-les dans le graphe ou la hiérarchie.</div>}
+            {proposals.length > 3 && <button className="btn btn--sm btn--ghost" aria-expanded={allProposals} onClick={() => setAllProposals((v) => !v)}>{allProposals ? "Réduire" : `Tout voir (${proposals.length})`}</button>}
           </div>
         </div>
       )}
@@ -148,7 +149,7 @@ export function Infrastructure() {
       )}
 
       {open && (
-        <ResourceDrawer title={open.name} subtitle={[kindLabel(open), open.role, open.address].filter(Boolean).join(" · ")} status={open.live.status} onClose={() => setOpenId(null)}>
+        <ResourceDrawer title={open.name} subtitle={[kindLabel(open), open.role, open.address].filter(Boolean).join(" · ")} status={open.live.status} state={open.review === "proposed" ? undefined : open.live.state} onClose={() => setOpenId(null)}>
           <div className="drawer__section">
             <DrawerMetricRow label="État" value={<StateBadge state={open.live.state} status={open.live.status} />} />
             {open.live.stateReason && <DrawerMetricRow label="Détail" value={open.live.stateReason} />}

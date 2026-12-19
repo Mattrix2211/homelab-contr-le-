@@ -137,11 +137,18 @@ Everything flows through:
 - **`config/env.ts`** — all environment variables, with every integration
   optional (`*_ENABLED` flags) and defaulted so the app runs with just
   Docker enabled.
-- **`config/registry.ts`** — the static topology (hosts + services +
-  which Docker container names map to which service). This is the source
-  of truth for what the Cockpit/Infrastructure/Services pages render;
-  extend it here when adding a new host or service rather than
-  hardcoding it in a route.
+- **`config/registry.ts`** — the LEGACY static topology. Since B3-05a it is
+  only a migration set: a fresh install starts with an EMPTY topology
+  (`infra_nodes`/`infra_edges`, `engines/infra.ts`) filled by discovery with
+  human validation or by manual add; the registry seeds only when existing
+  grants/events reference its ids or `LEGACY_REGISTRY_SEED=1`. Add resources
+  through the topology (UI "Découvrir"/"Ajouter"), never hardcode them.
+  B3-05b adds read-only supervision: `engines/seriesCatalog.ts` (server-built
+  PromQL, shared cache), `engines/dockerInsight.ts`, `engines/logRedaction.ts`,
+  routes `/api/infra/:id/series`, `/api/containers/summary|usage|:id/detail`,
+  `/api/proxmox/overview`, migrations 027 (`users.alerts_view`) and 028
+  (groups/duplicates). Recette on a realistic synthetic infra:
+  `RECETTE_SYNTHETIC=infra` (`scripts/recette/backend-synthetic-infra.ts`).
 - **`integrations/*.ts`** — one adapter per external system (docker,
   proxmox, prometheus, homeassistant, truenas, adguard, npm, wireguard,
   frigate, zigbee2mqtt, uptimeKuma, dockerRegistry, notifications). Each exposes an

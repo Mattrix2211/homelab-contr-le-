@@ -1,13 +1,16 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
 import { formatUnit, nearestIndex, xLabel, yRange, type Period, type Point, type Unit } from "../lib/series";
 
-const W = 640, H = 170, PL = 8, PR = 8, PT = 10, PB = 22;
+const H = 150, PL = 8, PR = 8, PT = 10, PB = 22;
 
 /** Interactive line chart over REAL samples: no smoothing, gaps stay gaps, optional dashed overlay of the previous period, hover / keyboard read-out. */
 export function SeriesChart({ label, unit, points, compare, period, stale }: { label: string; unit: Unit; points: Point[]; compare?: Point[]; period: Period; stale?: boolean }) {
   const id = useId();
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
+  // the viewBox follows the real width (1 unit = 1 px): axis text keeps its real size in a narrow drawer as in a wide widget
+  const [W, setW] = useState(560);
+  useEffect(() => { const el = ref.current?.parentElement; if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => setW(Math.max(220, Math.round(el.clientWidth)))); ro.observe(el); setW(Math.max(220, Math.round(el.clientWidth))); return () => ro.disconnect(); }, []);
   const geo = useMemo(() => {
     if (points.length < 2) return null;
     const [lo, hi] = yRange(points, compare, unit); const t0 = points[0].t, t1 = points[points.length - 1].t;
@@ -16,7 +19,7 @@ export function SeriesChart({ label, unit, points, compare, period, stale }: { l
     const step = (t1 - t0) / (points.length - 1), cut = Math.max(step * 4, 1);
     const path = (ps: Point[]) => ps.map((p, i) => `${i === 0 || p.t - ps[i - 1].t > cut ? "M" : "L"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
     return { x, y, lo, hi, t0, t1, line: path(points), cmp: compare?.length ? path(compare.filter((p) => p.t >= t0 && p.t <= t1)) : "" };
-  }, [points, compare, unit]);
+  }, [points, compare, unit, W]);
   if (!geo) return <div className="ds-note" role="status">{points.length === 1 ? "Une seule mesure sur la période" : "Aucune donnée sur cette période"}</div>;
   const cur = hover !== null ? points[hover] : null;
   const move = (e: RPointerEvent<SVGSVGElement>) => { const r = ref.current!.getBoundingClientRect(); const t = geo.t0 + (((e.clientX - r.left) / r.width) * W - PL) / (W - PL - PR) * (geo.t1 - geo.t0); setHover(nearestIndex(points, t)); };

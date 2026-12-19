@@ -42,14 +42,14 @@ export function formatMb(mb?: number): string {
 
 export function formatBytes(bytes?: number): string {
   if (bytes === undefined || bytes === null || Number.isNaN(bytes)) return "—";
-  const units = ["B", "KB", "MB", "GB", "TB"];
+  const units = ["o", "Ko", "Mo", "Go", "To"];   // French units and decimal comma, like the rest of the interface
   let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+  return `${value.toLocaleString("fr-FR", { minimumFractionDigits: unit === 0 ? 0 : 1, maximumFractionDigits: unit === 0 ? 0 : 1 })} ${units[unit]}`;
 }
 
 export function formatRelativeTime(iso: string): string {

@@ -108,7 +108,7 @@ export function Backups({ settings, format }: WidgetProps) {
   const never = gs.filter((g) => !g.lastBackupAt), old = gs.filter((g) => g.lastBackupAt && Date.now() - new Date(g.lastBackupAt).getTime() > BACKUP_STALE_DAYS * 86400_000);
   const list = [...never.map((g) => ({ g, text: "Aucune sauvegarde" })), ...old.map((g) => ({ g, text: `Dernière ${formatRelativeTime(g.lastBackupAt!)}` }))].slice(0, num(settings.limit, format === "detail" ? 10 : 4));
   if (list.length === 0) return calm(`Toutes les sauvegardes datent de moins de ${BACKUP_STALE_DAYS} jours`);
-  return <div className="ds-list">{list.map(({ g, text }) => <div className="ds-item" key={g.vmid} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}><span className="ds-item__title">{g.name}</span><span className="status-badge status-badge--warning"><span className="status-badge__dot" />{text}</span></div>)}</div>;
+  return <><div className="ds-list">{list.map(({ g, text }) => <div className="ds-item" key={g.vmid} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}><span className="ds-item__title">{g.name}</span><span className="status-badge status-badge--warning"><span className="status-badge__dot" />{text}</span></div>)}</div><div className="ds-note">{gs.length - never.length - old.length} / {gs.length} invités sauvegardés depuis moins de {BACKUP_STALE_DAYS} jours</div></>;
 }
 
 export function Certificates({ settings, format }: WidgetProps) {

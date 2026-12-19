@@ -6,7 +6,7 @@ import { useGuestAction } from "../api/hooks";
 
 const STATUS_MAP: Record<ProxmoxGuest["status"], "online" | "offline" | "warning" | "unknown"> = {
   running: "online",
-  stopped: "offline",
+  stopped: "unknown",   // a stopped guest is not a failure by itself: neutral, never red
   paused: "warning",
   unknown: "unknown",
 };

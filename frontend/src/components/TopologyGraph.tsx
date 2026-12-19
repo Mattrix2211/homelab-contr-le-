@@ -5,7 +5,7 @@ import { stateLabel } from "./StatusBadge";
 
 /** Interactive topology: hierarchy left-to-right (hosting links), dashed curves for other relations. Pan (drag), zoom (wheel / buttons), fold, keyboard. */
 export function TopologyGraph({ nodes, edges, visible, selectedId, onSelect }: { nodes: InfraNode[]; edges: InfraEdge[]; visible?: Set<string>; selectedId: string | null; onSelect: (id: string) => void }) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => (nodes.length > 24 ? new Set(nodes.filter((n) => n.kind === "stack").map((n) => n.id)) : new Set()));   // a large infrastructure opens with its Compose stacks folded: readable first, details on demand
   const [view, setView] = useState({ k: 1, x: 12, y: 12 });
   const drag = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
   const forest = useMemo(() => buildForest(nodes), [nodes]);
@@ -23,7 +23,7 @@ export function TopologyGraph({ nodes, edges, visible, selectedId, onSelect }: {
   const fit = useCallback(() => {
     const el = svgRef.current; if (!el || !el.clientWidth) return;
     const k = Math.min(1, (el.clientWidth - 28) / (width + 20), (el.clientHeight - 28) / (height + 20));
-    setView({ k: Math.max(0.2, k), x: 14, y: 14 });
+    setView({ k: Math.max(0.55, k), x: 14, y: 14 });   // never below a readable size: the rest is reached by panning
   }, [width, height]);
   useEffect(() => { fit(); }, [fit]);
   const zoom = (f: number) => setView((v) => ({ ...v, k: Math.min(2.5, Math.max(0.2, v.k * f)) }));
@@ -73,7 +73,7 @@ export function TopologyGraph({ nodes, edges, visible, selectedId, onSelect }: {
       </svg>
       <div className="topo__legend" aria-hidden="true">
         <span className="topo__swatch topo__swatch--ok" /> En ligne <span className="topo__swatch topo__swatch--warn" /> Dégradé <span className="topo__swatch topo__swatch--crit" /> Hors ligne <span className="topo__swatch topo__swatch--muted" /> Inconnu / arrêt volontaire
-        <span className="text-tertiary"> · Trait plein : hébergement · pointillé : dépendance ({Math.round(width)}×{Math.round(height)})</span>
+        <span className="text-tertiary"> · Trait plein : hébergement · pointillé : dépendance</span>
       </div>
     </div>
   );

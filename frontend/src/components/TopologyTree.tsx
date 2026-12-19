@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { InfraNode } from "../api/types";
 import { buildForest, hasProblem, kindLabel, type TreeNode } from "../lib/topology";
-import { StateBadge } from "./StatusBadge";
+import { StateBadge, StatusBadge } from "./StatusBadge";
 
 /** Hierarchical view (phone-first): Proxmox > LXC > Docker > Stack > Container > Service, each level foldable, every row opens the resource sheet. */
 export function TopologyTree({ nodes, visible, selectedId, onSelect }: { nodes: InfraNode[]; visible?: Set<string>; selectedId: string | null; onSelect: (id: string) => void }) {
@@ -27,7 +27,7 @@ export function TopologyTree({ nodes, visible, selectedId, onSelect }: { nodes: 
             <span className="ttree__name">{n.name}</span>
             <span className="ttree__kind text-tertiary">{kindLabel(n)}{kids.length ? ` · ${kids.length}` : ""}{n.review === "proposed" ? " · proposé" : ""}</span>
           </button>
-          <StateBadge state={n.live.state} status={n.live.status} />
+          {n.review === "proposed" ? <StatusBadge status="unknown" label="À valider" /> : <StateBadge state={n.live.state} status={n.live.status} />}
         </div>
         {kids.length > 0 && expanded && <ul role="group" className="ttree__list">{kids.map((c) => row(c, depth + 1))}</ul>}
       </li>

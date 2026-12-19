@@ -4,7 +4,7 @@ import { StateBadge } from "./StatusBadge";
 
 export function ServiceCard({ service, onClick }: { service: ServiceStatus; onClick?: () => void }) {
   return (
-    <div className={`card card--interactive card--status-${service.status}`} onClick={onClick}>
+    <div className={`card card--interactive card--status-${service.state === "stopped" || service.state === "maintenance" ? "unknown" : service.status}`} onClick={onClick}>
       <div className="host-card__header">
         <div>
           <div className="host-card__name">{service.name}</div>
