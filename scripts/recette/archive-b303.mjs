@@ -56,7 +56,7 @@ Scénarios non exécutés : ${rep.missing.length ? rep.missing.map((m) => `${m.w
 - Accueil avant : ${bad(ovB).length} cas en défaut sur ${ovB.length} ; Accueil après : ${bad(ovA).length} sur ${ovA.length}.
 - Scènes du moteur (types, 40 widgets, édition, catalogue, largeurs) : ${bad(rep.overflow).length} en défaut sur ${rep.overflow.length} mesures.
 
-## Performance indicative (40 widgets, navigateur de recette, machine partagée — pas une mesure de référence)
+## Performance indicative (40 widgets ; durées incluant ~4 s d'attentes fixes du script de capture : ce n'est PAS une mesure de performance de référence)
 ${rep.timings.map((t) => `- ${t.width}px ${t.theme} : ${t.regions} régions, ${t.ms} ms jusqu'à l'affichage stabilisé`).join("\n")}
 
 ## Couverture demandée → où la voir
