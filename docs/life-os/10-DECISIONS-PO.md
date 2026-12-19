@@ -1,4 +1,34 @@
-# 10 — Décisions à prendre avec le Product Owner (priorisées)
+# 10 — Décisions du Product Owner (VALIDÉES le 2026-12-19, sur fbe2069)
+
+Le lot SLO-00 est **validé sous réserve des arbitrages suivants** (la table détaillée plus bas conserve l'historique des options).
+
+| ID | Arbitrage du PO |
+|---|---|
+| D-01 | Conservation de `develop/master-dashboard` |
+| D-02 | Réutilisation prioritaire du MCP Garmin existant **ou** du service Garminia ; qualification réelle ultérieure avec le PO |
+| D-03 | Esthétique d'une frégate moderne, intérieurs fictifs, coque de substitution si nécessaire ; maximiser la réutilisation du moteur 3D de Stability |
+| D-04 | Développement parallèle limité aux lots indépendants ; priorité maintenue à la bêta 3 |
+| D-05 | Sport et Sommeil prioritaires parmi les nouveaux domaines |
+| D-06 | Aucun moteur d'agents définitivement sélectionné avant le benchmark |
+| D-07 | Aucun engagement de dépense IA sans nouvel arbitrage |
+| D-08 | Identité distincte par agent, permissions minimales |
+| D-09 | Services transversaux Documents et Objectifs validés, en coordination avec B3-08 |
+| D-10 | Données de santé privées par défaut |
+| D-11 | Étude du chiffrement avant intégration de données de santé |
+| D-12 | PC gaming à la demande, après qualification de sa stabilité |
+| D-13 | Privilégier les abonnements existants lorsque les usages sont officiellement supportés ; prévoir des API plafonnées en complément |
+| D-14 | Qualification réelle Home Assistant et CalDAV avec le PO |
+| D-15 | n8n écarté de la V1 |
+| D-16 | My Virtual Office : inspiration uniquement en V1 |
+| D-17 | Licence du maillage à clarifier avant toute réutilisation |
+| D-18 | Lecture seule des documentations officielles OpenAI autorisée. Réf. fournie : `developers.openai.com/codex/non-interactive-mode` (modes automatisés avec authentification ChatGPT dans certains scénarios). **Ne pas extrapoler** aux usages non couverts par les conditions officielles |
+
+**Nettoyage** : l'ancien ZIP périmé est supprimé du dépôt (nouveau commit, historique intact). Les archives ZIP sont fournies séparément et **jamais** versionnées.
+**Autorisation de développement** : B3-03 (a, b, c) en priorité ; SLO-01 en parallèle si indépendant ; SLO-03 = protocole de benchmark seulement. Arrêt obligatoire au point de contrôle graphique B3-03c.
+
+---
+
+# Historique des options (SLO-00)
 
 Le PO conserve la décision finale. **Arrêt obligatoire** : aucun développement avant validation.
 
