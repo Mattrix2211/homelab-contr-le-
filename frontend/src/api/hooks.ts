@@ -152,6 +152,48 @@ export function useInfraDiscover() {
   return useMutation({ mutationFn: () => api.post<{ proposed: number; refreshed: number; matched: number }>("/infra/discover"), onSuccess: () => qc.invalidateQueries({ queryKey: ["infra"] }) });
 }
 
+export interface SeriesResponse {
+  kind: "host" | "container"; available: boolean; reason?: string; period: string; stepSeconds: number; generatedAt: string;
+  series: { key: string; label: string; unit: import("../lib/series").Unit; points: { t: number; v: number }[]; compare?: { t: number; v: number }[];
+    stats: { min: number; max: number; avg: number; last: number } | null; lastSampleAt: string | null; ageSeconds: number | null; stale: boolean }[];
+}
+// One request per resource + period; the server caches and shares the Prometheus calls. Slow periods refresh slowly.
+export function useInfraSeries(id: string, period: string, compare: boolean, enabled: boolean) {
+  return useQuery({
+    queryKey: ["infra", "series", id, period, compare],
+    queryFn: () => api.get<SeriesResponse>(`/infra/${encodeURIComponent(id)}/series?period=${period}${compare ? "&compare=1" : ""}`),
+    enabled, retry: false, placeholderData: (prev) => prev,
+    refetchInterval: period === "1h" ? 30_000 : period === "6h" ? 60_000 : 300_000,
+  });
+}
+
+export interface DockerSummaryData { total: number; running: number; stopped: number; degraded: number; restarting: number; paused: number; unhealthy: number }
+export interface AbnormalContainer { id: string; name: string; reason: "ram_near_limit" | "cpu_high" | "restarting" | "unhealthy" | "stopped_unexpectedly"; detail: string }
+// The summary is computed server-side from what THIS account may see; every widget that needs it shares this one query.
+export function useDockerSummary() {
+  return useQuery({ queryKey: ["containers", "summary"], queryFn: () => api.get<{ summary: DockerSummaryData; abnormal: AbnormalContainer[]; thresholds: { ramOfLimitPercent: number; cpuPercent: number }; generatedAt: string }>("/containers/summary"), refetchInterval: 15_000 });
+}
+export interface DockerUsageData { images: { count: number; sizeBytes: number; unusedCount: number; reclaimableBytes: number; unused: { id: string; tags: string[]; sizeBytes: number }[] }; buildCache: { count: number; sizeBytes: number; reclaimableBytes: number }; volumes: { count: number; sizeBytes: number; unusedCount: number; reclaimableBytes: number }; measuredAt: string }
+export function useDockerUsage(enabled = true) {
+  return useQuery({ queryKey: ["containers", "usage"], queryFn: () => api.get<{ available: boolean; reason?: string; usage?: DockerUsageData; note?: string }>("/containers/usage"), enabled, retry: false, refetchInterval: 300_000 });
+}
+export interface ContainerDetailData { restartCount: number; restartPolicy?: string; startedAt: string | null; finishedAt: string | null; exitCode: number | null; oomKilled: boolean; health: { status: string; failingStreak: number; lastCheckAt: string | null } | null; image: string; imageId: string; memoryLimitMb: number | null; cpuLimitCores: number | null; mounts?: { type: string; name: string | null; destination: string; rw: boolean }[]; networks?: { name: string; ip: string | null }[]; ports?: string[] }
+export function useContainerDetail(ref: string | undefined) {
+  return useQuery({ queryKey: ["containers", "detail", ref], queryFn: () => api.get<{ available: boolean; reason?: string; detail?: ContainerDetailData }>(`/containers/${encodeURIComponent(ref!)}/detail`), enabled: !!ref, retry: false, refetchInterval: 60_000 });
+}
+type Sec<T> = { ok: true; items: T[] } | { ok: false; error: string };
+export interface ProxmoxOverview {
+  available: boolean; reason?: string; generatedAt?: string;
+  node?: { status: string; uptime: number; cpu: number; memory: { used: number; total: number }; rootfs: { used: number; total: number } } | null;
+  guests?: { vmid: number; name: string; type: "qemu" | "lxc"; status: string; lock: string | null; uptime: number; allocated: { memBytes: number | null; diskBytes: number | null }; consumed: { cpuPercent: number; memBytes: number; diskBytes: number }; snapshots: number | null; backupsKnown: boolean; lastBackupAt: string | null }[];
+  storages?: Sec<{ id: string; type: string; content: string[]; usedBytes: number | null; totalBytes: number | null; active: boolean; shared: boolean }>;
+  backups?: { ok: true; count: number } | { ok: false; error: string };
+  tasks?: Sec<{ upid: string; type: string; id: string; user: string; status: string | null; startedAt: string | null; endedAt: string | null; failed: boolean }>;
+}
+export function useProxmoxOverview(enabled = true) {
+  return useQuery({ queryKey: ["proxmox", "overview"], queryFn: () => api.get<ProxmoxOverview>("/proxmox/overview"), enabled, retry: false, refetchInterval: 60_000 });
+}
+
 export function useGuestAction() {
   const qc = useQueryClient();
   return useMutation({

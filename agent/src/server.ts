@@ -25,6 +25,10 @@ export interface Ops {
   logs(id: string, tail: number): Promise<string>;
   action(id: string, action: Action): Promise<void>;
   imageDigest(ref: string, repo: string): Promise<string | null>;
+  /** read-only facts about one container (no environment, no command line, no host path) */
+  inspect?(id: string): Promise<unknown>;
+  /** read-only disk usage estimate of the engine (images, build cache, volumes). NEVER deletes anything. */
+  usage?(): Promise<unknown>;
 }
 export interface AgentConfig {
   key: string;
@@ -119,6 +123,19 @@ export function createAgentServer(ops: Ops, cfg: AgentConfig): http.Server {
       if (!cfg.allowedNames.some((p) => glob(p, target.name))) return { status: 403, json: { error: "target_not_allowed" } };
       await withTimeout(ops.action(target.id, action as Action));
       return { status: 200, json: { ok: true } };
+    }
+
+    m = url.pathname.match(/^\/v1\/containers\/([^/]+)\/inspect$/);
+    if (method === "GET" && m) {
+      if (!REF.test(m[1])) return { status: 400, json: { error: "invalid_target" } };
+      if (!ops.inspect) return { status: 404, json: { error: "not_supported" } };
+      const target = await ops.resolve(m[1]);
+      if (!target) return { status: 404, json: { error: "not_found" } };
+      return { status: 200, json: { detail: await withTimeout(ops.inspect(target.id)) } };
+    }
+    if (method === "GET" && url.pathname === "/v1/usage") {
+      if (!ops.usage) return { status: 404, json: { error: "not_supported" } };
+      return { status: 200, json: { usage: await withTimeout(ops.usage()) } };
     }
 
     if (method === "GET" && url.pathname === "/v1/images/digest") {

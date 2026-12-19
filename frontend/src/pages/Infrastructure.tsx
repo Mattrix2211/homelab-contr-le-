@@ -9,9 +9,12 @@ import { SkeletonGrid } from "../components/Skeleton";
 import { TopologyGraph } from "../components/TopologyGraph";
 import { TopologyTree } from "../components/TopologyTree";
 import { InfraNodeEditor } from "../components/InfraNodeEditor";
+import { ResourceHistory } from "../components/ResourceHistory";
+import { ContainerDeep, DockerHostDeep, ProxmoxDeep } from "../components/ResourceDeep";
 import { formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
 import { hasProblem, kindLabel, matchingIds } from "../lib/topology";
 import { useToast } from "../store/toast";
+import { useAuth } from "../store/auth";
 import type { InfraEdge } from "../api/types";
 
 const RELATION_LABEL: Record<InfraEdge["kind"], string> = { hosted_on: "hébergé sur", depends_on: "dépend de", connected_to: "relié à" };
@@ -27,6 +30,7 @@ const ADD_KINDS: { label: string; type: "host" | "service" | "device"; kind: str
 // Nothing about the home lab is written in the frontend: a restricted account only ever receives what it is granted.
 export function Infrastructure() {
   const { data, isLoading, error } = useInfra();
+  const { user } = useAuth();
   const discover = useInfraDiscover(), patch = usePatchInfraNode(), create = useCreateInfraNode();
   const { push } = useToast();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -48,6 +52,7 @@ export function Infrastructure() {
   const open = openId ? byId.get(openId) : undefined;
   const children = open ? all.filter((n) => n.parentId === open.id && n.review === "accepted") : [];
   const canGuests = canManage && open?.kind === "proxmox";
+  const canFull = !!user && user.techScope === "all";   // history is reserved to full-technical accounts (the server refuses the rest)
   const { data: guestsData } = useProxmoxGuests(canGuests);
   const openRelations = open ? edges.filter((e) => e.from === open.id || e.to === open.id) : [];
   const problems = nodes.filter((n) => n.review === "accepted" && hasProblem(n)).length;
@@ -184,6 +189,10 @@ export function Infrastructure() {
               {(guestsData?.guests ?? []).length === 0 ? <EmptyState title="Aucune donnée VM/LXC" description="Aucun invité remonté par l’hyperviseur." /> : <div className="row-list">{guestsData!.guests.map((g) => <GuestRow key={`${g.type}:${g.vmid}`} guest={g} />)}</div>}
             </div>
           )}
+          {canFull && open.review === "accepted" && open.kind === "proxmox" && <ProxmoxDeep />}
+          {canFull && open.review === "accepted" && (open.kind === "docker-host" || !!open.meta?.dockerHost) && <DockerHostDeep />}
+          {canFull && open.review === "accepted" && open.kind === "container" && <ContainerDeep node={open} />}
+          {canFull && open.review === "accepted" && <ResourceHistory key={`h-${open.id}`} nodeId={open.id} name={open.name} />}
           {canManage && <InfraNodeEditor key={open.id} node={open} all={all} onDone={() => setOpenId(null)} />}
         </ResourceDrawer>
       )}

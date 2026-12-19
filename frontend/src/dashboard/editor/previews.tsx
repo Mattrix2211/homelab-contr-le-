@@ -24,6 +24,15 @@ export const PREVIEWS: Record<string, () => ReactNode> = {
   "cockpit-resources": () => <div className="ds-globals"><Gauge label="CPU moyen" value={34} size={56} /><Gauge label="RAM moyenne" value={61} size={56} /></div>,
   "cockpit-activity": () => rows(["Événement exemple"]),
   "cockpit-quick-actions": () => <div style={{ display: "flex", gap: 8 }}><span className="btn btn--sm">Action A</span><span className="btn btn--sm">Action B</span></div>,
+  "docker-summary": () => <KpiGrid cols={3} compact><Kpi label="Actifs" value="10 / 11" tone="ok" /><Kpi label="Arrêtés" value={1} tone="muted" /><Kpi label="En difficulté" value={0} tone="ok" /></KpiGrid>,
+  "containers-anomalies": () => rows(["Conteneur exemple"]),
+  "docker-disk": () => <KpiGrid cols={2} compact><Kpi label="Récupérable (estimation)" value="1,2 Go" tone="muted" /></KpiGrid>,
+  "proxmox-summary": () => <KpiGrid cols={3} compact><Kpi label="Invités actifs" value="4 / 5" tone="muted" /><Kpi label="Verrouillés" value={0} tone="ok" /><Kpi label="Tâches en échec" value={0} tone="ok" /></KpiGrid>,
+  backups: () => rows(["Invité exemple"]),
+  certificates: () => rows(["exemple.invalid"]),
+  "adguard-summary": () => <KpiGrid cols={3} compact><Kpi label="Requêtes DNS" value="12 345" /><Kpi label="Bloquées" value="21 %" /><Kpi label="Protection" value="Active" tone="ok" /></KpiGrid>,
+  "uptime-kuma-summary": () => <KpiGrid cols={2} compact><Kpi label="Sondes en ligne" value="8 / 8" tone="ok" /><Kpi label="En panne" value={0} tone="ok" /></KpiGrid>,
+  "host-history": () => <div className="ds-res__bars"><MetricBar label="CPU · 24 h" value={32} /></div>,
   shortcuts: () => <div className="ds-chips"><span className="ds-chip">Finances</span><span className="ds-chip">Calendrier</span></div>,
 };
 export { Gauge };

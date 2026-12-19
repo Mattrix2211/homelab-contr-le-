@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { getNodeStatus, listGuests, performGuestAction, proxmoxAvailable, recentTasks } from "../integrations/proxmox.js";
+import { getNodeStatus, listBackups, listGuests, listStorages, listTasks, performGuestAction, proxmoxAvailable, recentTasks, snapshotCounts } from "../integrations/proxmox.js";
 import { runAction } from "../engines/actions.js";
 
 export const proxmoxRouter = Router();
@@ -9,6 +9,28 @@ proxmoxRouter.get("/status", async (_req, res) => {
   if (!proxmoxAvailable()) return res.json({ available: false });
   const node = await getNodeStatus();
   res.json({ available: true, node });
+});
+
+// Read-only inventory of the hypervisor. One shared 30 s cache; each section reports its own failure. Allocated is what the guest was given,
+// consumed is what it uses now — both as Proxmox reports them, nothing is estimated here.
+let overviewCache: { at: number; value: unknown } | null = null;
+proxmoxRouter.get("/overview", async (_req, res) => {
+  if (!proxmoxAvailable()) return res.json({ available: false, reason: "Intégration Proxmox non configurée" });
+  if (overviewCache && Date.now() - overviewCache.at < 30_000) return res.json(overviewCache.value);
+  const [node, guests, storages, tasks] = await Promise.all([getNodeStatus(), listGuests(), listStorages(), listTasks()]);
+  const backups = storages.ok ? await listBackups(storages.items) : ({ ok: false, error: "Stockages indisponibles" } as const);
+  const snaps = await snapshotCounts(guests).catch(() => new Map<number, number | null>());
+  const lastBackup = new Map<number, string>();
+  if (backups.ok) for (const b of backups.items) if (b.vmid !== null && b.createdAt && (!lastBackup.get(b.vmid) || b.createdAt > lastBackup.get(b.vmid)!)) lastBackup.set(b.vmid, b.createdAt);
+  const value = {
+    available: true, generatedAt: new Date().toISOString(), node,
+    guests: guests.map((g) => ({ vmid: g.vmid, name: g.name, type: g.type, status: g.status, lock: g.lock ?? null, uptime: g.uptime,
+      allocated: { memBytes: g.maxmem || null, diskBytes: g.maxdisk || null }, consumed: { cpuPercent: Math.round(g.cpu * 10) / 10, memBytes: g.mem, diskBytes: g.disk },
+      snapshots: snaps.has(g.vmid) ? snaps.get(g.vmid) : null, backupsKnown: backups.ok, lastBackupAt: backups.ok ? (lastBackup.get(g.vmid) ?? null) : null })),
+    storages, backups: backups.ok ? { ok: true, count: backups.items.length } : backups, tasks,
+  };
+  overviewCache = { at: Date.now(), value };
+  res.json(value);
 });
 
 proxmoxRouter.get("/guests", async (_req, res) => {

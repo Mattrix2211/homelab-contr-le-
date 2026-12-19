@@ -47,6 +47,16 @@ export const CATALOG: WidgetCatalogEntry[] = [
   { type: "cockpit-resources", title: "Ressources globales", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "standard", empty: "show" },
   { type: "cockpit-activity", title: "Activité récente", category: "homelab", targets: ["homelab"], needs: { tech: "full" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce" },
   { type: "cockpit-quick-actions", title: "Actions rapides", category: "homelab", targets: ["homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "detail", empty: "hide" },
+  // Supervision (B3-05b): common catalogue (Home and Cockpit). Counters computed server-side from what the account may see; the rest is full-technical only.
+  { type: "docker-summary", title: "Docker", category: "homelab", targets: ["home", "homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "standard", empty: "show" },
+  { type: "containers-anomalies", title: "Conteneurs en anomalie", category: "homelab", targets: ["home", "homelab"], needs: { tech: "any" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce" },
+  { type: "docker-disk", title: "Espace Docker récupérable", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "standard", empty: "reduce" },
+  { type: "proxmox-summary", title: "Proxmox", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "standard", empty: "reduce" },
+  { type: "backups", title: "Sauvegardes", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce" },
+  { type: "certificates", title: "Certificats à renouveler", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: z.object({ withinDays: z.number().int().min(7).max(90).optional() }).strict(), defaultFormat: "standard", empty: "reduce" },
+  { type: "adguard-summary", title: "AdGuard Home", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "standard", empty: "reduce" },
+  { type: "uptime-kuma-summary", title: "Uptime Kuma", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "standard", empty: "reduce" },
+  { type: "host-history", title: "Mesure d’une machine", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [{ key: "hostId", kind: "host" }], settings: z.object({ hostId: rid.optional(), metric: z.enum(["cpu", "ram", "temp", "disk", "net", "availability"]).optional(), period: z.enum(["1h", "6h", "24h", "7d", "30d"]).optional() }).strict(), defaultFormat: "standard", empty: "show" },
 ];
 
 export const catalogEntry = (type: string) => CATALOG.find((c) => c.type === type);

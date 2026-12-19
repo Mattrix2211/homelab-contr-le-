@@ -1,6 +1,6 @@
 // Static description of every widget type (no React here: the geometry/settings contract is unit-tested in node).
 // The component of each type lives in registry.tsx and is loaded lazily.
-import { mdiRocketLaunchOutline, mdiDocker, mdiHistory, mdiBankOutline, mdiBellOutline, mdiCalendarClock, mdiCalendarMonthOutline, mdiCheckboxMarkedCircleOutline, mdiFlashOutline, mdiHomeAnalytics, mdiLinkVariant, mdiPulse, mdiServer, mdiViewDashboardOutline, mdiAccountGroupOutline } from "@mdi/js";
+import { mdiRocketLaunchOutline, mdiDocker, mdiHistory, mdiBankOutline, mdiBellOutline, mdiCalendarClock, mdiCalendarMonthOutline, mdiCheckboxMarkedCircleOutline, mdiFlashOutline, mdiHomeAnalytics, mdiLinkVariant, mdiPulse, mdiServer, mdiViewDashboardOutline, mdiAccountGroupOutline, mdiAlertOutline, mdiDatabaseOutline, mdiBackupRestore, mdiCertificateOutline, mdiShieldCheckOutline, mdiChartLine } from "@mdi/js";
 import type { EmptyPolicy, Format } from "./types";
 
 export interface Geometry { w: number; h: number | "auto"; minW: number; minH: number }
@@ -42,6 +42,15 @@ export const META: WidgetMeta[] = [
   { type: "cockpit-services", title: "Services critiques", icon: mdiPulse, category: "homelab", formats: std(g(6, "auto", 3, 2), g(6, "auto", 4, 2), g(12, "auto", 6, 2)), settings: [] },
   { type: "cockpit-resources", title: "Ressources globales", icon: mdiViewDashboardOutline, category: "homelab", formats: std(g(6, "auto", 3, 2), g(6, "auto", 4, 2), g(12, "auto", 6, 2)), settings: [] },
   { type: "cockpit-activity", title: "Activité récente", icon: mdiHistory, category: "homelab", formats: std(g(6, "auto", 3, 2), g(6, "auto", 4, 2), g(12, "auto", 6, 2)), settings: [{ key: "limit", kind: "count", label: "Événements listés", min: 1, max: 20, default: 6 }] },
+  { type: "docker-summary", title: "Docker", icon: mdiDocker, category: "homelab", formats: std(g(4, "auto", 3, 2), g(4, "auto", 3, 3), g(6, "auto", 4, 3)), settings: [] },
+  { type: "containers-anomalies", title: "Conteneurs en anomalie", icon: mdiAlertOutline, category: "homelab", formats: std(g(4, "auto", 3, 2), g(6, "auto", 3, 3), g(6, "auto", 4, 4)), settings: [{ key: "limit", kind: "count", label: "Conteneurs listés", min: 1, max: 20, default: 5 }] },
+  { type: "docker-disk", title: "Espace Docker récupérable", icon: mdiDatabaseOutline, category: "homelab", formats: std(g(4, "auto", 3, 2), g(4, "auto", 3, 3), g(6, "auto", 4, 3)), settings: [] },
+  { type: "proxmox-summary", title: "Proxmox", icon: mdiServer, category: "homelab", formats: std(g(4, "auto", 3, 2), g(6, "auto", 3, 3), g(6, "auto", 4, 3)), settings: [] },
+  { type: "backups", title: "Sauvegardes", icon: mdiBackupRestore, category: "homelab", formats: std(g(4, "auto", 3, 2), g(4, "auto", 3, 3), g(6, "auto", 4, 4)), settings: [{ key: "limit", kind: "count", label: "Ressources listées", min: 1, max: 20, default: 4 }] },
+  { type: "certificates", title: "Certificats à renouveler", icon: mdiCertificateOutline, category: "homelab", formats: std(g(4, "auto", 3, 2), g(4, "auto", 3, 3), g(6, "auto", 4, 3)), settings: [{ key: "withinDays", kind: "count", label: "Expire dans (jours)", min: 7, max: 90, default: 30 }] },
+  { type: "adguard-summary", title: "AdGuard Home", icon: mdiShieldCheckOutline, category: "homelab", formats: std(g(4, "auto", 3, 2), g(4, "auto", 3, 2), g(6, "auto", 4, 3)), settings: [] },
+  { type: "uptime-kuma-summary", title: "Uptime Kuma", icon: mdiPulse, category: "homelab", formats: std(g(4, "auto", 3, 2), g(4, "auto", 3, 3), g(6, "auto", 4, 4)), settings: [] },
+  { type: "host-history", title: "Mesure d’une machine", icon: mdiChartLine, category: "homelab", formats: std(g(4, "auto", 3, 2), g(6, "auto", 4, 4), g(12, "auto", 6, 5)), settings: [{ key: "hostId", kind: "host", label: "Machine" }, { key: "metric", kind: "segment", label: "Mesure", options: [{ value: "cpu", label: "CPU" }, { value: "ram", label: "RAM" }, { value: "temp", label: "Temp." }, { value: "disk", label: "Disque" }, { value: "net", label: "Réseau" }, { value: "availability", label: "Dispo." }], default: "cpu" }, { key: "period", kind: "segment", label: "Période", options: [{ value: "1h", label: "1 h" }, { value: "6h", label: "6 h" }, { value: "24h", label: "24 h" }, { value: "7d", label: "7 j" }, { value: "30d", label: "30 j" }], default: "24h" }] },
   { type: "cockpit-quick-actions", title: "Actions rapides", icon: mdiFlashOutline, category: "homelab", formats: std(g(12, "auto", 4, 1), g(12, "auto", 4, 1), g(12, "auto", 4, 1)), settings: [] },
 ];
 
@@ -56,4 +65,5 @@ export const DEFAULT_EMPTY: Record<string, EmptyPolicy> = {
   "quick-actions": "hide", "homelab-summary": "show", household: "show", shortcuts: "show",
   "setup-checklist": "hide", "cockpit-status": "show", "cockpit-machines": "show", "cockpit-containers": "show", "cockpit-services": "show",
   "cockpit-resources": "show", "cockpit-activity": "reduce", "cockpit-quick-actions": "hide",
+  "docker-summary": "show", "containers-anomalies": "reduce", "docker-disk": "reduce", "proxmox-summary": "reduce", backups: "reduce", certificates: "reduce", "adguard-summary": "reduce", "uptime-kuma-summary": "reduce", "host-history": "show",
 };

@@ -19,6 +19,7 @@ async function mount(page: Page, user: Record<string, unknown>, canManage = true
   await page.route('**/*', (r) => (new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort()));
   await page.routeWebSocket('**/*', (s) => s.close());
   const patches: unknown[] = [];
+  const seriesCalls: string[] = []; (page as any).__series = seriesCalls;
   await page.route((u) => u.pathname.startsWith('/api/'), async (route) => {
     const req = route.request(), p = new URL(req.url()).pathname; let body: unknown = {};
     if (p === '/api/auth/me') body = { user: { id: 'u', email: 'a@example.invalid', displayName: 'Fictif', techScope: 'all', techAccess: true, ...user }, csrfToken: 'c' };
@@ -28,6 +29,15 @@ async function mount(page: Page, user: Record<string, unknown>, canManage = true
     else if (p === '/api/hosts') body = { hosts: [] }; else if (p === '/api/services') body = { services: [] };
     else if (p === '/api/events/alerts') body = { alerts: [] }; else if (p === '/api/events') body = { events: [] };
     else if (p === '/api/households/me') body = { households: [] }; else if (p === '/api/me/notifications') body = { notifications: [], unread: 0 }; else if (p === '/api/me/channels') body = { channels: [] };
+    else if (/^\/api\/infra\/[^/]+\/series$/.test(p)) {
+      const q = new URL(req.url()).searchParams; seriesCalls.push(`${q.get('period')}${q.get('compare') ? '+cmp' : ''}`);
+      const now = Math.floor(Date.now() / 1000), pts = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ t: now - (n - i) * 60, v: f(i) }));
+      body = { kind: 'host', available: true, period: q.get('period'), stepSeconds: 60, generatedAt: new Date().toISOString(), series: [
+        { key: 'cpu', label: 'Processeur', unit: 'percent', points: pts(120, (i) => 20 + (i % 30)), compare: q.get('compare') ? pts(120, (i) => 15 + (i % 20)) : undefined, stats: { min: 20, max: 49, avg: 34, last: 40 }, lastSampleAt: new Date().toISOString(), ageSeconds: 30, stale: false },
+        { key: 'temp', label: 'Température', unit: 'celsius', points: [], stats: null, lastSampleAt: null, ageSeconds: null, stale: false },
+        { key: 'netRx', label: 'Réseau reçu', unit: 'bytesPerSec', points: pts(120, (i) => 1000 * i), stats: { min: 0, max: 119000, avg: 59500, last: 119000 }, lastSampleAt: new Date(Date.now() - 3600_000).toISOString(), ageSeconds: 3600, stale: true },
+      ] };
+    }
     else if (p === '/api/proxmox/guests') body = { guests: [] };
     await route.fulfill({ json: body });
   });
@@ -52,6 +62,25 @@ test('graph: hierarchy is drawn, a node opens its sheet, folding hides the subtr
   await expect(graph.getByRole('button', { name: /^grafana/ })).toBeVisible();
   await expect(graph.getByRole('button', { name: /^adguard/ })).toHaveCount(0);
   await expect(graph.getByRole('button', { name: /^LXC Docker/ })).toBeVisible();   // ancestors of a problem stay reachable
+});
+
+test('history: periods, comparison, real min/avg/max, stale series flagged, series without data listed (never drawn as zero)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, { role: 'admin' });
+  await page.goto('/infrastructure');
+  await page.getByRole('button', { name: /^Hyperviseur-Alpha/ }).click();
+  const dlg = page.getByRole('dialog', { name: 'Hyperviseur-Alpha' });
+  const hist = dlg.getByLabel('Historique de Hyperviseur-Alpha');
+  await expect(hist.getByText('Processeur')).toBeVisible();
+  await expect(hist.getByText(/min 20 % · moy\. 34 % · max 49 %/)).toBeVisible();
+  await expect(hist.getByText(/Données anciennes : dernière mesure il y a 60 min/)).toBeVisible();   // netRx stopped an hour ago (shown as 60 min)
+  await expect(hist.getByText(/Sans donnée sur la période : température/)).toBeVisible();
+  await hist.getByRole('button', { name: '7 j' }).click();
+  await hist.getByLabel('Comparer à la période précédente').check();
+  await expect.poll(() => (page as any).__series).toEqual(expect.arrayContaining(['24h', '7d', '7d+cmp']));
+  await expect(hist.locator('.schart__cmp').first()).toBeAttached();
+  const svg = hist.getByRole('img', { name: /^Processeur/ }); await svg.focus(); await page.keyboard.press('ArrowLeft');
+  await expect(hist.locator('.schart__read').first()).toContainText('%');
 });
 
 test('an unknown or voluntarily stopped resource is never drawn as healthy', async ({ page }) => {

@@ -86,6 +86,37 @@ export function createDockerOps(socketPath: string): Ops {
       if (action === "pause") return c.pause();
       return c.unpause();
     },
+    async inspect(id) {
+      const i: any = await docker.getContainer(id).inspect();
+      const hs = i.State?.Health;
+      return {
+        restartCount: i.RestartCount ?? 0, restartPolicy: i.HostConfig?.RestartPolicy?.Name || "no",
+        startedAt: i.State?.StartedAt && !i.State.StartedAt.startsWith("0001") ? i.State.StartedAt : null,
+        finishedAt: i.State?.FinishedAt && !i.State.FinishedAt.startsWith("0001") ? i.State.FinishedAt : null,
+        exitCode: i.State?.Running ? null : (i.State?.ExitCode ?? null), oomKilled: !!i.State?.OOMKilled,
+        health: hs ? { status: hs.Status, failingStreak: hs.FailingStreak ?? 0, lastCheckAt: hs.Log?.at(-1)?.End ?? null } : null,
+        image: i.Config?.Image, imageId: String(i.Image ?? "").replace("sha256:", "").slice(0, 12),
+        memoryLimitMb: i.HostConfig?.Memory ? Math.round(i.HostConfig.Memory / 1048576) : null,
+        cpuLimitCores: i.HostConfig?.NanoCpus ? i.HostConfig.NanoCpus / 1e9 : null,
+        mounts: (i.Mounts ?? []).map((m: any) => ({ type: m.Type, name: m.Name ?? null, destination: m.Destination, rw: !!m.RW })),
+        networks: Object.entries(i.NetworkSettings?.Networks ?? {}).map(([name, n]: [string, any]) => ({ name, ip: n.IPAddress || null })),
+        ports: Object.entries(i.NetworkSettings?.Ports ?? {}).flatMap(([p, b]: [string, any]) => (b ?? []).map((x: any) => `${x.HostPort}:${p}`)),
+      };
+    },
+    async usage() {
+      const d: any = await docker.df();
+      const images: any[] = d.Images ?? [], cache: any[] = d.BuildCache ?? [], vols: any[] = d.Volumes ?? [];
+      const unusedImages = images.filter((x) => (x.Containers ?? 0) === 0);
+      const unusedVols = vols.filter((v) => (v.UsageData?.RefCount ?? 1) === 0);
+      const sum = (a: any[], f: (x: any) => number) => a.reduce((s, x) => s + (f(x) || 0), 0);
+      return {
+        images: { count: images.length, sizeBytes: sum(images, (x) => x.Size), unusedCount: unusedImages.length, reclaimableBytes: sum(unusedImages, (x) => x.Size),
+          unused: unusedImages.slice(0, 20).map((x) => ({ id: String(x.Id).replace("sha256:", "").slice(0, 12), tags: (x.RepoTags ?? []).filter((t: string) => t !== "<none>:<none>"), sizeBytes: x.Size })) },
+        buildCache: { count: cache.length, sizeBytes: sum(cache, (x) => x.Size), reclaimableBytes: sum(cache.filter((x) => !x.InUse), (x) => x.Size) },
+        volumes: { count: vols.length, sizeBytes: sum(vols, (v) => Math.max(0, v.UsageData?.Size ?? 0)), unusedCount: unusedVols.length, reclaimableBytes: sum(unusedVols, (v) => Math.max(0, v.UsageData?.Size ?? 0)) },
+        measuredAt: new Date().toISOString(),
+      };
+    },
     async imageDigest(ref, repo) {
       try {
         const info = await docker.getImage(ref).inspect();

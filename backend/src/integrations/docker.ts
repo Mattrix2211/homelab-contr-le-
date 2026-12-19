@@ -103,6 +103,29 @@ export async function getContainerLogs(id: string, tail = 200): Promise<string> 
   return out.logs;
 }
 
+export interface ContainerDetail {
+  restartCount: number; restartPolicy: string; startedAt: string | null; finishedAt: string | null; exitCode: number | null; oomKilled: boolean;
+  health: { status: string; failingStreak: number; lastCheckAt: string | null } | null; image: string; imageId: string;
+  memoryLimitMb: number | null; cpuLimitCores: number | null;
+  mounts: { type: string; name: string | null; destination: string; rw: boolean }[]; networks: { name: string; ip: string | null }[]; ports: string[];
+}
+export async function getContainerDetail(id: string): Promise<ContainerDetail | null> {
+  if (!dockerAvailable()) return null;
+  try { return (await agent<{ detail: ContainerDetail }>("GET", `/v1/containers/${encodeURIComponent(id)}/inspect`)).detail; }
+  catch (err) { lastError = err instanceof Error ? err.message : String(err); return null; }
+}
+export interface DockerUsage {
+  images: { count: number; sizeBytes: number; unusedCount: number; reclaimableBytes: number; unused: { id: string; tags: string[]; sizeBytes: number }[] };
+  buildCache: { count: number; sizeBytes: number; reclaimableBytes: number };
+  volumes: { count: number; sizeBytes: number; unusedCount: number; reclaimableBytes: number };
+  measuredAt: string;
+}
+export async function getDockerUsage(): Promise<DockerUsage | null> {
+  if (!dockerAvailable()) return null;
+  try { return (await agent<{ usage: DockerUsage }>("GET", "/v1/usage", undefined, 30_000)).usage; }
+  catch (err) { lastError = err instanceof Error ? err.message : String(err); return null; }
+}
+
 export type ContainerAction = "start" | "stop" | "restart" | "pause" | "unpause";
 
 export async function performContainerAction(id: string, action: ContainerAction): Promise<void> {

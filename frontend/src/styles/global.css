@@ -1146,3 +1146,22 @@ input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outl
 .ttree__main { flex: 1; min-width: 0; background: none; border: 0; text-align: left; cursor: pointer; color: inherit; display: flex; flex-direction: column; padding: 2px 0; }
 .ttree__name { font-family: var(--font-display); font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
 .ttree__kind { font-size: 11px; }
+
+/* ---- History charts (B3-05b) ---- */
+.schart-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.schart-card { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 10px 12px; min-width: 0; }
+.schart-card__head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.schart-card__title { font-family: var(--font-display); font-weight: 600; font-size: 13px; }
+.schart-card__val { font-size: 14px; }
+.schart-card__age { font-size: 11.5px; margin-top: 4px; }
+.schart-card__age--stale { color: var(--status-warning); font-weight: 600; }
+.schart__svg { width: 100%; height: auto; display: block; touch-action: pan-y; outline-offset: 2px; }
+.schart__svg.is-stale { opacity: 0.6; }
+.schart__grid { stroke: var(--color-border); stroke-width: 1; }
+.schart__tick { fill: var(--color-text-tertiary); font: 400 10px var(--font-mono); }
+.schart__line { fill: none; stroke: var(--btn-primary-bg, var(--color-signal)); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.schart__cmp { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.schart__cursor { stroke: var(--color-text-secondary); stroke-width: 1; }
+.schart__dot { fill: var(--btn-primary-bg, var(--color-signal)); stroke: var(--color-background); stroke-width: 2; }
+.schart__read { min-height: 16px; font: 400 11.5px var(--font-mono); color: var(--color-text-secondary); }
+@media (min-width: 1100px) { .drawer .schart-grid { grid-template-columns: minmax(0, 1fr); } }

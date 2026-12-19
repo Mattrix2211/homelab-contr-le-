@@ -2,7 +2,9 @@ import { Router } from "express";
 import { z } from "zod";
 import { auditRepo } from "../db/repo.js";
 import { requireRole } from "../middleware/auth.js";
-import { filterSnapshot, filterTopology, isFullTech } from "../engines/authz.js";
+import { filterSnapshot, filterTopology, isFullTech, requireFullTech } from "../engines/authz.js";
+import { CONTAINER_SERIES, HOST_SERIES, isPeriod, resourceSeries } from "../engines/seriesCatalog.js";
+import { promInstanceFor } from "../integrations/prometheus.js";
 import { getSnapshot } from "../engines/monitoring.js";
 import { addEdge, containerCandidates, createManualNode, dockerHostId, getNode, guestCandidates, listEdges, listNodes, mergeDuplicate, reconcileDiscovery, removeEdge, updateNode } from "../engines/infra.js";
 import { listGuests, proxmoxAvailable } from "../integrations/proxmox.js";
@@ -52,6 +54,24 @@ infraRouter.get("/", async (req, res) => {
   // Discovery identities, groups and duplicate links are administration data: only a full-tech account receives them.
   const out = nodes.map((n) => ({ ...(fullTech ? n : { ...n, groupName: null, duplicateOf: null, externalRef: null }), live: live(n) }));
   res.json({ nodes: out, edges, generatedAt: snap.generatedAt, canManage: user.role === "admin" });
+});
+
+// History of one resource (B3-05b). Full-tech accounts only (graphs reveal the whole host); the server builds the queries from the node's
+// own identity — the client names a resource and a period, never PromQL.
+infraRouter.get("/:id/series", requireFullTech, async (req, res) => {
+  const n = getNode(req.params.id);
+  if (!n || n.review === "proposed") return res.status(404).json({ error: "not_found" });
+  const period = req.query.period ?? "24h"; if (!isPeriod(period)) return res.status(400).json({ error: "invalid_period" });
+  const compare = req.query.compare === "1";
+  if (n.type === "host" || (n.type === "device" && ["lxc", "vm", "docker-host"].includes(n.kind) && (n.meta as any).promInstance)) {
+    const inst = ((n.meta as any).promInstance as string | undefined) || promInstanceFor({ id: n.id, ip: n.address });
+    return res.json({ kind: "host", ...(await resourceSeries(HOST_SERIES, inst, period, compare)) });
+  }
+  if (n.kind === "container" || (n.type === "service" && (n.meta as any).containerNames?.length)) {
+    const cname = ((n.meta as any).containerNames?.[0] as string | undefined) ?? n.name;
+    return res.json({ kind: "container", ...(await resourceSeries(CONTAINER_SERIES, cname, period, compare)) });
+  }
+  return res.status(404).json({ error: "no_series", message: "Aucun historique pour ce type de ressource" });
 });
 
 const nodeSchema = z.object({

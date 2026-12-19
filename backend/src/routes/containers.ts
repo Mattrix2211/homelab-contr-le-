@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { getSnapshot, refreshSnapshot } from "../engines/monitoring.js";
-import { getContainerLogs, performContainerAction, type ContainerAction } from "../integrations/docker.js";
+import { getContainerDetail, getContainerLogs, getDockerUsage, performContainerAction, type ContainerAction } from "../integrations/docker.js";
+import { abnormalContainers, dockerSummary, THRESHOLDS } from "../engines/dockerInsight.js";
+import { clampTail, redactLogs } from "../engines/logRedaction.js";
 import { runAction } from "../engines/actions.js";
-import { canOperateContainer, canViewContainer, filterSnapshot } from "../engines/authz.js";
+import { canOperateContainer, canViewContainer, filterSnapshot, isFullTech, requireFullTech } from "../engines/authz.js";
 
 export const containersRouter = Router();
 
@@ -12,12 +14,35 @@ containersRouter.get("/", (req, res) => {
   res.json({ containers: snapshot.containers, generatedAt: snapshot.generatedAt });
 });
 
+// Counts and anomalies are computed from what THIS account may see (filtered snapshot): a restricted account never counts anything else.
+containersRouter.get("/summary", (req, res) => {
+  const snap = filterSnapshot(req.auth!.user, getSnapshot());
+  res.json({ summary: dockerSummary(snap.containers), abnormal: abnormalContainers(snap.containers), thresholds: THRESHOLDS, generatedAt: snap.generatedAt });
+});
+
+// Disk usage estimate of the engine: read-only, nothing is ever deleted here. Full-technical accounts only (it describes the whole host).
+containersRouter.get("/usage", requireFullTech, async (_req, res) => {
+  const usage = await getDockerUsage();
+  if (!usage) return res.json({ available: false, reason: "Estimation indisponible : agent Docker non joignable ou trop ancien" });
+  res.json({ available: true, usage, note: "Estimation fournie par le moteur Docker ; rien n’est supprimé automatiquement." });
+});
+
+containersRouter.get("/:id/detail", async (req, res) => {
+  const user = req.auth!.user;
+  if (!canViewContainer(user, getSnapshot(), req.params.id)) return res.status(404).json({ error: "not_found" });
+  const d = await getContainerDetail(req.params.id);
+  if (!d) return res.json({ available: false, reason: "Détail indisponible : agent Docker non joignable ou trop ancien" });
+  // volumes, networks and addresses describe the host layout: only a full-technical account receives them
+  const { mounts, networks, ports, restartPolicy, ...safe } = d;
+  res.json({ available: true, detail: isFullTech(user) ? d : safe });
+});
+
 containersRouter.get("/:id/logs", async (req, res) => {
   if (!canViewContainer(req.auth!.user, getSnapshot(), req.params.id)) return res.status(404).json({ error: "not_found" });
   try {
-    const tail = Number(req.query.tail ?? 200);
-    const logs = await getContainerLogs(req.params.id, Number.isFinite(tail) ? tail : 200);
-    res.json({ logs });
+    const raw = await getContainerLogs(req.params.id, clampTail(req.query.tail));
+    const { text, redacted, truncated } = redactLogs(raw);
+    res.json({ logs: text, redacted, truncated });
   } catch (err) {
     res.status(502).json({ error: err instanceof Error ? err.message : "logs_unavailable" });
   }
