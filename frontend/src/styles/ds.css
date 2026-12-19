@@ -281,3 +281,5 @@ a.ds-chip { text-decoration: none; display: inline-flex; align-items: center; }
 @media (max-width: 700px) { .dash-catalog__list { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .react-grid-item { transition: none !important; } }
 .ds-note a, .ds-calm a { text-decoration: underline; text-underline-offset: 2px; }   /* a link inside a sentence must not rely on colour alone (WCAG 1.4.1) */
+
+.ds-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

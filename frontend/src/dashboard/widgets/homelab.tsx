@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
-import { useAlerts, useHosts, useServices } from "../../api/hooks";
+import { useAlerts, useHosts, useQuickActionsList, useRunQuickAction, useServices } from "../../api/hooks";
 import { useDisplaySettings } from "../../lib/displaySettings";
 import { formatPercent, formatUptime } from "../../lib/format";
-import { QuickActionsPanel } from "../../components/QuickActionsPanel";
+import { ActionButton } from "../../components/ActionButton";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Gauge, Kpi, KpiGrid, MetricBar, type Tone } from "../../ds";
 import { useReportEmpty } from "../engine/WidgetState";
@@ -91,4 +91,16 @@ export function CriticalServices({ settings, format }: WidgetProps) {
   );
 }
 
-export function QuickActionsWidget(_p: WidgetProps) { return <QuickActionsPanel />; }
+export function QuickActionsWidget(_p: WidgetProps) {
+  const { data } = useQuickActionsList();
+  const run = useRunQuickAction();
+  const list = data?.quickActions ?? [];
+  useReportEmpty(data !== undefined && list.length === 0, "Aucune action rapide épinglée");
+  if (data === undefined) return null;
+  if (list.length === 0) return <div className="ds-calm"><span aria-hidden="true">✓</span>Aucune action rapide épinglée. Épinglez-en depuis Administration.</div>;
+  return (
+    <div className="ds-actions">
+      {list.map((qa) => <ActionButton key={qa.id} label={qa.label} level={qa.level} confirmBody={`Exécuter « ${qa.label} » (${qa.action_key} sur ${qa.target}).`} onRun={() => run.mutateAsync(qa.id)} />)}
+    </div>
+  );
+}
