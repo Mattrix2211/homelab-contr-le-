@@ -364,6 +364,7 @@ function AccessEditor({ user, onDone }: { user: ManagedUser; onDone: () => void 
   const save = useSetUserScope();
   const { push } = useToast();
   const [scope, setScope] = useState<TechScope>(user.techScope);
+  const [alertsView, setAlertsView] = useState<boolean>(!!user.alertsView);
   const [levels, setLevels] = useState<Record<string, GrantLevel | "">>(() => {
     const m: Record<string, GrantLevel | ""> = {};
     for (const g of user.grants) m[`${g.resourceType}:${g.resourceId}`] = g.level;
@@ -383,7 +384,7 @@ function AccessEditor({ user, onDone }: { user: ManagedUser; onDone: () => void 
         return { resourceType: resourceType as ResourceGrant["resourceType"], resourceId: rest.join(":"), level: lvl as GrantLevel };
       });
     try {
-      await save.mutateAsync({ id: user.id, techScope: scope, grants: scope === "all" ? [] : grants });
+      await save.mutateAsync({ id: user.id, techScope: scope, grants: scope === "all" ? [] : grants, alertsView: scope === "restricted" && alertsView });
       push("success", "Accès enregistrés");
       onDone();
     } catch (err) {
@@ -418,6 +419,12 @@ function AccessEditor({ user, onDone }: { user: ManagedUser; onDone: () => void 
             </div>
           ))}
         </div>
+      )}
+      {scope === "restricted" && (
+        <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "8px 0", fontSize: 13 }}>
+          <input type="checkbox" checked={alertsView} onChange={(e) => setAlertsView(e.target.checked)} />
+          Voir les alertes des ressources autorisées
+        </label>
       )}
       <p className="text-tertiary" style={{ fontSize: 12 }}>
         « Contrôle » permet d’agir uniquement si le rôle est Opérateur. Une machine accordée couvre ses services et conteneurs.

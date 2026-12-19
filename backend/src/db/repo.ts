@@ -11,6 +11,7 @@ export interface UserRow {
   role: Role;
   display_name: string;
   tech_scope: TechScope;
+  alerts_view?: number;
   created_at: string;
   last_login_at: string | null;
   password_changed_at?: string | null;
@@ -45,6 +46,9 @@ export const usersRepo = {
   },
   setTechScope(id: string, scope: TechScope) {
     db.prepare("UPDATE users SET tech_scope = ? WHERE id = ?").run(scope, id);
+  },
+  setAlertsView(id: string, on: boolean) {
+    db.prepare("UPDATE users SET alerts_view = ? WHERE id = ?").run(on ? 1 : 0, id);
   },
   setRole(id: string, role: Role) {
     db.prepare("UPDATE users SET role = ? WHERE id = ?").run(role, id);

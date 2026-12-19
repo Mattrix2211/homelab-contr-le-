@@ -1,3 +1,4 @@
+import { plural } from "./plural";
 import type { ResourceState, Status } from "../api/types";
 
 // Overall technical health shown by the Cockpit. Hard rule: "all good" is only ever returned when there is at least one
@@ -58,17 +59,17 @@ export function overallHealth(i: HealthInput): OverallHealth {
   const stopped = all.filter((r) => st(r) === "stopped").length;
   const maint = all.filter((r) => st(r) === "maintenance").length;
   const active = all.filter((r) => st(r) !== "stopped" && st(r) !== "maintenance");
-  const note = [stopped > 0 ? `${stopped} élément(s) arrêté(s) volontairement` : "", maint > 0 ? `${maint} en maintenance` : ""].filter(Boolean).join(" · ") || undefined;
+  const note = [stopped > 0 ? plural(stopped, "élément arrêté volontairement", "éléments arrêtés volontairement") : "", maint > 0 ? `${maint} en maintenance` : ""].filter(Boolean).join(" · ") || undefined;
   if (active.length === 0) {
     return { kind: "incomplete", status: "unknown", label: "DONNÉES INCOMPLÈTES", reason: "Tous les éléments sont arrêtés volontairement : aucun état en direct.", note };
   }
   const down = active.filter((r) => st(r) === "down").length;
   if (i.criticalAlerts > 0 || down > 0) {
-    return { kind: "attention", status: "offline", label: "ATTENTION REQUISE", reason: down > 0 ? `${down} élément(s) en panne.` : `${i.criticalAlerts} alerte(s) critique(s).`, note };
+    return { kind: "attention", status: "offline", label: "ATTENTION REQUISE", reason: down > 0 ? `${plural(down, "élément en panne", "éléments en panne")}.` : `${plural(i.criticalAlerts, "alerte critique", "alertes critiques")}.`, note };
   }
   const degraded = active.filter((r) => st(r) === "degraded").length;
   if (i.warnings > 0 || degraded > 0) {
-    return { kind: "degraded", status: "warning", label: "DÉGRADÉ", reason: degraded > 0 ? `${degraded} élément(s) dégradé(s).` : `${i.warnings} avertissement(s).`, note };
+    return { kind: "degraded", status: "warning", label: "DÉGRADÉ", reason: degraded > 0 ? `${plural(degraded, "élément dégradé", "éléments dégradés")}.` : `${plural(i.warnings, "avertissement", "avertissements")}.`, note };
   }
   const unknown = active.filter((r) => ["unknown", "unavailable", "not_configured", "stale"].includes(st(r))).length;
   if (unknown > 0) {
@@ -76,7 +77,7 @@ export function overallHealth(i: HealthInput): OverallHealth {
   }
   const unconfirmed = active.filter((r) => (r as { confirmed?: boolean }).confirmed === false).length;
   if (unconfirmed > 0) {
-    return { kind: "unverified", status: "warning", label: "EN LIGNE · NON CONFIRMÉ", reason: `${unconfirmed} élément(s) en ligne dont la fraîcheur des mesures n'est pas vérifiable (la source ne donne pas l'heure de l'échantillon).`, note };
+    return { kind: "unverified", status: "warning", label: "EN LIGNE · NON CONFIRMÉ", reason: `${plural(unconfirmed, "élément en ligne dont", "éléments en ligne dont")} la fraîcheur des mesures n'est pas vérifiable (la source ne donne pas l'heure de l'échantillon).`, note };
   }
   return { kind: "healthy", status: "online", label: "TOUT VA BIEN", reason: null, note };
 }

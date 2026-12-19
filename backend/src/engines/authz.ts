@@ -21,6 +21,7 @@ export interface Principal {
   id: string;
   role: Role;
   tech_scope: TechScope;
+  alerts_view?: number;
 }
 
 export interface SnapshotLike {
@@ -34,6 +35,16 @@ const ROLE_RANK: Record<Role, number> = { viewer: 1, operator: 2, admin: 3 };
 
 export function isFullTech(p: Principal): boolean {
   return p.tech_scope === "all";
+}
+
+/** Technical access at all: full scope, or at least one explicit grant. A restricted account with nothing granted has no Homelab. */
+export function hasTechAccess(p: Principal): boolean {
+  return isFullTech(p) || grantsRepo.listForUser(p.id).length > 0;
+}
+
+/** May see the alerts of the resources explicitly granted to them (permission off by default). Never the global stream. */
+export function canViewResourceAlerts(p: Principal): boolean {
+  return !isFullTech(p) && p.alerts_view === 1 && grantsRepo.listForUser(p.id).length > 0;
 }
 
 function levelRank(l: GrantLevel) {

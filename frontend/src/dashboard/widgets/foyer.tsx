@@ -4,6 +4,7 @@ import { useAuth } from "../../store/auth";
 import { NAV_ITEMS } from "../../lib/nav";
 import { EmptyState } from "../../components/EmptyState";
 import { Kpi } from "../../ds";
+import { plural } from "../../lib/plural";
 import type { WidgetProps } from "./types";
 
 export function Shortcuts({ format }: WidgetProps) {
@@ -27,7 +28,7 @@ export function Household({ format }: WidgetProps) {
   const enabled = hh[0].modules.filter((m) => m.enabled);
   return (
     <>
-      <Kpi label="Nom du foyer" value={hh[0].name} sub={`${hh[0].spaces.length} espace(s)`} />
+      <Kpi label="Nom du foyer" value={hh[0].name} sub={plural(hh[0].spaces.length, "espace", "espaces")} />
       {format !== "compact" && (enabled.length === 0 ? (
         <div className="ds-note">Aucun module activé. <Link to="/foyer">Choisir les modules du foyer</Link></div>
       ) : (

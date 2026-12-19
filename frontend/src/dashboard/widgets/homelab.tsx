@@ -5,6 +5,7 @@ import { formatPercent, formatUptime } from "../../lib/format";
 import { ActionButton } from "../../components/ActionButton";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Gauge, Kpi, KpiGrid, MetricBar, type Tone } from "../../ds";
+import { moreText } from "../../lib/plural";
 import { useReportEmpty } from "../engine/WidgetState";
 import { num, str, type WidgetProps } from "./types";
 
@@ -24,7 +25,8 @@ export function Alerts({ settings, format }: WidgetProps) {
           <span className={`status-badge status-badge--${a.severity === "critical" ? "offline" : "warning"}`}><span className="status-badge__dot" />{a.severity === "critical" ? "Critique" : "Alerte"}</span>
         </div>
       ))}
-      {alerts.length > shown.length && <div className="ds-note">+ {alerts.length - shown.length} autre(s)</div>}
+      {alerts.length > shown.length && <div className="ds-note">{moreText(alerts.length - shown.length)}</div>}
+      <Link className="ds-more" to="/events">Tout voir</Link>
     </div>
   );
 }
@@ -86,7 +88,7 @@ export function CriticalServices({ settings, format }: WidgetProps) {
   return (
     <div className="ds-list">
       {shown.map((s) => <div className="ds-item" key={s.id} style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}><span className="ds-item__title">{s.name}</span><StatusBadge status={s.status} /></div>)}
-      {list.length > shown.length && <div className="ds-note">+ {list.length - shown.length} autre(s)</div>}
+      {list.length > shown.length && <div className="ds-note">{moreText(list.length - shown.length)}</div>}
     </div>
   );
 }

@@ -10,7 +10,7 @@ export function BottomNav({ onMore }: { onMore: () => void }) {
   const { user } = useAuth();
   const { data } = useHouseholds();
   const appearance = useAppearance();
-  const items = visibleNav({ isAdmin: user?.role === "admin", restricted: user?.techScope === "restricted", households: data?.households ?? [], appearance });
+  const items = visibleNav({ isAdmin: user?.role === "admin", restricted: user?.techScope === "restricted", techAccess: user?.techAccess, households: data?.households ?? [], appearance });
   const home = items.filter((i) => i.group === "home");
   const chosen = (appearance.mobileNav ?? []).map((id) => items.find((i) => i.id === id && i.group !== "home")).filter((i): i is NonNullable<typeof i> => !!i);
   // user's 3 favourites when set (and still allowed), otherwise the first available business modules

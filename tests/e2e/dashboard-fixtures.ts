@@ -8,6 +8,8 @@ export type Config = { schema: 1; items: { id: string; type: string; format: str
 export interface Dash { id: string; name: string; isDefault: boolean; version: number; position: number; config: Config; target?: 'home' | 'homelab' }
 export interface Setup { items: { id: string; label: string; path: string; done: boolean }[]; complete: boolean; dismissed: boolean }
 export interface State {
+  /** override of the signed-in account (permission tests) */
+  user?: Record<string, unknown>;
   dashboards: Dash[]; blocked: Record<string, string>; puts: Config[]; failNext409: boolean; alerts: unknown[]; hosts: unknown[]; catalog?: string[];
   services?: unknown[]; containers?: unknown[]; events?: unknown[]; setup?: Setup; setupCalls?: string[]; creates?: Record<string, unknown>[];
   templates?: { id: string; title: string; description: string; widgets: number }[];
@@ -32,7 +34,7 @@ export async function mockApi(ctx: BrowserContext | Page, s: State): Promise<voi
   await ctx.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const req = route.request(), p = new URL(req.url()).pathname, m = req.method();
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
-    if (p === '/api/auth/me') return json({ user: { id: 'f', email: 'f@example.invalid', displayName: 'Fictif', role: 'admin' }, csrfToken: 'c' });
+    if (p === '/api/auth/me') return json({ user: s.user ?? { id: 'f', email: 'f@example.invalid', displayName: 'Fictif', role: 'admin' }, csrfToken: 'c' });
     if (p.startsWith('/api/dashboards')) {
       const rest = p.slice('/api/dashboards'.length).split('/').filter(Boolean);
       const target = new URL(req.url()).searchParams.get('target') ?? 'home';

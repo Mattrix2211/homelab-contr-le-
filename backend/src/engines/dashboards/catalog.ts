@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Target } from "./model.js";
 
 export type ModuleNeed = { module: string; level: "read" | "write" };
-export type TechNeed = "none" | "any" | "full";   // 'any' = full scope OR at least one granted resource; 'full' = full technical scope only
+export type TechNeed = "none" | "any" | "alerts" | "full";   // 'any' = full scope OR at least one granted resource; 'alerts' = full scope OR a granted resource + the "alerts of my granted resources" permission; 'full' = full technical scope only
 
 export interface WidgetCatalogEntry {
   type: string;
@@ -26,7 +26,7 @@ const variant = z.enum(["number", "gauge", "bars", "sparkline", "list", "table",
 const rid = z.string().min(1).max(64);
 
 export const CATALOG: WidgetCatalogEntry[] = [
-  { type: "alerts", title: "Alertes", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce", legacyHomeId: "alerts" },
+  { type: "alerts", title: "Alertes", category: "homelab", targets: ["home", "homelab"], needs: { tech: "alerts" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce", legacyHomeId: "alerts" },
   { type: "tasks", title: "Tâches", category: "organisation", targets: ["home"], needs: { module: { module: "organization", level: "read" }, tech: "none" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "show", legacyHomeId: "tasks" },
   { type: "calendar", title: "Calendrier", category: "organisation", targets: ["home"], needs: { module: { module: "organization", level: "read" }, tech: "none" }, resources: [], settings: none, defaultFormat: "standard", empty: "show", legacyHomeId: "calendar" },
   { type: "finance-summary", title: "Finances", category: "finances", targets: ["home"], needs: { module: { module: "finance", level: "read" }, tech: "none" }, resources: [], settings: z.object({ variant: z.enum(["number", "gauge", "bars"]).optional() }).strict(), defaultFormat: "standard", empty: "show", legacyHomeId: "finance" },

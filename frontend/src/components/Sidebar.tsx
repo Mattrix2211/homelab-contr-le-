@@ -17,6 +17,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate?: () =
   const items = visibleNav({
     isAdmin: user?.role === "admin",
     restricted: user?.techScope === "restricted",
+    techAccess: user?.techAccess,
     households: data?.households ?? [],
     appearance,
   });

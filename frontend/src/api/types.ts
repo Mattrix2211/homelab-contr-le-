@@ -81,6 +81,10 @@ export interface CurrentUser {
   role: Role;
   displayName: string;
   techScope: TechScope;
+  /** full scope, or at least one granted resource: otherwise the Homelab does not exist for this account */
+  techAccess?: boolean;
+  /** may see the alerts of the resources explicitly granted (permission, off by default) */
+  alertsView?: boolean;
 }
 
 export type TechScope = "all" | "restricted";
@@ -98,6 +102,7 @@ export interface ManagedUser {
   displayName: string;
   lastLoginAt: string | null;
   techScope: TechScope;
+  alertsView?: boolean;
   grants: ResourceGrant[];
 }
 

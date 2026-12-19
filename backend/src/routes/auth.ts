@@ -8,6 +8,9 @@ import { sessionsRepo, usersRepo, auditRepo } from "../db/repo.js";
 import { emitRevocation } from "../engines/revocation.js";
 import { clearSessionCookie, issueSessionCookie, requireAuth } from "../middleware/auth.js";
 
+import { hasTechAccess, canViewResourceAlerts } from "../engines/authz.js";
+/** What the interface needs to know about the technical side, computed server-side. */
+const techFlags = (u: { id: string; role: any; tech_scope: any; alerts_view?: number }) => ({ techAccess: hasTechAccess(u), alertsView: canViewResourceAlerts(u) });
 export const authRouter = Router();
 
 const loginLimiter = rateLimit({
@@ -66,7 +69,7 @@ authRouter.post("/login", loginLimiter, (req, res) => {
   });
 
   res.json({
-    user: { id: user.id, email: user.email, role: user.role, displayName: user.display_name, techScope: user.tech_scope },
+    user: { id: user.id, email: user.email, role: user.role, displayName: user.display_name, techScope: user.tech_scope, ...techFlags(user) },
     csrfToken,
   });
 });
@@ -117,6 +120,7 @@ authRouter.get("/me", (req, res) => {
       role: req.auth.user.role,
       displayName: req.auth.user.display_name,
       techScope: req.auth.user.tech_scope,
+      ...techFlags(req.auth.user),
     },
     csrfToken: req.auth.session.csrf_token,
   });

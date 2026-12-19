@@ -101,6 +101,8 @@ export function useAlerts() {
   return useQuery({
     queryKey: ["alerts"],
     queryFn: () => api.get<{ alerts: EventRow[] }>("/events/alerts"),
+    // critical before warnings everywhere (home, cockpit, custom widgets); stable inside a severity
+    select: (d) => ({ ...d, alerts: [...d.alerts].sort((a, b) => Number(b.severity === "critical") - Number(a.severity === "critical")) }),
     refetchInterval: 10_000,
   });
 }
@@ -479,8 +481,8 @@ export function useSetUserRole() {
 export function useSetUserScope() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, techScope, grants }: { id: string; techScope: TechScope; grants: ResourceGrant[] }) =>
-      api.put(`/config/users/${id}/scope`, { techScope, grants }),
+    mutationFn: ({ id, techScope, grants, alertsView }: { id: string; techScope: TechScope; grants: ResourceGrant[]; alertsView?: boolean }) =>
+      api.put(`/config/users/${id}/scope`, { techScope, grants, alertsView }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["config", "users"] }),
   });
 }

@@ -33,6 +33,7 @@ function RequireAuth({ children }: { children: React.ReactElement }) {
   return children;
 }
 
+import { TechGuard } from "./components/TechGuard";
 export default function App() {
   return (
     <Routes>
@@ -45,7 +46,7 @@ export default function App() {
         }
       >
         <Route path="/" element={<Home />} />
-        <Route path="/homelab" element={<Cockpit />} />
+        <Route path="/homelab" element={<TechGuard><Cockpit /></TechGuard>} />
         <Route path="/finances" element={<Finance />} />
         <Route path="/alimentation" element={<Food />} />
         <Route path="/maison" element={<HomeEnergy />} />
@@ -56,13 +57,13 @@ export default function App() {
         <Route path="/animaux" element={<Pets />} />
         <Route path="/immobilier" element={<Property />} />
         <Route path="/foyer" element={<Household />} />
-        <Route path="/infrastructure" element={<Infrastructure />} />
-        <Route path="/services" element={<Services />} />
-        <Route path="/storage" element={<Storage />} />
-        <Route path="/network" element={<Network />} />
-        <Route path="/home-assistant" element={<HomeAssistant />} />
-        <Route path="/monitoring" element={<Monitoring />} />
-        <Route path="/events" element={<Events />} />
+        <Route path="/infrastructure" element={<TechGuard><Infrastructure /></TechGuard>} />
+        <Route path="/services" element={<TechGuard><Services /></TechGuard>} />
+        <Route path="/storage" element={<TechGuard><Storage /></TechGuard>} />
+        <Route path="/network" element={<TechGuard><Network /></TechGuard>} />
+        <Route path="/home-assistant" element={<TechGuard><HomeAssistant /></TechGuard>} />
+        <Route path="/monitoring" element={<TechGuard><Monitoring /></TechGuard>} />
+        <Route path="/events" element={<TechGuard><Events /></TechGuard>} />
         <Route path="/administration" element={<Administration />} />
         <Route path="/parametres" element={<Settings />} />
       </Route>

@@ -14,7 +14,7 @@ describe('freshness and maintenance in the verdict', () => {
   });
   it('maintenance is told apart from voluntary stop in the note and does not degrade the verdict', () => {
     const r = overallHealth({ ...base, hosts: [op(true), { status: 'offline', state: 'maintenance' }, { status: 'offline', state: 'stopped' }], services: [op(true)] });
-    expect(r.kind).toBe('healthy'); expect(r.note).toMatch(/1 élément\(s\) arrêté\(s\) volontairement · 1 en maintenance/);
+    expect(r.kind).toBe('healthy'); expect(r.note).toMatch(/1 élément arrêté volontairement · 1 en maintenance/);
   });
 });
 

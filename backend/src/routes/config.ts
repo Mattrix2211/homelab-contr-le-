@@ -34,6 +34,7 @@ configRouter.get("/users", requireRole("admin"), (_req, res) => {
     displayName: u.display_name,
     lastLoginAt: u.last_login_at,
     techScope: u.tech_scope,
+    alertsView: u.alerts_view === 1,
     grants: grantsRepo.listForUser(u.id).map((g) => ({ resourceType: g.resource_type, resourceId: g.resource_id, level: g.level })),
   }));
   res.json({ users });
@@ -121,6 +122,7 @@ configRouter.delete("/users/:id", requireRole("admin"), async (req, res) => {
 
 const scopeSchema = z.object({
   techScope: z.enum(["all", "restricted"]),
+  alertsView: z.boolean().optional(),
   grants: z
     .array(
       z.object({
@@ -142,10 +144,11 @@ configRouter.put("/users/:id/scope", requireRole("admin"), (req, res) => {
   }
   usersRepo.setTechScope(target.id, parsed.data.techScope);
   grantsRepo.replaceForUser(target.id, parsed.data.grants);
+  if (parsed.data.alertsView !== undefined) usersRepo.setAlertsView(target.id, parsed.data.techScope === "restricted" && parsed.data.alertsView);
   // Live sockets recompute their view on the next push; closing them here
   // makes the change effective immediately.
   emitRevocation({ userId: target.id });
-  audit(req, "user.scope", target.email, { techScope: parsed.data.techScope, grants: parsed.data.grants.length });
+  audit(req, "user.scope", target.email, { techScope: parsed.data.techScope, grants: parsed.data.grants.length, alertsView: parsed.data.alertsView });
   res.json({ ok: true });
 });
 

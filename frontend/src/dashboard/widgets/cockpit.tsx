@@ -1,6 +1,7 @@
 // Cockpit Homelab sections as widgets (B3-03d). Same data and rules as the former Cockpit page: nothing is invented — a measure
 // the source does not give is shown as "—", an unreachable source says so, and the overall verdict is `overallHealth` unchanged.
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useAlerts, useContainers, useEvents, useHosts, useServices } from "../../api/hooks";
 import { StatusBadge } from "../../components/StatusBadge";
 import { HostTile, ServiceTile } from "../../components/ResourceTiles";
@@ -8,6 +9,7 @@ import { ErrorState } from "../../components/EmptyState";
 import { ResourceDrawer, DrawerMetricRow } from "../../components/ResourceDrawer";
 import { formatMb, formatPercent, formatRatio, formatRelativeTime, formatUptime, averageMeasured } from "../../lib/format";
 import { overallHealth } from "../../lib/health";
+import { moreText } from "../../lib/plural";
 import { loadTone, useDisplaySettings } from "../../lib/displaySettings";
 import { useAuth } from "../../store/auth";
 import type { EventRow } from "../../api/types";
@@ -31,17 +33,19 @@ export function CockpitStatus({ format }: WidgetProps) {
   const hosts = h?.hosts ?? [], services = s?.services ?? [], alerts = a?.alerts ?? [];
   const critical = alerts.filter((x) => x.severity === "critical").length, warnings = alerts.filter((x) => x.severity === "warning").length;
   const restricted = user?.techScope === "restricted" && user.role !== "admin";
+  // a restricted account only sees alert counters when the permission was granted (server filters the data anyway)
+  const showAlerts = !restricted || !!user?.alertsView;
   const overall = overallHealth({ hosts, services, criticalAlerts: critical, warnings, fetchError: hErr || sErr, restrictedScope: restricted, generatedAt: c?.generatedAt ?? null });
   const hostsOn = hosts.filter((x) => x.status === "online").length, servicesOn = services.filter((x) => x.status === "online").length;
   return (
     <>
       <div className="ds-hero">
         <div className="ds-hero__state"><StatusBadge status={overall.status} label={overall.label} /></div>
-        <KpiGrid cols={restricted ? 2 : 4} compact>
+        <KpiGrid cols={showAlerts ? 4 : 2} compact>
           <Kpi label="Services en ligne" value={<>{servicesOn}<small className="ds-of"> / {services.length}</small></>} tone={ratioTone(servicesOn, services.length)} />
           <Kpi label="Machines en ligne" value={<>{hostsOn}<small className="ds-of"> / {hosts.length}</small></>} tone={ratioTone(hostsOn, hosts.length)} />
-          {format !== "compact" && !restricted && <Kpi label="Alertes critiques" value={critical} tone={critical > 0 ? "crit" : "muted"} />}
-          {format !== "compact" && !restricted && <Kpi label="Avertissements" value={warnings} tone={warnings > 0 ? "warn" : "muted"} />}
+          {format !== "compact" && showAlerts && <Kpi label="Alertes critiques" value={critical} tone={critical > 0 ? "crit" : "muted"} />}
+          {format !== "compact" && showAlerts && <Kpi label="Avertissements" value={warnings} tone={warnings > 0 ? "warn" : "muted"} />}
         </KpiGrid>
       </div>
       {(overall.reason || overall.note) && <div role="status" className="summary__reason">{[overall.reason?.replace(/\.$/, ""), overall.note].filter(Boolean).join(" · ")}</div>}
@@ -62,7 +66,7 @@ export function CockpitMachines(_p: WidgetProps) {
   const open = hosts.find((h) => h.id === openId);
   return (
     <>
-      <div className="ds-res-grid">{hosts.map((h) => <HostTile key={h.id} host={h} onClick={() => setOpenId(h.id)} />)}</div>
+      <div className="ds-res-grid" style={hosts.length === 1 ? { gridTemplateColumns: "1fr" } : undefined}>{hosts.map((h) => <HostTile key={h.id} host={h} onClick={() => setOpenId(h.id)} />)}</div>
       {open && (
         <ResourceDrawer title={open.name} subtitle={`${open.role}${open.ip ? ` · ${open.ip}` : ""}`} status={open.status} onClose={() => setOpenId(null)}>
           <div className="drawer__section">
@@ -82,8 +86,8 @@ export function CockpitContainers({ settings, format }: WidgetProps) {
   const { data, isLoading, isError, refetch } = useContainers();
   const all = data?.containers ?? [];
   const list = (settings.onlyProblems ? all.filter((c) => c.state !== "running" || c.health === "unhealthy") : all)
-    .slice().sort((a, b) => Number(a.state === "running") - Number(b.state === "running") || a.name.localeCompare(b.name));
-  const limit = num(settings.limit, format === "compact" ? 5 : format === "detail" ? 20 : 8);
+    .slice().sort((a, b) => Number(a.state === "running" && a.health !== "unhealthy") - Number(b.state === "running" && b.health !== "unhealthy") || a.name.localeCompare(b.name));
+  const limit = num(settings.limit, format === "detail" ? 10 : 5);
   const shown = list.slice(0, limit);
   const running = all.filter((c) => c.state === "running").length;
   useReportEmpty(!isLoading && !isError && list.length === 0, settings.onlyProblems ? "Aucun conteneur en difficulté" : "Aucun conteneur remonté");
@@ -102,7 +106,8 @@ export function CockpitContainers({ settings, format }: WidgetProps) {
           </div>
         ))}
       </div>
-      {list.length > shown.length && <div className="ds-note">+ {list.length - shown.length} autre(s)</div>}
+      {list.length > shown.length && <div className="ds-note">{moreText(list.length - shown.length)}</div>}
+      <Link className="ds-more" to="/services">Tout voir</Link>
     </>
   );
 }
@@ -159,6 +164,11 @@ export function CockpitActivity({ settings, format }: WidgetProps) {
   if (isLoading) return <div className="ds-skel" aria-hidden="true"><i /><i /></div>;
   if (events.length === 0) return <div className="ds-note">Aucune activité pour l’instant.</div>;
   const names = new Map<string, string>([...(h?.hosts ?? []).map((x) => [x.id, x.name] as const), ...(s?.services ?? []).map((x) => [x.id, x.name] as const)]);
-  const limit = num(settings.limit, format === "compact" ? 3 : format === "detail" ? 10 : 6);
-  return <Timeline items={events.slice(0, limit).map((e) => ({ id: e.id, tone: eventTone(e), title: e.message, meta: names.get(e.source) ?? SYSTEM_SOURCES[e.source], when: formatRelativeTime(e.created_at) }))} />;
+  const limit = num(settings.limit, format === "compact" ? 4 : format === "detail" ? 10 : 6);
+  return (
+    <>
+      <Timeline items={events.slice(0, limit).map((e) => ({ id: e.id, tone: eventTone(e), title: e.message, meta: names.get(e.source) ?? SYSTEM_SOURCES[e.source], when: formatRelativeTime(e.created_at) }))} />
+      <Link className="ds-more" to="/events">Tout voir</Link>
+    </>
+  );
 }

@@ -1,7 +1,7 @@
 // Access rules for dashboard widgets. Deny by default; evaluated against the user's CURRENT rights (on save AND on read),
 // so a right removed after the dashboard was saved makes the widget "blocked" instead of leaking data.
 import { grantsRepo } from "../../db/repo.js";
-import { computeScope, isFullTech, type Principal, type SnapshotLike } from "../authz.js";
+import { canViewResourceAlerts, computeScope, isFullTech, type Principal, type SnapshotLike } from "../authz.js";
 import { canAccessSpace, householdsOf, moduleEnabled, spacesVisibleTo } from "../households.js";
 import { catalogEntry, type WidgetCatalogEntry } from "./catalog.js";
 import type { DashboardItem } from "./model.js";
@@ -22,7 +22,7 @@ export function moduleStatus(userId: string, module: string, level: "read" | "wr
 }
 
 const techOk = (p: Principal, e: WidgetCatalogEntry) =>
-  e.needs.tech === "none" || isFullTech(p) || (e.needs.tech === "any" && grantsRepo.listForUser(p.id).length > 0);
+  e.needs.tech === "none" || isFullTech(p) || (e.needs.tech === "any" && grantsRepo.listForUser(p.id).length > 0) || (e.needs.tech === "alerts" && canViewResourceAlerts(p));
 
 export function canUseType(p: Principal, e: WidgetCatalogEntry): boolean {
   if (e.needs.module && !hasModuleAccess(p.id, e.needs.module.module, e.needs.module.level)) return false;

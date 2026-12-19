@@ -51,6 +51,8 @@ const RESTRICTED_TECH_PAGES = new Set(["homelab", "infrastructure", "services"])
 export function visibleNav(opts: {
   isAdmin: boolean;
   restricted: boolean;
+  /** false: no technical right at all -> no Homelab group */
+  techAccess?: boolean;
   households: HouseholdInfo[];
   appearance: Appearance;
 }): NavItem[] {
@@ -60,6 +62,7 @@ export function visibleNav(opts: {
   const items = NAV_ITEMS.filter((i) => {
     if (i.admin && !opts.isAdmin) return false;
     if (i.module && !modulesOn.has(i.module)) return false;
+    if (i.group === "homelab" && opts.techAccess === false) return false;
     if (i.group === "homelab" && opts.restricted && !RESTRICTED_TECH_PAGES.has(i.id)) return false;
     if (!i.pinned && opts.appearance.navHidden.includes(i.id)) return false;
     return true;

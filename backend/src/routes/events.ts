@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { eventsRepo, auditRepo } from "../db/repo.js";
+import { getSnapshot } from "../engines/monitoring.js";
+import { neutralAlertsFor, bySeverityThenDate } from "../engines/resourceAlerts.js";
 
 export const eventsRouter = Router();
 
@@ -13,14 +15,15 @@ function clampLimit(raw: unknown, fallback: number, cap: number): number {
 }
 
 eventsRouter.get("/", (req, res) => {
-  if (req.auth!.user.tech_scope !== "all") return res.json({ events: [] });
   const limit = clampLimit(req.query.limit, 200, 500);
+  // restricted account: nothing, unless it holds the "alerts of my granted resources" permission (neutral alerts only, never the stored text)
+  if (req.auth!.user.tech_scope !== "all") return res.json({ events: neutralAlertsFor(req.auth!.user, getSnapshot(), { history: true, limit }) });
   res.json({ events: eventsRepo.list(limit) });
 });
 
 eventsRouter.get("/alerts", (req, res) => {
-  if (req.auth!.user.tech_scope !== "all") return res.json({ alerts: [] });
-  res.json({ alerts: eventsRepo.activeAlerts() });
+  if (req.auth!.user.tech_scope !== "all") return res.json({ alerts: neutralAlertsFor(req.auth!.user, getSnapshot()) });
+  res.json({ alerts: (eventsRepo.activeAlerts() as any[]).sort(bySeverityThenDate) });
 });
 
 eventsRouter.get("/audit", (req, res) => {
