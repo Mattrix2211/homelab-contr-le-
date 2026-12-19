@@ -1,6 +1,6 @@
 // Static description of every widget type (no React here: the geometry/settings contract is unit-tested in node).
 // The component of each type lives in registry.tsx and is loaded lazily.
-import { mdiBankOutline, mdiBellOutline, mdiCalendarClock, mdiCalendarMonthOutline, mdiCheckboxMarkedCircleOutline, mdiFlashOutline, mdiHomeAnalytics, mdiLinkVariant, mdiPulse, mdiServer, mdiViewDashboardOutline, mdiAccountGroupOutline } from "@mdi/js";
+import { mdiRocketLaunchOutline, mdiDocker, mdiHistory, mdiBankOutline, mdiBellOutline, mdiCalendarClock, mdiCalendarMonthOutline, mdiCheckboxMarkedCircleOutline, mdiFlashOutline, mdiHomeAnalytics, mdiLinkVariant, mdiPulse, mdiServer, mdiViewDashboardOutline, mdiAccountGroupOutline } from "@mdi/js";
 import type { EmptyPolicy, Format } from "./types";
 
 export interface Geometry { w: number; h: number | "auto"; minW: number; minH: number }
@@ -34,11 +34,15 @@ export const META: WidgetMeta[] = [
   { type: "homelab-summary", title: "Homelab", icon: mdiHomeAnalytics, category: "homelab", formats: std(g(4, "auto", 3, 3), g(4, "auto", 3, 3), g(6, "auto", 4, 4)), settings: [] },
   { type: "household", title: "Foyer", icon: mdiAccountGroupOutline, category: "foyer", formats: std(g(4, "auto", 3, 3), g(4, "auto", 3, 3), g(6, "auto", 4, 4)), settings: [] },
   { type: "shortcuts", title: "Raccourcis", icon: mdiLinkVariant, category: "outils", formats: std(g(4, "auto", 3, 2), g(6, "auto", 3, 3), g(12, "auto", 6, 3)), settings: [] },
-  // sections of the legacy Cockpit (ported to the engine in B3-03d)
-  { type: "cockpit-quick-actions", title: "Actions rapides", icon: mdiFlashOutline, category: "homelab", formats: std(g(12, "auto"), g(12, "auto"), g(12, "auto")), settings: [] },
-  { type: "cockpit-machines", title: "Machines", icon: mdiServer, category: "homelab", formats: std(g(12, "auto"), g(12, "auto"), g(12, "auto")), settings: [] },
-  { type: "cockpit-services", title: "Services", icon: mdiPulse, category: "homelab", formats: std(g(12, "auto"), g(12, "auto"), g(12, "auto")), settings: [] },
-  { type: "cockpit-resources", title: "Ressources", icon: mdiViewDashboardOutline, category: "homelab", formats: std(g(12, "auto"), g(12, "auto"), g(12, "auto")), settings: [] },
+  { type: "setup-checklist", title: "Premiers pas", icon: mdiRocketLaunchOutline, category: "outils", formats: std(g(12, "auto", 4, 1), g(12, "auto", 4, 1), g(12, "auto", 4, 1)), settings: [] },
+  // Cockpit Homelab (B3-03d)
+  { type: "cockpit-status", title: "État global", icon: mdiHomeAnalytics, category: "homelab", formats: std(g(12, "auto", 6, 2), g(12, "auto", 6, 2), g(12, "auto", 6, 2)), settings: [] },
+  { type: "cockpit-machines", title: "Machines", icon: mdiServer, category: "homelab", formats: std(g(12, "auto", 4, 2), g(12, "auto", 4, 2), g(12, "auto", 4, 2)), settings: [] },
+  { type: "cockpit-containers", title: "Conteneurs Docker", icon: mdiDocker, category: "homelab", formats: std(g(6, "auto", 3, 2), g(6, "auto", 4, 2), g(12, "auto", 6, 2)), settings: [{ key: "onlyProblems", kind: "switch", label: "Seulement les conteneurs en difficulté", default: false }, { key: "limit", kind: "count", label: "Conteneurs listés", min: 1, max: 30, default: 8 }] },
+  { type: "cockpit-services", title: "Services critiques", icon: mdiPulse, category: "homelab", formats: std(g(6, "auto", 3, 2), g(6, "auto", 4, 2), g(12, "auto", 6, 2)), settings: [] },
+  { type: "cockpit-resources", title: "Ressources globales", icon: mdiViewDashboardOutline, category: "homelab", formats: std(g(6, "auto", 3, 2), g(6, "auto", 4, 2), g(12, "auto", 6, 2)), settings: [] },
+  { type: "cockpit-activity", title: "Activité récente", icon: mdiHistory, category: "homelab", formats: std(g(6, "auto", 3, 2), g(6, "auto", 4, 2), g(12, "auto", 6, 2)), settings: [{ key: "limit", kind: "count", label: "Événements listés", min: 1, max: 20, default: 6 }] },
+  { type: "cockpit-quick-actions", title: "Actions rapides", icon: mdiFlashOutline, category: "homelab", formats: std(g(12, "auto", 4, 1), g(12, "auto", 4, 1), g(12, "auto", 4, 1)), settings: [] },
 ];
 
 export const metaOf = (type: string): WidgetMeta | undefined => META.find((m) => m.type === type);
@@ -50,4 +54,6 @@ export const CATEGORY_LABEL: Record<WidgetMeta["category"], string> = { foyer: "
 export const DEFAULT_EMPTY: Record<string, EmptyPolicy> = {
   alerts: "reduce", tasks: "show", calendar: "show", "finance-summary": "show", "finance-upcoming": "reduce", "host-metrics": "show", "critical-services": "reduce",
   "quick-actions": "hide", "homelab-summary": "show", household: "show", shortcuts: "show",
+  "setup-checklist": "hide", "cockpit-status": "show", "cockpit-machines": "show", "cockpit-containers": "show", "cockpit-services": "show",
+  "cockpit-resources": "show", "cockpit-activity": "reduce", "cockpit-quick-actions": "hide",
 };

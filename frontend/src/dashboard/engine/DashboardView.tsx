@@ -3,7 +3,7 @@ import ReactGridLayout, { useContainerWidth } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import { DEFAULT_EMPTY } from "../meta";
-import { applyGrid, formatFor, itemOf, moveItem, phoneOrder, readingOrder, toGrid, visibleDesktop } from "../model";
+import { applyGrid, compactRows, formatFor, itemOf, moveItem, phoneOrder, readingOrder, toGrid, visibleDesktop } from "../model";
 import type { Blocked, DashboardConfig, Device } from "../types";
 import { GRID_COLS } from "../types";
 import { WidgetCard, type EditControls } from "./WidgetCard";
@@ -13,9 +13,9 @@ import type { MenuItem } from "../../ds";
  * Renders one dashboard for one device. Desktop = 12-column grid (drag/resize while editing, automatic heights by default);
  * mobile = a single column in the phone's own order. Both read their own layout: the other one is never touched.
  */
-export function DashboardView({ config, blocked, device, editing, onChange, menuFor }: {
+export function DashboardView({ config, blocked, device, editing, onChange, menuFor, onRemoveBlocked }: {
   config: DashboardConfig; blocked: Record<string, Blocked>; device: Device; editing: boolean;
-  onChange?: (next: DashboardConfig) => void; menuFor?: (id: string) => MenuItem[];
+  onChange?: (next: DashboardConfig) => void; menuFor?: (id: string) => MenuItem[]; onRemoveBlocked?: (id: string) => void;
 }) {
   const [measured, setMeasured] = useState<Record<string, number>>({});
   const [empty, setEmpty] = useState<Record<string, boolean>>({});
@@ -35,7 +35,7 @@ export function DashboardView({ config, blocked, device, editing, onChange, menu
       down: idx < ids.length - 1 ? () => onChange?.(moveItem(config, id, 1, device, measured)) : undefined,
     };
     return <WidgetCard key={id} item={it} format={formatFor(config, id, device)} cols={device === "desktop" ? config.layouts.desktop.find((d) => d.i === id)?.w ?? 4 : GRID_COLS}
-      blocked={blocked[id]} editing={editing} controls={editing ? controls : undefined} auto={auto} onEmpty={onEmpty} onMeasure={onMeasure} />;
+      blocked={blocked[id]} onRemoveBlocked={onRemoveBlocked ? () => onRemoveBlocked(id) : undefined} editing={editing} controls={editing ? controls : undefined} auto={auto} onEmpty={onEmpty} onMeasure={onMeasure} />;
   };
 
   if (device === "mobile") {
@@ -50,7 +50,7 @@ export function DashboardView({ config, blocked, device, editing, onChange, menu
   const vis = visibleDesktop(config);
   const ids = readingOrder(vis).map((d) => d.i);
   const shown = vis.filter((d) => !hiddenEmpty(d.i));
-  const layout = toGrid({ ...config, layouts: { ...config.layouts, desktop: shown } }, measured, reduced);
+  const layout = compactRows(toGrid({ ...config, layouts: { ...config.layouts, desktop: shown } }, measured, reduced));   // display only: stored coordinates are never rewritten by this
   return (
     <div ref={containerRef as React.RefObject<HTMLDivElement>} className="widget-area" data-device="desktop">
       {mounted && (

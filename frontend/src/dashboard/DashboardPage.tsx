@@ -30,7 +30,8 @@ function useNarrow(ref: React.RefObject<HTMLElement | null>) {
  * Dashboard page shared by the Home (and, in B3-03d, the Homelab cockpit): tabs for several dashboards, the engine view,
  * and the "Personnaliser" editor (catalogue, per-widget settings, undo/redo, desktop/mobile preview, autosave with version check).
  */
-export function DashboardPage({ target, title, above }: { target: Target; title: string; above?: ReactNode }) {
+export interface PageContext { isDefault: boolean; config?: DashboardConfig }
+export function DashboardPage({ target, title, above }: { target: Target; title: string; above?: ReactNode | ((ctx: PageContext) => ReactNode) }) {
   const { push } = useToast();
   const pageRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(pageRef);
@@ -101,11 +102,20 @@ export function DashboardPage({ target, title, above }: { target: Target; title:
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, [editing]);
 
+  // "Retirer" on a blocked card works outside edit mode too: one save of the stored config without that widget (stale version = conflict, as everywhere)
+  const removeBlocked = async (id: string) => {
+    if (!activeId || !serverCfg) return;
+    if (editing) { if (hist) apply(M.removeItem(hist.present, id), "Widget retiré"); return; }
+    try { const d = await save.mutateAsync({ id: activeId, version: detail.data!.dashboard.version, config: M.removeItem(serverCfg, id) }); version.current = d.dashboard.version; setNote("Widget retiré"); }
+    catch (e) { if (e instanceof ApiError && e.status === 409) { await detail.refetch(); push("error", "Ce tableau a été modifié ailleurs : réessayez."); } else push("error", e instanceof Error ? e.message : "Action impossible"); }
+  };
+
   const menuFor = useMemo(() => (id: string): MenuItem[] => {
     const c = hist?.present; if (!c) return [];
     const title = metaOf(c.items.find((i) => i.id === id)?.type ?? "")?.title ?? "widget";
     return [
       { label: "Réglages", onSelect: () => setModal({ settings: id }) },
+      ...(device === "desktop" && c.layouts.desktop.find((d) => d.i === id)?.h !== "auto" ? [{ label: "Hauteur selon le contenu", onSelect: () => apply(M.setAutoHeight(c, id), `${title} : hauteur automatique`) }] : []),
       { label: "Dupliquer", disabled: c.items.length >= MAX_ITEMS, onSelect: () => apply(M.duplicateItem(c, id), `${title} dupliqué`) },
       { label: device === "mobile" ? "Masquer sur téléphone" : "Masquer sur ordinateur", onSelect: () => apply(M.setHidden(c, id, device, true), `${title} masqué`) },
       { label: "Supprimer", danger: true, onSelect: () => apply(M.removeItem(c, id), `${title} supprimé`) },
@@ -120,17 +130,22 @@ export function DashboardPage({ target, title, above }: { target: Target; title:
   };
 
   const actions = editing ? (
-    <>
-      {!narrow && <Segmented label="Aperçu" size="sm" value={preview} onChange={setPreview} options={[{ value: "desktop", label: <><Icon path={mdiMonitor} size={14} /> Ordinateur</> }, { value: "mobile", label: <><Icon path={mdiCellphone} size={14} /> Téléphone</> }]} />}
-      <IconButton path={mdiUndo} label="Annuler" disabled={!hist?.past.length} onClick={() => setHist((h) => (h ? M.undo(h) : h))} />
-      <IconButton path={mdiRedo} label="Rétablir" disabled={!hist?.future.length} onClick={() => setHist((h) => (h ? M.redo(h) : h))} />
-      <button type="button" className="btn btn--sm" onClick={() => setModal("catalog")}><Icon path={mdiPlus} size={16} /> Ajouter un widget</button>
-      <MenuButton label="Plus d’actions" items={[
-        { label: "Mes tableaux…", onSelect: () => setModal("manage") },
-        { label: "Réinitialiser la disposition", onSelect: () => hist && apply(M.resetDevice(hist.present, device), "Disposition réinitialisée") },
-      ]} />
-      <button type="button" className="btn btn--sm" onClick={finish}>Terminer</button>
-    </>
+    <div className="dash-editbar">
+      <div className="dash-editbar__grp">
+        {!narrow && <Segmented label="Aperçu" size="sm" value={preview} onChange={setPreview} options={[{ value: "desktop", label: <><Icon path={mdiMonitor} size={14} /> Ordinateur</> }, { value: "mobile", label: <><Icon path={mdiCellphone} size={14} /> Téléphone</> }]} />}
+        <IconButton path={mdiUndo} label="Annuler" disabled={!hist?.past.length} onClick={() => setHist((h) => (h ? M.undo(h) : h))} />
+        <IconButton path={mdiRedo} label="Rétablir" disabled={!hist?.future.length} onClick={() => setHist((h) => (h ? M.redo(h) : h))} />
+        <MenuButton label="Plus d’actions" items={[
+          { label: "Mes tableaux…", onSelect: () => setModal("manage") },
+          ...(device === "desktop" ? [{ label: "Ajuster toutes les hauteurs au contenu", onSelect: () => hist && apply(M.fitAllHeights(hist.present), "Hauteurs ajustées au contenu") }] : []),
+          { label: "Réinitialiser la disposition", onSelect: () => hist && apply(M.resetDevice(hist.present, device), "Disposition réinitialisée") },
+        ]} />
+      </div>
+      <div className="dash-editbar__grp dash-editbar__grp--main">
+        <button type="button" className="btn btn--sm" aria-label="Ajouter un widget" onClick={() => setModal("catalog")}><Icon path={mdiPlus} size={16} /> Ajouter</button>
+        <button type="button" className="btn btn--sm btn--primary" onClick={finish}>Terminer</button>
+      </div>
+    </div>
   ) : <button type="button" className="btn btn--sm btn--ghost" onClick={startEdit} disabled={!serverCfg}>Personnaliser</button>;
 
   return (
@@ -144,9 +159,9 @@ export function DashboardPage({ target, title, above }: { target: Target; title:
           {hiddenHere.map((id) => { const it = cfg.items.find((i) => i.id === id); return it ? <button key={id} type="button" className="btn btn--sm" onClick={() => apply(M.setHidden(cfg, id, device, false), `${metaOf(it.type)?.title} affiché`)}>+ {metaOf(it.type)?.title ?? it.type}</button> : null; })}
         </div>
       )}
-      {above}
+      {typeof above === "function" ? above({ isDefault: summaries.find((d) => d.id === activeId)?.isDefault ?? false, config: serverCfg }) : above}
       {summaries.length > 1 && (
-        <div className="dash-tabs"><Segmented mode="tabs" label="Tableaux de bord" value={activeId ?? ""} onChange={(v) => !editing && setChosen(v)} options={summaries.map((d) => ({ value: d.id, label: d.name, disabled: editing && d.id !== activeId }))} /></div>
+        <div className="dash-tabs"><Segmented mode="tabs" label="Tableaux de bord" value={activeId ?? ""} onChange={(v) => !editing && setChosen(v)} options={summaries.map((d) => ({ value: d.id, label: <span className="dash-tabs__name" title={d.name}>{d.name}</span>, disabled: editing && d.id !== activeId }))} /></div>
       )}
       {list.isError || detail.isError ? <div role="alert" className="ds-note ds-note--crit">Tableau de bord indisponible. <button className="btn btn--sm btn--ghost" onClick={() => { list.refetch(); detail.refetch(); }}>Réessayer</button></div>
         : !cfg ? <div className="ds-skel" aria-hidden="true"><i /><i /><i /></div>
@@ -154,7 +169,7 @@ export function DashboardPage({ target, title, above }: { target: Target; title:
           <div className="ds-card"><div className="ds-note">{cfg.items.length === 0 ? "Ce tableau est vide." : "Aucun widget affiché."} {!editing && <button className="btn btn--sm btn--ghost" onClick={startEdit}>Personnaliser</button>}</div></div>
         ) : (
           <div className={device === "mobile" && !narrow ? "dash-phone" : undefined} data-preview={device === "mobile" && !narrow ? "mobile" : undefined}>
-            <DashboardView config={cfg} blocked={blocked} device={device} editing={editing} onChange={(n) => apply(n)} menuFor={menuFor} />
+            <DashboardView config={cfg} blocked={blocked} device={device} editing={editing} onChange={(n) => apply(n)} menuFor={menuFor} onRemoveBlocked={removeBlocked} />
           </div>
         )}
       {modal === "catalog" && hist && <CatalogModal target={target} full={hist.present.items.length >= MAX_ITEMS} onPick={addable} onClose={() => setModal(null)} />}

@@ -56,7 +56,7 @@ export function HostMetrics({ settings, format }: WidgetProps) {
   const host = (data?.hosts ?? []).find((h) => h.id === id);
   useReportEmpty(!id, "Machine non choisie");
   if (!id) return <div className="ds-note">Choisissez une machine dans les réglages du widget.</div>;
-  if (!host) return <div className="ds-note">Machine indisponible pour le moment.</div>;
+  if (!host) return <div className="ds-note">Machine indisponible pour le moment (retirée ou injoignable).</div>;
   const rows = [
     { label: "CPU", value: host.cpuPercent, unit: "%" as const, tone: loadTone(host.cpuPercent, display.loadWarn, display.loadCrit) },
     { label: "RAM", value: host.ramPercent, unit: "%" as const, tone: loadTone(host.ramPercent, display.loadWarn, display.loadCrit) },

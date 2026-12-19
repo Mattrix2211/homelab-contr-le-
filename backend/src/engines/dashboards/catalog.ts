@@ -26,7 +26,7 @@ const variant = z.enum(["number", "gauge", "bars", "sparkline", "list", "table",
 const rid = z.string().min(1).max(64);
 
 export const CATALOG: WidgetCatalogEntry[] = [
-  { type: "alerts", title: "Alertes", category: "homelab", targets: ["home", "homelab"], needs: { tech: "any" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce", legacyHomeId: "alerts" },
+  { type: "alerts", title: "Alertes", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce", legacyHomeId: "alerts" },
   { type: "tasks", title: "Tâches", category: "organisation", targets: ["home"], needs: { module: { module: "organization", level: "read" }, tech: "none" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "show", legacyHomeId: "tasks" },
   { type: "calendar", title: "Calendrier", category: "organisation", targets: ["home"], needs: { module: { module: "organization", level: "read" }, tech: "none" }, resources: [], settings: none, defaultFormat: "standard", empty: "show", legacyHomeId: "calendar" },
   { type: "finance-summary", title: "Finances", category: "finances", targets: ["home"], needs: { module: { module: "finance", level: "read" }, tech: "none" }, resources: [], settings: z.object({ variant: z.enum(["number", "gauge", "bars"]).optional() }).strict(), defaultFormat: "standard", empty: "show", legacyHomeId: "finance" },
@@ -37,11 +37,16 @@ export const CATALOG: WidgetCatalogEntry[] = [
   { type: "homelab-summary", title: "Homelab", category: "homelab", targets: ["home"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "compact", empty: "show", legacyHomeId: "homelab" },
   { type: "household", title: "Foyer", category: "foyer", targets: ["home"], needs: { tech: "none" }, resources: [], settings: none, defaultFormat: "compact", empty: "show", legacyHomeId: "household" },
   { type: "shortcuts", title: "Raccourcis", category: "outils", targets: ["home"], needs: { tech: "none" }, resources: [], settings: none, defaultFormat: "compact", empty: "show", legacyHomeId: "shortcuts" },
-  // composite sections of the legacy Cockpit (ported on the engine in B3-03d); never offered on the Home
-  { type: "cockpit-quick-actions", title: "Actions rapides", category: "homelab", targets: ["homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "detail", empty: "hide" },
+  // "Premiers pas": a card like the others (movable, removable); hides itself once everything is done or dismissed
+  { type: "setup-checklist", title: "Premiers pas", category: "outils", targets: ["home"], needs: { tech: "none" }, resources: [], settings: none, defaultFormat: "standard", empty: "hide" },
+  // Cockpit Homelab (B3-03d): sections of the legacy Cockpit as widgets; never offered on the Home
+  { type: "cockpit-status", title: "État global", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "detail", empty: "show" },
   { type: "cockpit-machines", title: "Machines", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "detail", empty: "show" },
-  { type: "cockpit-services", title: "Services", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "detail", empty: "show" },
-  { type: "cockpit-resources", title: "Ressources", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "detail", empty: "show" },
+  { type: "cockpit-containers", title: "Conteneurs Docker", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: z.object({ onlyProblems: z.boolean().optional(), limit: z.number().int().min(1).max(30).optional() }).strict(), defaultFormat: "standard", empty: "show" },
+  { type: "cockpit-services", title: "Services critiques", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "detail", empty: "show" },
+  { type: "cockpit-resources", title: "Ressources globales", category: "homelab", targets: ["homelab"], needs: { tech: "any" }, resources: [], settings: none, defaultFormat: "standard", empty: "show" },
+  { type: "cockpit-activity", title: "Activité récente", category: "homelab", targets: ["homelab"], needs: { tech: "full" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(20).optional() }).strict(), defaultFormat: "standard", empty: "reduce" },
+  { type: "cockpit-quick-actions", title: "Actions rapides", category: "homelab", targets: ["homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "detail", empty: "hide" },
 ];
 
 export const catalogEntry = (type: string) => CATALOG.find((c) => c.type === type);

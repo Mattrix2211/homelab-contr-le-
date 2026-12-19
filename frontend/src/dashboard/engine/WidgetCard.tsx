@@ -7,20 +7,30 @@ import type { Blocked, DashboardItem, EmptyPolicy, Format } from "../types";
 import { WidgetStateProvider } from "./WidgetState";
 import { Icon, IconButton, MenuButton, type MenuItem } from "../../ds";
 
+/** What a blocked card says. Deliberately generic: it never tells whether a resource exists, only what the user can do about it. */
+export const BLOCKED_TEXT: Record<Blocked, string> = {
+  type_unavailable: "Vous n’avez plus accès à ce widget.",
+  module_disabled: "Le module de ce widget est désactivé.",
+  resource_unavailable: "Cette ressource n’est pas accessible (retirée ou non autorisée).",
+};
+
 export interface EditControls { menu: MenuItem[]; up?: () => void; down?: () => void; drag: boolean }
 
 /** One widget: header, body (lazy component), loading / blocked / unavailable states and the "if empty" policy. */
-export function WidgetCard({ item, format, cols, blocked, editing, controls, auto, onEmpty, onMeasure }: {
+export function WidgetCard({ item, format, cols, blocked, editing, controls, auto, onEmpty, onMeasure, onRemoveBlocked }: {
   item: DashboardItem; format: Format; cols: number; blocked?: Blocked; editing: boolean; controls?: EditControls;
+  /** blocked widget: remove it from the dashboard (also outside edit mode) */ onRemoveBlocked?: () => void;
   /** desktop grid with automatic height: report the content height (in rows) */ auto?: boolean;
   onEmpty?: (id: string, empty: boolean) => void; onMeasure?: (id: string, rows: number) => void;
 }) {
   const meta = metaOf(item.type);
-  const [emptyMsg, setEmptyMsg] = useState<string | null>(null);
+  // undefined = the widget has not said anything yet. A card re-mounted off-screen (hidden while empty) must not announce "not empty" before its widget has spoken:
+  // that made it flap in and out of the grid forever.
+  const [emptyMsg, setEmptyMsg] = useState<string | null | undefined>(undefined);
   const report = useCallback((m: string | null) => setEmptyMsg(m), []);
   const policy: EmptyPolicy = item.empty ?? DEFAULT_EMPTY[item.type] ?? "show";
   const reduced = !!emptyMsg && policy === "reduce" && !editing;
-  useEffect(() => { onEmpty?.(item.id, !!emptyMsg); }, [emptyMsg, item.id, onEmpty]);
+  useEffect(() => { if (emptyMsg !== undefined) onEmpty?.(item.id, !!emptyMsg); }, [emptyMsg, item.id, onEmpty]);
 
   const section = useRef<HTMLElement>(null), body = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -38,7 +48,12 @@ export function WidgetCard({ item, format, cols, blocked, editing, controls, aut
   const title = meta?.title ?? "Widget";
   let content: ReactNode;
   if (blocked) {
-    content = <div className="ds-note" role="status">{blocked === "resource_unavailable" ? "Ressource non accessible" : "Widget non disponible pour ce compte"}</div>;
+    content = (
+      <div className="widget__blocked" role="status">
+        <span>{BLOCKED_TEXT[blocked]}</span>
+        {onRemoveBlocked && <button type="button" className="btn btn--sm btn--ghost" aria-label={`Retirer ${meta?.title ?? "ce widget"} du tableau`} onClick={onRemoveBlocked}>Retirer</button>}
+      </div>
+    );
   } else if (!Component) {
     content = <div className="ds-note">Ce widget n’est pas encore disponible.</div>;
   } else {
@@ -52,7 +67,7 @@ export function WidgetCard({ item, format, cols, blocked, editing, controls, aut
   }
   return (
     <WidgetStateProvider report={report}>
-      <section ref={section} className={`ds-card widget widget--cell${reduced ? " widget--reduced" : ""}${editing ? " widget--editing" : ""}`} aria-label={title} data-widget-type={item.type}>
+      <section ref={section} className={`ds-card widget widget--cell${blocked ? " widget--blocked" : ""}${reduced ? " widget--reduced" : ""}${editing ? " widget--editing" : ""}`} aria-label={title} data-widget-type={item.type}>
         <div className={`widget__head${controls?.drag ? " widget__head--drag" : ""}`}>
           {meta && <span className="widget__icon" aria-hidden="true"><Icon path={meta.icon} size={16} /></span>}
           <div className="section-title">{title}</div>

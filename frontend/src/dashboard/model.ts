@@ -21,7 +21,9 @@ export function rowsOfCell(c: DashboardConfig, cell: DesktopCell, measured: Reco
   const meta = metaOf(itemOf(c, cell.i)?.type ?? "");
   const geo = meta?.formats[itemOf(c, cell.i)?.format ?? "standard"];
   if (meta?.fixedRows) return meta.fixedRows;
-  return Math.max(geo?.minH ?? 2, measured[cell.i] ?? (typeof geo?.h === "number" ? geo.h : 5));
+  // automatic height = the content's own height (no minimum): a card never keeps empty room "just in case". The type's size only stands in until the content has been measured.
+  if (measured[cell.i] !== undefined) return Math.max(1, measured[cell.i]);
+  return Math.max(geo?.minH ?? 2, typeof geo?.h === "number" ? geo.h : 5);
 }
 
 export const visibleDesktop = (c: DashboardConfig) => c.layouts.desktop.filter((d) => !d.hidden && itemOf(c, d.i));
@@ -119,6 +121,10 @@ export function setFormat(c: DashboardConfig, id: string, format: Format, device
   const geo = meta.formats[format];
   return { ...c, items: c.items.map((i) => (i.id === id ? { ...i, format } : i)), layouts: { ...c.layouts, desktop: c.layouts.desktop.map((d) => (d.i === id ? { ...d, w: Math.max(geo.minW, geo.w), h: geo.h } : d)) } };
 }
+/** Back to "height follows the content" for one widget (its place and width are kept). */
+export const setAutoHeight = (c: DashboardConfig, id: string): DashboardConfig => withDesktop(c, c.layouts.desktop.map((d) => (d.i === id ? { ...d, h: "auto" } : d)));
+/** Same for every widget: nothing else moves. */
+export const fitAllHeights = (c: DashboardConfig): DashboardConfig => withDesktop(c, c.layouts.desktop.map((d) => ({ ...d, h: "auto" as const })));
 export const setSettings = (c: DashboardConfig, id: string, settings: Record<string, unknown>): DashboardConfig => ({ ...c, items: c.items.map((i) => (i.id === id ? { ...i, settings } : i)) });
 export const setEmpty = (c: DashboardConfig, id: string, empty: DashboardItem["empty"]): DashboardConfig => ({ ...c, items: c.items.map((i) => (i.id === id ? { ...i, empty } : i)) });
 
@@ -134,8 +140,24 @@ export function resetDevice(c: DashboardConfig, device: Device): DashboardConfig
 export function toGrid(c: DashboardConfig, measured: Record<string, number> = {}, reduced: ReadonlySet<string> = NONE) {
   return visibleDesktop(c).map((d) => {
     const it = itemOf(c, d.i)!, geo = metaOf(it.type)?.formats[it.format];
-    return { i: d.i, x: Math.min(d.x, GRID_COLS - Math.max(1, d.w)), y: d.y, w: d.w, h: rowsOfCell(c, d, measured, reduced), minW: geo?.minW ?? 2, minH: reduced.has(d.i) ? 1 : geo?.minH ?? 2 };
+    const h = rowsOfCell(c, d, measured, reduced);
+    // an automatic card can never be shrunk below what it shows; a manual one by the type's own minimum
+    return { i: d.i, x: Math.min(d.x, GRID_COLS - Math.max(1, d.w)), y: d.y, w: d.w, h, minW: geo?.minW ?? 2, minH: reduced.has(d.i) ? 1 : d.h === "auto" ? Math.min(geo?.minH ?? 2, h) : geo?.minH ?? 2 };
   });
+}
+
+/**
+ * Pulls every card up as far as the cards above it allow. The grid compacts on its own when it is first laid out, but it does not
+ * when a card LEAVES (an empty "hide" widget): the ones below would keep the room it had. Pure and display-only.
+ */
+export function compactRows<T extends { i: string; x: number; y: number; w: number; h: number }>(cells: T[]): T[] {
+  const placed: T[] = [];
+  for (const c of [...cells].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    let y = 0;
+    for (const p of placed) if (p.x < c.x + c.w && c.x < p.x + p.w) y = Math.max(y, p.y + p.h);
+    placed.push({ ...c, y: Math.min(c.y, y) });
+  }
+  return cells.map((c) => placed.find((p) => p.i === c.i)!);
 }
 
 // ---- undo / redo (bounded) ----

@@ -16,6 +16,14 @@ export const PREVIEWS: Record<string, () => ReactNode> = {
   "quick-actions": () => <div style={{ display: "flex", gap: 8 }}><span className="btn btn--sm">Action A</span><span className="btn btn--sm">Action B</span></div>,
   "homelab-summary": () => <KpiGrid cols={2} compact><Kpi label="Machines en ligne" value="3 / 3" tone="ok" /><Kpi label="Services en difficulté" value={0} tone="ok" /></KpiGrid>,
   household: () => <Kpi label="Nom du foyer" value="Foyer exemple" sub="2 espaces" />,
+  "setup-checklist": () => <div className="ds-note">Premiers pas · 2/5 — prochaine étape : exemple</div>,
+  "cockpit-status": () => <KpiGrid cols={2} compact><Kpi label="Services en ligne" value="12 / 12" tone="ok" /><Kpi label="Machines en ligne" value="3 / 3" tone="ok" /></KpiGrid>,
+  "cockpit-machines": () => <div className="ds-res__bars"><MetricBar label="CPU" value={32} /><MetricBar label="RAM" value={58} /></div>,
+  "cockpit-containers": () => rows(["Conteneur A", "Conteneur B"]),
+  "cockpit-services": () => rows(["Service A", "Service B"]),
+  "cockpit-resources": () => <div className="ds-globals"><Gauge label="CPU moyen" value={34} size={56} /><Gauge label="RAM moyenne" value={61} size={56} /></div>,
+  "cockpit-activity": () => rows(["Événement exemple"]),
+  "cockpit-quick-actions": () => <div style={{ display: "flex", gap: 8 }}><span className="btn btn--sm">Action A</span><span className="btn btn--sm">Action B</span></div>,
   shortcuts: () => <div className="ds-chips"><span className="ds-chip">Finances</span><span className="ds-chip">Calendrier</span></div>,
 };
 export { Gauge };

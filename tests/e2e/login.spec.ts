@@ -14,19 +14,18 @@ test('anonymous navigation is redirected and a failed login is visible', async (
  await expect(page.getByRole('button',{name:'Se connecter'})).toBeEnabled();
 });
 
-test('authenticated settings persist a cockpit section change and survive reload', async ({page}) => {
- let layout: unknown = null;
+test('authenticated settings persist a display change (hidden machine) and can bring the first-steps card back', async ({page}) => {
+ let display: unknown = null; let dismissed = true; let restored = 0;
  await page.route(url => url.pathname.startsWith('/api/'), async route => {
   const path = new URL(route.request().url()).pathname;
   let body: unknown;
   if (path==='/api/auth/me') body={user:{id:'fixture',email:'fixture@example.invalid',displayName:'Fictif',role:'viewer'},csrfToken:'fixture-csrf'};
-  else if (path==='/api/preferences/cockpit-layout') {
-   if (route.request().method()==='POST') {
-    expect(route.request().headers()['x-csrf-token']).toBe('fixture-csrf');
-    layout=route.request().postDataJSON().layout; body={ok:true};
-   } else body={layout};
-  } else if (path==='/api/preferences/display') body={settings:null};
-  else if (path==='/api/hosts') body={hosts:[],generatedAt:'2026-01-01T00:00:00Z'};
+  else if (path==='/api/preferences/display') {
+   if (route.request().method()==='POST' || route.request().method()==='PUT') { expect(route.request().headers()['x-csrf-token']).toBe('fixture-csrf'); display=route.request().postDataJSON(); body={ok:true}; }
+   else body={settings:display};
+  } else if (path==='/api/setup/checklist') body={items:[{id:'password',label:'Changer le mot de passe',path:'/parametres',done:false}],complete:false,dismissed};
+  else if (path==='/api/setup/restore') { restored++; dismissed=false; body={ok:true}; }
+  else if (path==='/api/hosts') body={hosts:[{id:'h1',name:'Serveur A',role:'Hyperviseur',ip:'192.0.2.10',status:'online'}],generatedAt:'2026-01-01T00:00:00Z'};
   else if (path==='/api/services') body={services:[]};
   else if (path==='/api/events/alerts') body={alerts:[]};
   else if (path==='/api/events') body={events:[]};
@@ -35,14 +34,19 @@ test('authenticated settings persist a cockpit section change and survive reload
   await route.fulfill({json:body});
  });
  await page.goto('/parametres');
- const section=page.getByRole('checkbox').first();
- await expect(section).toBeEnabled();
- const initial=await section.isChecked();
- const saved=page.waitForResponse(r=>r.url().endsWith('/preferences/cockpit-layout') && r.request().method()==='POST');
- await section.click(); await saved;
- await expect(section).toBeChecked({checked:!initial});
+ const host=page.getByRole('checkbox',{name:/Serveur A/});
+ await expect(host).toBeChecked();
+ const saved=page.waitForResponse(r=>r.url().endsWith('/preferences/display') && ['POST','PUT'].includes(r.request().method()));
+ await host.click(); await saved;
+ await expect(host).not.toBeChecked();
  await page.reload();
- await expect(page.getByRole('checkbox').first()).toBeChecked({checked:!initial});
+ await expect(page.getByRole('checkbox',{name:/Serveur A/})).not.toBeChecked();
+ // the first-steps card was hidden: Settings brings it back (and only then is the button idle)
+ const back=page.getByRole('button',{name:'Afficher à nouveau'});
+ await expect(back).toBeEnabled();
+ await back.click();
+ await expect.poll(()=>restored).toBe(1);
+ await expect(back).toBeDisabled();
 });
 
 test('switching account in the same browser never shows the previous account data', async ({page}) => {

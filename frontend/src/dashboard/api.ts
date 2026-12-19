@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
-import type { CatalogWidget, DashboardConfig, DashboardDetail, DashboardSummary, Target } from "./types";
+import type { CatalogWidget, DashboardConfig, DashboardDetail, DashboardSummary, Target, TemplateSummary } from "./types";
 
 const key = {
   list: (t: Target) => ["dashboards", t] as const,
@@ -18,6 +18,10 @@ export function useCatalog(target: Target, enabled = true) {
   return useQuery({ queryKey: key.catalog(target), enabled, queryFn: () => api.get<{ widgets: CatalogWidget[] }>(`/dashboards/catalog?target=${target}`) });
 }
 
+export function useTemplates(target: Target, enabled = true) {
+  return useQuery({ queryKey: ["dashboards", "templates", target], enabled, queryFn: () => api.get<{ templates: TemplateSummary[] }>(`/dashboards/templates?target=${target}`) });
+}
+
 /** Save with the version the editor started from; a 409 means another device saved first (never overwritten silently). */
 export function useSaveDashboard() {
   const qc = useQueryClient();
@@ -29,7 +33,7 @@ export function useSaveDashboard() {
 const invalidateAll = (qc: ReturnType<typeof useQueryClient>) => qc.invalidateQueries({ queryKey: ["dashboards"] });
 export function useCreateDashboard() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (p: { target: Target; name: string; copyFrom?: string }) => api.post<DashboardDetail>("/dashboards", p), onSuccess: () => invalidateAll(qc) });
+  return useMutation({ mutationFn: (p: { target: Target; name: string; copyFrom?: string; template?: string }) => api.post<DashboardDetail>("/dashboards", p), onSuccess: () => invalidateAll(qc) });
 }
 export function useDuplicateDashboard() {
   const qc = useQueryClient();

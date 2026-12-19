@@ -8,6 +8,7 @@ import { canUseType, blockedItems } from "../engines/dashboards/access.js";
 import { ensureMigrated } from "../engines/dashboards/migrate.js";
 import { MAX_DASHBOARDS_PER_USER, TARGETS, emptyConfig, nameSchema, type DashboardConfig } from "../engines/dashboards/model.js";
 import { validateConfig } from "../engines/dashboards/validate.js";
+import { buildTemplate, templatesFor } from "../engines/dashboards/templates.js";
 
 // Per-user dashboards. Every query is scoped by the signed-in user: someone else's id is a plain 404.
 export const dashboardsRouter = Router();
@@ -27,11 +28,17 @@ dashboardsRouter.get("/catalog", (req, res) => {
   res.json({ widgets: CATALOG.filter((e) => e.targets.includes(t.data) && canUseType(p, e)).map((e) => ({ type: e.type, title: e.title, category: e.category, defaultFormat: e.defaultFormat, empty: e.empty })) });
 });
 
+dashboardsRouter.get("/templates", (req, res) => {
+  const t = target.safeParse(req.query.target ?? "home");
+  if (!t.success) return res.status(400).json({ error: "invalid_input" });
+  res.json({ templates: templatesFor(req.auth!.user, t.data, getSnapshot()) });
+});
+
 dashboardsRouter.get("/", (req, res) => {
   const t = target.safeParse(req.query.target ?? "home");
   if (!t.success) return res.status(400).json({ error: "invalid_input" });
   const uid = req.auth!.user.id;
-  ensureMigrated(uid, t.data);
+  ensureMigrated(uid, t.data, req.auth!.user);
   res.json({ dashboards: dashboardsRepo.list(uid, t.data).map(summary), limits: { dashboards: MAX_DASHBOARDS_PER_USER } });
 });
 
@@ -52,16 +59,21 @@ dashboardsRouter.get("/:id", (req, res) => {
 });
 
 dashboardsRouter.post("/", (req, res) => {
-  const p = z.object({ target, name: nameSchema, copyFrom: z.string().max(64).optional() }).safeParse(req.body);
+  const p = z.object({ target, name: nameSchema, copyFrom: z.string().max(64).optional(), template: z.string().max(40).optional() }).refine((v) => !(v.copyFrom && v.template)).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "invalid_input" });
   const uid = req.auth!.user.id;
-  ensureMigrated(uid, p.data.target);
+  ensureMigrated(uid, p.data.target, req.auth!.user);
   if (dashboardsRepo.countForUser(uid) >= MAX_DASHBOARDS_PER_USER) return res.status(409).json({ error: "limit_reached", limit: MAX_DASHBOARDS_PER_USER });
   let config = emptyConfig();
   if (p.data.copyFrom) {
     const src = dashboardsRepo.get(uid, p.data.copyFrom);
     if (!src || src.target !== p.data.target) return res.status(404).json({ error: "not_found" });
     config = parseConfig(src);
+  }
+  if (p.data.template) {
+    const t = buildTemplate(req.auth!.user, p.data.template, p.data.target, getSnapshot());
+    if (!t) return res.status(404).json({ error: "not_found" });
+    config = t;
   }
   const id = randomUUID();
   dashboardsRepo.insert({ id, userId: uid, target: p.data.target, name: p.data.name, position: dashboardsRepo.countForTarget(uid, p.data.target), isDefault: false, config });

@@ -989,6 +989,10 @@ export function useDismissSetup() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: () => api.post("/setup/dismiss"), onSuccess: () => qc.invalidateQueries({ queryKey: ["setup"] }) });
 }
+export function useRestoreSetup() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api.post("/setup/restore"), onSuccess: () => qc.invalidateQueries({ queryKey: ["setup"] }) });
+}
 export function useChangePassword() {
   const qc = useQueryClient();
   return useMutation({

@@ -45,13 +45,13 @@ const TYPES11 = [
 const browser = await launch();
 const live = async (page) => installHomelabFixtures(page, { hostIds: HOSTS });
 
-// 1. catalogue consistency: 15 types = 11 renderable + 4 composite for B3-03d
+// 1. catalogue consistency: 11 Home types + Premiers pas; 7 Cockpit widgets (B3-03d) refused on the Home
 await step("catalogue", async () => {
   const home = (await api("GET", "/dashboards/catalog?target=home", undefined, admin)).json;
   const hl = (await api("GET", "/dashboards/catalog?target=homelab", undefined, admin)).json;
   const ty = (c) => (c.widgets ?? c.catalog ?? c).map((w) => w.type);
-  check("catalogue home: 11 types disponibles", ty(home).length === 11, `${ty(home).length}`);
-  check("catalogue homelab: types composites + partagés", ty(hl).filter((t) => t.startsWith("cockpit-")).length === 4, ty(hl).join(","));
+  check("catalogue home: 11 types + « Premiers pas » (12)", ty(home).length === 12 && ty(home).includes("setup-checklist"), `${ty(home).length}`);
+  check("catalogue homelab: 7 widgets Cockpit + partagés (B3-03d)", ty(hl).filter((t) => t.startsWith("cockpit-")).length === 7, ty(hl).join(","));
   const bad = await api("POST", "/dashboards", { target: "home", name: "x" }, admin); const bid = (bad.json.dashboard ?? bad.json).id;
   const d = await detail(admin, bid); const put = await api("PUT", `/dashboards/${bid}`, { version: d.dashboard.version, config: GRID([it("c1", "cockpit-machines")]) }, admin);
   check("un type cockpit-* est refusé sur l'Accueil", put.status >= 400 && put.status < 500, `HTTP ${put.status}`); await api("DELETE", `/dashboards/${bid}`, undefined, admin);

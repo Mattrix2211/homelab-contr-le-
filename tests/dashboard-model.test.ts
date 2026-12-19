@@ -73,9 +73,22 @@ describe('editing operations', () => {
     expect(M.applyGrid(c, g, measured).layouts.desktop.find((d) => d.i === id)!.h).toBe('auto');
     expect(M.applyGrid(c, g.map((x) => (x.i === id ? { ...x, h: 7 } : x)), measured).layouts.desktop.find((d) => d.i === id)!.h).toBe(7);
   });
-  it('content smaller than the minimum is clamped; px -> rows', () => {
+  it('automatic height follows the measured content (no minimum padding); the type size only stands in until measured; px -> rows', () => {
     const c = M.addItem(base(), 'household', 'standard'); const id = c.items.at(-1)!.id;
-    expect(M.toGrid(c, { [id]: 1 }).find((x) => x.i === id)!.h).toBe(3); expect(M.rowsFor(40)).toBe(1); expect(M.rowsFor(200)).toBe(4);
+    expect(M.toGrid(c, { [id]: 1 }).find((x) => x.i === id)!.h).toBe(1);
+    expect(M.toGrid(c, {}).find((x) => x.i === id)!.h).toBeGreaterThanOrEqual(3);          // not measured yet
+    expect(M.toGrid(c, { [id]: 1 }).find((x) => x.i === id)!.minH).toBe(1);               // cannot be shrunk below its content
+    expect(M.rowsFor(40)).toBe(1); expect(M.rowsFor(200)).toBe(4);
+  });
+  it('"hauteur selon le contenu": only the height changes, place and width are kept; a manual height keeps its type minimum', () => {
+    const c = M.addItem(base(), 'household', 'standard'); const id = c.items.at(-1)!.id;
+    const manual = M.applyGrid(c, M.toGrid(c).map((x) => (x.i === id ? { ...x, h: 7 } : x)));
+    expect(manual.layouts.desktop.find((d) => d.i === id)!.h).toBe(7);
+    expect(M.toGrid(manual).find((x) => x.i === id)!.minH).toBeGreaterThanOrEqual(2);
+    const back = M.setAutoHeight(manual, id), a = back.layouts.desktop.find((d) => d.i === id)!, b = manual.layouts.desktop.find((d) => d.i === id)!;
+    expect(a).toMatchObject({ h: 'auto', x: b.x, y: b.y, w: b.w });
+    expect(M.fitAllHeights(manual).layouts.desktop.every((d) => d.h === 'auto')).toBe(true);
+    expect(manual.layouts.desktop.find((d) => d.i === id)!.h).toBe(7);                    // pure
   });
   it('reset re-flows without losing visibility; operations are pure', () => {
     const c = base(), s = snapshot(c);
@@ -93,5 +106,15 @@ describe('undo / redo', () => {
     h = M.redo(h); expect(M.phoneOrder(h.present).map((m) => m.i)).not.toContain('tasks');
     expect(M.undo(M.newHistory(1)).present).toBe(1);
     let b = M.newHistory(0); for (let i = 1; i <= 80; i++) b = M.push(b, i, 50); expect(b.past).toHaveLength(50);
+  });
+});
+
+describe('compactRows (display only)', () => {
+  it('lets a card move up into the room left by a card that left, never changes the order or overlaps', async () => {
+    const { compactRows } = await import('../frontend/src/dashboard/model');
+    const out = compactRows([{ i: 'a', x: 0, y: 0, w: 12, h: 4 }, { i: 'b', x: 0, y: 4, w: 6, h: 3 }, { i: 'c', x: 6, y: 4, w: 6, h: 3 }, { i: 'm', x: 0, y: 12, w: 12, h: 5 }]);
+    expect(out.find((c) => c.i === 'm')!.y).toBe(7);
+    expect(out.map((c) => c.i)).toEqual(['a', 'b', 'c', 'm']);
+    expect(compactRows(out)).toEqual(out);                       // idempotent
   });
 });

@@ -1,11 +1,10 @@
 import { InfoButton } from "../components/InfoButton";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useChangePassword, useCockpitLayout, useHosts, useServices, useSetCockpitLayout } from "../api/hooks";
+import { useChangePassword, useHosts, useRestoreSetup, useServices, useSetupChecklist } from "../api/hooks";
 import {
   DEFAULT_DISPLAY_SETTINGS,
   useDisplaySettings,
-  useOrderedSections,
   useSetDisplaySettings,
   type DisplaySettings,
 } from "../lib/displaySettings";
@@ -165,9 +164,8 @@ export function Settings() {
   const { push } = useToast();
   const settings = useDisplaySettings();
   const setSettings = useSetDisplaySettings();
-  const { isLoading: layoutLoading } = useCockpitLayout();
-  const sections = useOrderedSections();
-  const setLayout = useSetCockpitLayout();
+  const setup = useSetupChecklist();
+  const restoreSetup = useRestoreSetup();
   const { data: hostsData } = useHosts();
   const { data: servicesData } = useServices();
 
@@ -189,26 +187,6 @@ export function Settings() {
     } catch (err) {
       push("error", err instanceof Error ? err.message : "Enregistrement impossible");
     }
-  }
-
-  async function saveLayout(next: { id: string; visible: boolean }[]) {
-    try {
-      await setLayout.mutateAsync(next);
-    } catch (err) {
-      push("error", err instanceof Error ? err.message : "Enregistrement impossible");
-    }
-  }
-
-  function moveSection(index: number, dir: -1 | 1) {
-    const target = index + dir;
-    if (target < 0 || target >= sections.length) return;
-    const next = [...sections];
-    [next[index], next[target]] = [next[target], next[index]];
-    saveLayout(next.map((s) => ({ id: s.id, visible: s.visible })));
-  }
-
-  function toggleSection(index: number) {
-    saveLayout(sections.map((s, i) => ({ id: s.id, visible: i === index ? !s.visible : s.visible })));
   }
 
   function toggleService(id: string) {
@@ -233,7 +211,6 @@ export function Settings() {
 
   async function resetAll() {
     await saveSettings(DEFAULT_DISPLAY_SETTINGS);
-    await saveLayout(sections.map((s) => ({ id: s.id, visible: true })));
     setLoadWarn(null);
     setLoadCrit(null);
     push("success", "Réglages d’affichage réinitialisés");
@@ -243,27 +220,23 @@ export function Settings() {
     <div className="page">
       <div className="page__header">
         <div>
-          <div className="page__title">Paramètres<InfoButton title="Paramètres">Choisissez ce que le Cockpit affiche. Les changements sont enregistrés tout de suite et ne concernent que votre compte.</InfoButton></div>
+          <div className="page__title">Paramètres<InfoButton title="Paramètres">Choisissez ce que le Cockpit affiche et rétablissez les cartes masquées. Les changements sont enregistrés tout de suite et ne concernent que votre compte.</InfoButton></div>
         </div>
         <button className="btn btn--sm btn--ghost" onClick={resetAll}>Tout réinitialiser</button>
       </div>
 
       <AppearancePanel />
 
-      <Panel title="Sections du Cockpit" hint="Affichez, masquez et réordonnez les blocs de la page d’accueil.">
+      <Panel title="Tableaux de bord" hint="L’Accueil et le Cockpit se personnalisent depuis leur propre page (bouton « Personnaliser »).">
         <div className="row-list">
-          {sections.map((s, i) => (
-            <CheckRow key={s.id} checked={s.visible} onChange={() => toggleSection(i)} label={s.label} disabled={layoutLoading}>
-              <div style={{ display: "flex", gap: 4 }}>
-                <button className="btn btn--sm btn--ghost" onClick={() => moveSection(i, -1)} disabled={layoutLoading || i === 0} aria-label="Monter">↑</button>
-                <button className="btn btn--sm btn--ghost" onClick={() => moveSection(i, 1)} disabled={layoutLoading || i === sections.length - 1} aria-label="Descendre">↓</button>
-              </div>
-            </CheckRow>
-          ))}
+          <div className="row">
+            <div style={{ flex: 1 }}><div>Premiers pas</div><div className="text-secondary" style={{ fontSize: 12 }}>{setup.data?.complete ? "Toutes les étapes sont terminées." : setup.data?.dismissed ? "La carte est masquée." : "La carte est affichée sur l’Accueil."}</div></div>
+            <button className="btn btn--sm" disabled={!setup.data?.dismissed || restoreSetup.isPending} onClick={() => restoreSetup.mutate(undefined, { onSuccess: () => push("success", "Carte « Premiers pas » rétablie") })}>Afficher à nouveau</button>
+          </div>
         </div>
       </Panel>
 
-      <Panel title="Machines affichées" hint="Décochez une machine pour la retirer du Cockpit (elle reste supervisée et alertée).">
+      <Panel title="Machines affichées" hint="Décochez une machine pour la retirer du widget « Machines » du Cockpit (elle reste supervisée et alertée).">
         <div className="row-list">
           {hosts.map((h) => (
             <CheckRow key={h.id} checked={!settings.hiddenHostIds.includes(h.id)} onChange={() => toggleHost(h.id)} label={h.name} sub={`${h.role} · ${h.ip}`} />

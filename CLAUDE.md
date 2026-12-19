@@ -240,11 +240,17 @@ Tailwind/UI framework) built on MK Design System v2.0 tokens.
   the page shows an `EmptyState` naming the env vars to set rather than
   faking data — follow that pattern (not a placeholder that pretends the
   feature doesn't exist) for any new integration-backed section.
-- **`pages/Cockpit.tsx`** — sections are data-driven (`DEFAULT_SECTIONS` +
-  `sectionElements` record) specifically so per-user layout customization
-  (`useCockpitLayout`/`useSetCockpitLayout`, backed by
-  `user_preferences.cockpit_layout`) can reorder/hide them; add a new
-  cockpit section there, not as an unconditionally-rendered block.
+- **Dashboards (Home + Cockpit)** — both pages are `<DashboardPage target=…>`
+  on the widget engine (`frontend/src/dashboard/`, backend
+  `engines/dashboards/`). Types are declared in `backend/.../catalog.ts`
+  (rights, settings schema, empty policy), `frontend/.../meta.ts` (title,
+  icon, formats) and `registry.tsx` (lazy component). A new section = a
+  new widget type there, never an unconditional block in a page. Default
+  layouts only carry widgets the account can use (`migrate.ts`); heights are
+  `"auto"` unless the user chose one; stored coordinates are never rewritten
+  by display code. See `docs/B3-03-WIDGETS.md` and `docs/B3-03-ARCHITECTURE.md`.
+  Legacy `user_preferences.home_layout`/`cockpit_layout` are only read for
+  the lazy first migration and never modified.
 
 ### Cross-cutting conventions
 

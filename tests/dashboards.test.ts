@@ -64,7 +64,8 @@ describe('dashboards: model, API, ownership', () => {
     const d = await api(alice).get('/dashboards/' + l.body.dashboards[0].id);
     const fin = d.body.dashboard.config.layouts.desktop.find((c: any) => c.i === 'finance');
     expect(fin).toMatchObject({ x: 6, y: 0, w: 6, h: 5, hidden: false });
-    expect(d.body.dashboard.config.layouts.desktop.find((c: any) => c.i === 'tasks').hidden).toBe(true);
+    // Organisation is not enabled for this household: a Tâches card could only say "not available", so the default layout does not carry it
+    expect(d.body.dashboard.config.items.map((i: any) => i.type)).not.toContain('tasks');
     expect(JSON.parse(userPreferencesRepo.get(aliceId)!.home_layout!)).toEqual(legacy); // legacy column untouched
     expect((await api(alice).get('/dashboards?target=home')).body.dashboards).toHaveLength(1); // idempotent
   });

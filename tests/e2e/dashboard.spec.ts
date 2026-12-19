@@ -100,11 +100,11 @@ test('blocked widgets show a neutral message (no name/address); empty policies r
   s.dashboards[0].config.items.find((i) => i.id === 'homelab')!.empty = 'reduce';
   await mockApi(page, s);
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Foyer' }).getByText('Ressource non accessible')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Foyer' }).getByText(/Cette ressource n’est pas accessible/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Alertes' })).toHaveCount(0);               // hidden while empty
   const home = page.getByRole('region', { name: 'Homelab' });
   await expect(home).toContainText('Aucune machine visible');
-  await expect.poll(async () => (await home.boundingBox())!.height).toBeLessThan(200);     // reduced (was 264 px: 5 rows)
+  await expect.poll(async () => (await home.boundingBox())?.height ?? 999).toBeLessThan(200);     // reduced (was 264 px: 5 rows)
   await page.getByRole('button', { name: 'Personnaliser' }).click();
   await expect(page.getByRole('region', { name: 'Alertes' })).toBeVisible();                // the editor always shows everything
 });
@@ -120,7 +120,7 @@ test('several dashboards: tabs, create from a copy, rename, default, delete, nev
   await expect(dlg.getByRole('button', { name: 'Actions pour Accueil' })).toBeVisible();
   await expect(dlg.getByRole('button', { name: 'Actions pour Accueil' })).toBeVisible();
   await dlg.getByLabel('Nouveau tableau').fill('Soirée');
-  await dlg.getByRole('radio', { name: 'Copie du tableau actuel' }).click();
+  await dlg.getByRole('radio', { name: 'Copie' }).click();
   await dlg.getByRole('button', { name: 'Créer' }).click();
   await expect.poll(() => s.dashboards.length).toBe(2);
   expect(s.dashboards[1].config.items).toHaveLength(8);

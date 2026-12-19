@@ -16,7 +16,7 @@ export function CatalogModal({ target, onPick, onClose, full }: { target: Target
   const shown = entries.filter((e) => (cat.length === 0 || cat.includes(e.m.category)) && e.m.title.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <Modal title="Ajouter un widget" onClose={onClose} wide>
-      <div className="dash-catalog">
+      <div className="dash-catalog ds-form">
         <input type="search" aria-label="Rechercher un widget" placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} />
         {cats.length > 1 && <Chips label="Catégories" multiple value={cat} onChange={setCat} options={cats.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} />}
         {full && <div className="ds-note tone-warn" role="status">Limite atteinte : 40 widgets par tableau.</div>}

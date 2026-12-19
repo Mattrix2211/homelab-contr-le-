@@ -16,5 +16,12 @@ export const COMPONENTS: Record<string, LazyExoticComponent<ComponentType<Widget
   "finance-upcoming": L(() => import("./widgets/finance"), "FinanceUpcoming"),
   household: L(() => import("./widgets/foyer"), "Household"),
   shortcuts: L(() => import("./widgets/foyer"), "Shortcuts"),
+  "setup-checklist": L(() => import("./widgets/setup"), "SetupChecklistWidget"),
+  "cockpit-status": L(() => import("./widgets/cockpit"), "CockpitStatus"),
+  "cockpit-machines": L(() => import("./widgets/cockpit"), "CockpitMachines"),
+  "cockpit-containers": L(() => import("./widgets/cockpit"), "CockpitContainers"),
+  "cockpit-services": L(() => import("./widgets/cockpit"), "CockpitServices"),
+  "cockpit-resources": L(() => import("./widgets/cockpit"), "CockpitResources"),
+  "cockpit-activity": L(() => import("./widgets/cockpit"), "CockpitActivity"),
+  "cockpit-quick-actions": L(() => import("./widgets/homelab"), "QuickActionsWidget"),
 };
-// cockpit-* composite sections have no component yet (B3-03d): the engine shows them as "pas encore disponible" and never on the Home.

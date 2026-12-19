@@ -9,6 +9,12 @@ for (const theme of ['light', 'dark'] as const) {
     const page = await ctx.newPage(); await mockApi(page, newState());
     await page.addInitScript((t) => localStorage.setItem('squale-theme', t), theme);
     const scan = async (label: string) => {
+      // automatic heights settle a few frames after the first paint (cards are measured): scan once the card sizes stopped changing
+      let prev = '', same = 0;
+      for (let k = 0; k < 40 && same < 3; k++) {
+        const now = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.widget--cell')].map((e) => Math.round(e.getBoundingClientRect().height)).join(','));
+        same = now === prev ? same + 1 : 0; prev = now; await page.waitForTimeout(150);
+      }
       const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
       const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
       expect(bad, label).toEqual([]);
