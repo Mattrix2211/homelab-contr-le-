@@ -1,0 +1,53 @@
+// Static description of every widget type (no React here: the geometry/settings contract is unit-tested in node).
+// The component of each type lives in registry.tsx and is loaded lazily.
+import { mdiBankOutline, mdiBellOutline, mdiCalendarClock, mdiCalendarMonthOutline, mdiCheckboxMarkedCircleOutline, mdiFlashOutline, mdiHomeAnalytics, mdiLinkVariant, mdiPulse, mdiServer, mdiViewDashboardOutline, mdiAccountGroupOutline } from "@mdi/js";
+import type { EmptyPolicy, Format } from "./types";
+
+export interface Geometry { w: number; h: number | "auto"; minW: number; minH: number }
+export type SettingField =
+  | { key: string; kind: "segment"; label: string; options: { value: string; label: string }[]; default: string }
+  | { key: string; kind: "switch"; label: string; default: boolean }
+  | { key: string; kind: "host"; label: string }                 // one of the hosts the user may see
+  | { key: string; kind: "count"; label: string; min: number; max: number; default: number };
+
+export interface WidgetMeta {
+  type: string; title: string; icon: string;
+  category: "foyer" | "finances" | "homelab" | "organisation" | "outils";
+  /** content height cannot be measured (the body fills its box, e.g. the calendar): the stored/auto height falls back to `fixedRows` */
+  fixedRows?: number;
+  formats: Record<Format, Geometry>;
+  settings: SettingField[];
+}
+
+const g = (w: number, h: number | "auto", minW = 2, minH = 2): Geometry => ({ w, h, minW, minH });
+const std = (compact: Geometry, standard: Geometry, detail: Geometry) => ({ compact, standard, detail });
+
+export const META: WidgetMeta[] = [
+  { type: "alerts", title: "Alertes", icon: mdiBellOutline, category: "homelab", formats: std(g(4, "auto", 3, 3), g(4, "auto", 3, 3), g(6, "auto", 4, 4)), settings: [{ key: "limit", kind: "count", label: "Nombre d’alertes", min: 1, max: 20, default: 5 }] },
+  { type: "tasks", title: "Tâches", icon: mdiCheckboxMarkedCircleOutline, category: "organisation", formats: std(g(4, "auto", 3, 3), g(6, "auto", 4, 4), g(6, "auto", 4, 6)), settings: [{ key: "limit", kind: "count", label: "Tâches listées", min: 1, max: 20, default: 4 }] },
+  { type: "calendar", title: "Calendrier", icon: mdiCalendarMonthOutline, category: "organisation", fixedRows: 8, formats: std(g(4, 6, 3, 5), g(6, 8, 4, 6), g(12, 10, 6, 6)), settings: [] },
+  { type: "finance-summary", title: "Finances", icon: mdiBankOutline, category: "finances", formats: std(g(4, "auto", 3, 3), g(4, "auto", 3, 4), g(6, "auto", 4, 5)), settings: [{ key: "variant", kind: "segment", label: "Affichage", options: [{ value: "number", label: "Chiffres" }, { value: "gauge", label: "Jauge" }, { value: "bars", label: "Barres" }], default: "number" }] },
+  { type: "finance-upcoming", title: "Échéances à venir", icon: mdiCalendarClock, category: "finances", formats: std(g(4, "auto", 3, 3), g(4, "auto", 3, 4), g(6, "auto", 4, 5)), settings: [{ key: "limit", kind: "count", label: "Échéances listées", min: 1, max: 20, default: 5 }] },
+  { type: "host-metrics", title: "Machine", icon: mdiServer, category: "homelab", formats: std(g(4, "auto", 3, 3), g(4, "auto", 3, 4), g(6, "auto", 4, 5)), settings: [{ key: "hostId", kind: "host", label: "Machine" }, { key: "variant", kind: "segment", label: "Affichage", options: [{ value: "gauge", label: "Jauges" }, { value: "bars", label: "Barres" }], default: "bars" }] },
+  { type: "critical-services", title: "Services critiques", icon: mdiPulse, category: "homelab", formats: std(g(4, "auto", 3, 3), g(4, "auto", 3, 4), g(6, "auto", 4, 5)), settings: [{ key: "onlyProblems", kind: "switch", label: "Seulement les services en difficulté", default: false }] },
+  { type: "quick-actions", title: "Actions rapides", icon: mdiFlashOutline, category: "outils", formats: std(g(4, "auto", 3, 3), g(6, "auto", 4, 3), g(12, "auto", 6, 4)), settings: [] },
+  { type: "homelab-summary", title: "Homelab", icon: mdiHomeAnalytics, category: "homelab", formats: std(g(4, "auto", 3, 3), g(4, "auto", 3, 3), g(6, "auto", 4, 4)), settings: [] },
+  { type: "household", title: "Foyer", icon: mdiAccountGroupOutline, category: "foyer", formats: std(g(4, "auto", 3, 3), g(4, "auto", 3, 3), g(6, "auto", 4, 4)), settings: [] },
+  { type: "shortcuts", title: "Raccourcis", icon: mdiLinkVariant, category: "outils", formats: std(g(4, "auto", 3, 2), g(6, "auto", 3, 3), g(12, "auto", 6, 3)), settings: [] },
+  // sections of the legacy Cockpit (ported to the engine in B3-03d)
+  { type: "cockpit-quick-actions", title: "Actions rapides", icon: mdiFlashOutline, category: "homelab", formats: std(g(12, "auto"), g(12, "auto"), g(12, "auto")), settings: [] },
+  { type: "cockpit-machines", title: "Machines", icon: mdiServer, category: "homelab", formats: std(g(12, "auto"), g(12, "auto"), g(12, "auto")), settings: [] },
+  { type: "cockpit-services", title: "Services", icon: mdiPulse, category: "homelab", formats: std(g(12, "auto"), g(12, "auto"), g(12, "auto")), settings: [] },
+  { type: "cockpit-resources", title: "Ressources", icon: mdiViewDashboardOutline, category: "homelab", formats: std(g(12, "auto"), g(12, "auto"), g(12, "auto")), settings: [] },
+];
+
+export const metaOf = (type: string): WidgetMeta | undefined => META.find((m) => m.type === type);
+export const FORMAT_LABEL: Record<Format, string> = { compact: "Compact", standard: "Standard", detail: "Détaillé" };
+export const EMPTY_LABEL: Record<EmptyPolicy, string> = { show: "Afficher", reduce: "Réduire", hide: "Masquer" };
+export const CATEGORY_LABEL: Record<WidgetMeta["category"], string> = { foyer: "Foyer", finances: "Finances", homelab: "Homelab", organisation: "Organisation", outils: "Outils" };
+
+/** Default "if empty" policy per type (an item can override it). Mirrors backend/src/engines/dashboards/catalog.ts. */
+export const DEFAULT_EMPTY: Record<string, EmptyPolicy> = {
+  alerts: "reduce", tasks: "show", calendar: "show", "finance-summary": "show", "finance-upcoming": "reduce", "host-metrics": "show", "critical-services": "reduce",
+  "quick-actions": "hide", "homelab-summary": "show", household: "show", shortcuts: "show",
+};

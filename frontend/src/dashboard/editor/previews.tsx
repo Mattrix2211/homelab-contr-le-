@@ -1,0 +1,21 @@
+import type { ReactNode } from "react";
+import { Gauge, Kpi, KpiGrid, MetricBar } from "../../ds";
+
+// Catalogue previews use FIXED, obviously fictional numbers (the card says "Exemple"): never a user's real data.
+const pill = (t: string, tone = "") => <span className={`ds-pill ${tone}`}>{t}</span>;
+const rows = (a: string[]) => <div className="ds-list">{a.map((t) => <div key={t} className="ds-item" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}><span className="ds-item__title">{t}</span>{pill("—")}</div>)}</div>;
+
+export const PREVIEWS: Record<string, () => ReactNode> = {
+  alerts: () => <div className="ds-list"><div className="ds-item" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}><span className="ds-item__title">Service exemple lent</span><span className="status-badge status-badge--warning"><span className="status-badge__dot" />Alerte</span></div></div>,
+  tasks: () => <KpiGrid cols={3} compact><Kpi label="En retard" value={1} tone="crit" /><Kpi label="Aujourd’hui" value={3} tone="warn" /><Kpi label="7 jours" value={8} /></KpiGrid>,
+  calendar: () => rows(["Rendez-vous exemple", "Anniversaire exemple"]),
+  "finance-summary": () => <KpiGrid cols={2} compact><Kpi label="Solde des comptes" value="1 234,00 €" /><Kpi label="Solde du mois" value="+120,00 €" tone="ok" /></KpiGrid>,
+  "finance-upcoming": () => rows(["Loyer exemple", "Assurance exemple"]),
+  "host-metrics": () => <div className="ds-res__bars"><MetricBar label="CPU" value={32} /><MetricBar label="RAM" value={58} /></div>,
+  "critical-services": () => rows(["Service A", "Service B"]),
+  "quick-actions": () => <div style={{ display: "flex", gap: 8 }}><span className="btn btn--sm">Action A</span><span className="btn btn--sm">Action B</span></div>,
+  "homelab-summary": () => <KpiGrid cols={2} compact><Kpi label="Machines en ligne" value="3 / 3" tone="ok" /><Kpi label="Services en difficulté" value={0} tone="ok" /></KpiGrid>,
+  household: () => <Kpi label="Nom du foyer" value="Foyer exemple" sub="2 espaces" />,
+  shortcuts: () => <div className="ds-chips"><span className="ds-chip">Finances</span><span className="ds-chip">Calendrier</span></div>,
+};
+export { Gauge };

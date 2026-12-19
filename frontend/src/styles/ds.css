@@ -246,3 +246,35 @@ a.ds-chip { text-decoration: none; display: inline-flex; align-items: center; }
 @media (max-width: 520px) { .ds-recv { grid-template-columns: 1fr 1fr; } .ds-recv__name { grid-column: 1 / -1; font-weight: 600; } }
 .ds-perms { display: grid; gap: 6px; width: 100%; padding: 4px 0 8px; } .ds-perm { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; font-size: var(--fs-sm); } .ds-perm > span { color: var(--color-text-secondary); }
 .ds-perm .ds-seg { flex-wrap: wrap; overflow: visible; max-width: 100%; border-radius: 18px; } .ds-perm { min-width: 0; }
+
+/* ---- Dashboard engine & editor (B3-03) ---- */
+.widget--cell { min-height: 0; }
+.widget__inner { display: flex; flex-direction: column; gap: var(--space-3); flex: none; }
+.widget__icon { display: inline-grid; place-items: center; color: var(--color-text-secondary); }
+.widget--reduced .widget__head { margin-bottom: 0; }
+.widget--reduced .widget__body { padding-top: 0; }
+.widget--editing { outline: 1px dashed var(--color-border); outline-offset: 2px; }
+.widget--editing .widget__head { flex-wrap: nowrap; }
+.widget--editing .widget__head .ds-iconbtn { flex: none; }
+.dash-list { display: flex; flex-direction: column; gap: var(--space-4); }
+.dash-list__cell { min-width: 0; }
+.dash-list__cell .widget--cell { height: auto; overflow: visible; }
+.dash-list__cell .widget--cell .widget__body { overflow: visible; }
+.dash-tabs { overflow-x: auto; padding-bottom: 2px; }
+.dash-hidden { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dash-phone { width: min(390px, 100%); margin-inline: auto; padding: var(--space-3); border: 2px solid var(--color-border); border-radius: 28px; background: var(--color-background); }
+.dash-catalog { display: grid; gap: var(--space-3); }
+.dash-catalog__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--space-3); }
+.dash-catalog__item { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-background); align-content: start; }
+.dash-catalog__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dash-catalog__preview { position: relative; min-height: 64px; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--color-surface); pointer-events: none; overflow: hidden; }
+.dash-catalog__sample { position: absolute; top: 4px; right: 6px; font-size: var(--fs-xs); color: var(--color-text-tertiary); text-transform: uppercase; letter-spacing: .06em; }
+.dash-catalog__item .btn { justify-self: end; }
+.dash-manage { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); }
+.dash-manage li { display: flex; align-items: center; gap: var(--space-2); }
+.dash-manage li input { flex: 1; min-width: 0; }
+.dash-manage li.is-active input { border-color: var(--accent); }
+.dash-manage__new { display: grid; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+@media (max-width: 700px) { .dash-catalog__list { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .react-grid-item { transition: none !important; } }
+.ds-note a, .ds-calm a { text-decoration: underline; text-underline-offset: 2px; }   /* a link inside a sentence must not rely on colour alone (WCAG 1.4.1) */
