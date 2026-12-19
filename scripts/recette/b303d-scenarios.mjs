@@ -80,6 +80,7 @@ for (const key of ["lecteur", "carla"]) await step(`confidentialité ${key}`, as
     if (route === "/homelab") {
       const st = await page.getByRole("region", { name: "État global" }).innerText().catch(() => ""); const m = st.match(/Machines en ligne\s+\d+\s*\/\s*(\d+)/); const sv = st.match(/Services en ligne\s+\d+\s*\/\s*(\d+)/);
       check(`${key} ${route} ${width}/${theme}: compteurs agrégés (machines, services) ne comptent que sa machine`, m?.[1] === "1" && sv?.[1] === "1", `machines /${m?.[1]} services /${sv?.[1]}`);
+      check(`${key} ${route} ${width}/${theme}: aucun compteur d'alertes affiché (elle ne peut pas les consulter : « 0 » serait une affirmation)`, !/Alertes critiques|Avertissements/.test(st), "");
       if (width === 1440 && theme === "dark") await shot(page, "confidentialite", `${key}-cockpit-${width}-${theme}`, true);
     }
     await ctx.close();

@@ -30,17 +30,18 @@ export function CockpitStatus({ format }: WidgetProps) {
   const { user } = useAuth();
   const hosts = h?.hosts ?? [], services = s?.services ?? [], alerts = a?.alerts ?? [];
   const critical = alerts.filter((x) => x.severity === "critical").length, warnings = alerts.filter((x) => x.severity === "warning").length;
-  const overall = overallHealth({ hosts, services, criticalAlerts: critical, warnings, fetchError: hErr || sErr, restrictedScope: user?.techScope === "restricted" && user.role !== "admin", generatedAt: c?.generatedAt ?? null });
+  const restricted = user?.techScope === "restricted" && user.role !== "admin";
+  const overall = overallHealth({ hosts, services, criticalAlerts: critical, warnings, fetchError: hErr || sErr, restrictedScope: restricted, generatedAt: c?.generatedAt ?? null });
   const hostsOn = hosts.filter((x) => x.status === "online").length, servicesOn = services.filter((x) => x.status === "online").length;
   return (
     <>
       <div className="ds-hero">
         <div className="ds-hero__state"><StatusBadge status={overall.status} label={overall.label} /></div>
-        <KpiGrid cols={4} compact>
+        <KpiGrid cols={restricted ? 2 : 4} compact>
           <Kpi label="Services en ligne" value={<>{servicesOn}<small className="ds-of"> / {services.length}</small></>} tone={ratioTone(servicesOn, services.length)} />
           <Kpi label="Machines en ligne" value={<>{hostsOn}<small className="ds-of"> / {hosts.length}</small></>} tone={ratioTone(hostsOn, hosts.length)} />
-          {format !== "compact" && <Kpi label="Alertes critiques" value={critical} tone={critical > 0 ? "crit" : "muted"} />}
-          {format !== "compact" && <Kpi label="Avertissements" value={warnings} tone={warnings > 0 ? "warn" : "muted"} />}
+          {format !== "compact" && !restricted && <Kpi label="Alertes critiques" value={critical} tone={critical > 0 ? "crit" : "muted"} />}
+          {format !== "compact" && !restricted && <Kpi label="Avertissements" value={warnings} tone={warnings > 0 ? "warn" : "muted"} />}
         </KpiGrid>
       </div>
       {(overall.reason || overall.note) && <div role="status" className="summary__reason">{[overall.reason?.replace(/\.$/, ""), overall.note].filter(Boolean).join(" · ")}</div>}
