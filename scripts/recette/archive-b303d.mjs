@@ -17,7 +17,7 @@ for (const [src, dst] of [["home-before", "avant-accueil"], ["home-after", "apre
 cpSync(join(D("b303"), "scenes"), join(ROOT, "scenes-b303c"), { recursive: true }); cpSync(join(D("b303"), "b303-report.json"), join(ROOT, "scenes-b303c", "b303-report.json"));
 cpSync(join(D("b303d"), "scenes"), join(ROOT, "scenes-b303d"), { recursive: true }); cpSync(join(D("b303d"), "b303d-report.json"), join(ROOT, "scenes-b303d", "b303d-report.json"));
 cpSync(join(D("pages"), pagesDir), join(ROOT, "captures-pages-et-etats"), { recursive: true });
-for (const f of ["densite-avant.txt", "densite-apres.txt"]) if (existsSync(D(f))) cpSync(D(f), join(ROOT, f));
+for (const f of ["densite-avant.txt", "densite-apres.txt", "cockpit-densite-avant.json", "cockpit-densite-apres.json", "cockpit-densite-avant.txt", "cockpit-densite-apres.txt"]) if (existsSync(D(f))) cpSync(D(f), join(ROOT, f));
 const pairs = [];
 const pair = (bdir, adir, prefix) => {
   for (const f of readdirSync(D(bdir)).filter((x) => x.endsWith(".png")).sort()) {
@@ -41,7 +41,7 @@ const dens = (f) => { try { const t = readFileSync(join(ROOT, f), "utf8"); const
 const table = (r) => r.checks.map((c) => `| ${c.ok ? "✅" : "❌"} | ${c.name} | ${c.detail ?? ""} |`).join("\n");
 writeFileSync(join(ROOT, "INDEX.md"), `# Squale — recette visuelle B3-03c (corrections) + B3-03d (Cockpit) — v3
 
-Commit \`${rev}\`${dirty} · référence « avant » : \`${BREV}\` (état livré lors du point de contrôle précédent) · données **synthétiques**, aucune infrastructure réelle (les mesures Homelab sont injectées au niveau réseau dans le navigateur de recette).
+Commit \`${rev}\`${dirty} · référence « avant » : \`${BREV}\` (état livré lors du point de contrôle précédent) · données **synthétiques** servies par le vrai backend (routes et filtrage des droits réels), aucune infrastructure réelle.
 
 - \`comparatifs/\` (${pairs.length}) : AVANT | APRÈS — \`accueil-*\` (Accueil par défaut et disposition personnalisée migrée) et \`cockpit-*\` (Cockpit à sections fixes → Cockpit sur le moteur), 5 largeurs × 2 thèmes.
 - \`avant-accueil/\`, \`apres-accueil/\`, \`avant-cockpit/\`, \`apres-cockpit/\` : les mêmes captures séparées + \`overflow.json\` (débordement horizontal et nombre de blocs au-dessus de 900 px).
@@ -72,15 +72,15 @@ ${table(rc)}
 - Cockpit avant : ${bad(ov("cockpit-before")).length} sur ${ov("cockpit-before").length} ; après : ${bad(ov("cockpit-after")).length} sur ${ov("cockpit-after").length}.
 - Scènes B3-03d : ${bad(rd.overflow).length} en défaut sur ${rd.overflow.length} mesures ; scènes B3-03c : ${bad(rc.overflow).length} sur ${rc.overflow.length}.
 
-## Densité du Cockpit (blocs au-dessus de 900 px, pleine largeur)
-${["cockpit-before", "cockpit-after"].map((n) => `- ${n.endsWith("before") ? "avant" : "après"} : ${ov(n).filter((r) => r.theme === "dark").map((r) => `${r.width}px → ${r.blocks ?? "?"} blocs, page ${r.pageHeight ?? "?"} px`).join(" ; ")}`).join("\n")}
+## Densité du Cockpit à 1440 px (mesures \`cockpit-densite-*.json\`, infrastructure synthétique servie par le vrai backend)
+${(() => { const j = (n) => { try { return JSON.parse(readFileSync(join(ROOT, n), "utf8")); } catch { return null; } }; const a = j("cockpit-densite-avant.json"), b = j("cockpit-densite-apres.json"); if (!a || !b) return "n/d"; const row = (r) => `| ${r.card} | ${r.top} | ${r.height} | ${r.content ?? "—"} | ${r.waste ?? "—"} |`;
+  return `Hauteur de page : **${a.pageHeight} px avant → ${b.pageHeight} px après** (${Math.round((b.pageHeight / a.pageHeight - 1) * 100)} %), avec en plus : conteneurs Docker, activité récente, ressources globales, alertes dans le Cockpit.\nCartes visibles dans les 900 premiers pixels — avant : ${a.aboveFold.join(", ") || "n/d"} ; après : ${b.aboveFold.join(", ")}.\n\n**Après** (par carte)\n\n| Carte | y | hauteur | contenu | espace inutilisé |\n|---|---|---|---|---|\n${b.rows.filter((r) => r.height > 0).map(row).join("\n")}\n\n**Avant** (sections fixes)\n\n| Section | y | hauteur | contenu | espace inutilisé |\n|---|---|---|---|---|\n${a.rows.map(row).join("\n")}`; })()}
 
 ## Limites
 - Chromium (Playwright) uniquement ; pas d'iOS/Safari réel : les zones de sécurité iOS et le clavier virtuel ne sont qu'émulés (hauteur de fenêtre réduite, \`env(safe-area-inset-*)\`) et **non validés sur appareil**.
-- Données et mesures Homelab **synthétiques** : aucune qualification de l'infrastructure réelle (rien n'a été branché sur le Homelab du PO).
-- **Profils restreints (Carla, lecteur) : les mesures Homelab des captures sont injectées dans le navigateur sans filtrage par profil** — un compte à une seule machine accordée peut donc y voir des compteurs « 2 / 4 machines ». C'est un artefact de recette, pas le comportement du produit : le filtrage serveur (machines, services, conteneurs, alertes) est vérifié par les tests \`tests/dashboards-profiles.test.ts\` et \`tests/authz.test.ts\`, pas par ces captures.
+- Aucune qualification de l'infrastructure réelle : rien n'a été branché sur le Homelab du PO.
+- Les mesures Homelab sont **synthétiques** mais servies par le **vrai backend** (routes, authentification, filtrage des droits, WebSocket, journal d'événements) via \`scripts/recette/backend-synthetic.ts\` : aucune donnée n'est injectée dans le navigateur, un profil restreint ne reçoit que ce que le serveur lui accorde. Les graphiques d'historique viennent d'un simulateur Prometheus (\`scripts/demo/fake-prom.mjs\`), pas d'un vrai Prometheus.
 - « Avant » capturé sur une instance de la révision de référence avec le même jeu de données.
-- Le bandeau « Dernière collecte il y a N s / DONNÉES ANCIENNES » visible sur certaines captures du Cockpit est un artefact de recette (horodatage figé au lancement du script) ; il existe aussi sur l'ancien Cockpit.
 `);
 writeFileSync(join(ROOT, "MANIFEST.json"), JSON.stringify({ name: NAME, commit: rev, beforeRev: BREV, generatedAt: new Date().toISOString(), comparatifs: pairs.length, scenesB303d: sd.length, scenesB303c: sc.length, pagesCaptures: manifest.count, checks: { b303d: { ok: rd.checks.filter((c) => c.ok).length, total: rd.checks.length }, b303c: { ok: rc.checks.filter((c) => c.ok).length, total: rc.checks.length } } }, null, 1));
 writeFileSync(join(ROOT, "SHA256SUMS"), walk(ROOT).filter((f) => f !== "SHA256SUMS").map((f) => `${createHash("sha256").update(readFileSync(join(ROOT, f))).digest("hex")}  ${f}`).join("\n") + "\n");

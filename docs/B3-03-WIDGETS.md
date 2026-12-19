@@ -96,6 +96,9 @@ Création : `Personnaliser → Plus d'actions → Mes tableaux… → Nouveau ta
 - Les widgets Cockpit lisent les mêmes hooks (`useHosts`, `useServices`, `useContainers`, `useEvents`) : quand B3-05 enrichira ces API (états « périmé », séries), les widgets suivent sans changement de schéma.
 - Rien de B3-05 n'est développé : pas de nouvelle métrique, pas de seuil, pas de nouvel état.
 
+## 8 bis. Disposition par défaut du Cockpit (1440 px)
+État global (7) | Alertes (5) · Actions rapides (12, masquées si aucune action épinglée) · Machines (12) · Services critiques (6) | Ressources globales (6) · Conteneurs Docker (6, 5 lignes, problèmes d'abord) | Activité récente (6, 6 événements). Une carte prend toute la largeur quand sa voisine n'existe pas pour le compte (par ex. pas d'alertes pour un compte restreint). Une ancienne disposition personnalisée garde l'ordre et la visibilité de ses sections ; Activité passe en dernier.
+
 ## 9. Limites connues
 - Pas de widget « série temporelle » ni « image » (voir §1).
 - Une disposition personnalisée n'est pas « compactée » à la migration (ses coordonnées sont sacrées) ; la grille remonte visuellement les cartes mais les `y` stockés restent ceux de l'utilisateur.

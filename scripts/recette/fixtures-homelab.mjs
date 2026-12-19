@@ -43,7 +43,11 @@ const nodes = [...hosts.map((h) => ({ id: h.id, type: "host", kind: h.kind, name
   ...services.map((s) => ({ id: s.id, type: "service", kind: "service", name: s.name, icon: null, role: s.category, address: "", review: "accepted", expected: s.expected ?? "running", critical: s.critical, parentId: s.hostId, live: { status: s.status, state: s.state, stateReason: s.stateReason, lastSeenAt: iso(5000) } }))];
 const edges = services.map((s) => ({ id: `${s.id}-h`, from: s.id, to: s.hostId, kind: "hosted_on" }));
 
+/** Raw synthetic data, for the recette backend (backend-synthetic.ts), which serves it through the REAL routes and filtering. */
+export const SYNTH = { NOW, hosts, services, containers, events, series };
+
 export async function installHomelabFixtures(page, opts = {}) {
+  if (process.env.RECETTE_SYNTHETIC) return;   // the recette backend already serves this data through the real routes and filtering
   const ids = opts.hostIds ?? null;   // optional host id remap (h1..h4 -> real registry ids) so widget settings validated by the real backend match
   const remap = (b) => (ids ? JSON.parse(JSON.stringify(b).replace(/"(h[1-4])"/g, (_, k) => `"${ids[k] ?? k}"`)) : b);
   await page.routeWebSocket("**/ws", (s) => s.close());

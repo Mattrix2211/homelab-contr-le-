@@ -51,8 +51,8 @@ describe('cockpit layout -> dashboard config', () => {
     expect(configSchema.safeParse(cfg).success).toBe(true);
     // global state + alerts first (always shown by the legacy page), the four legacy sections in the user's order and visibility,
     // "Activité récente" follows "resources", "Conteneurs" is new: hidden because the user had customised the layout
-    expect(cfg.items.map((i) => i.id)).toEqual(['status', 'alerts', 'activity', 'services', 'machines', 'quickActions', 'resources', 'containers']);
-    expect(cfg.layouts.desktop.map((c) => [c.i, c.hidden])).toEqual([['status', false], ['alerts', false], ['activity', false], ['services', false], ['machines', true], ['quickActions', false], ['resources', false], ['containers', true]]);
+    expect(cfg.items.map((i) => i.id)).toEqual(['status', 'alerts', 'services', 'machines', 'quickActions', 'resources', 'containers', 'activity']);
+    expect(cfg.layouts.desktop.map((c) => [c.i, c.hidden])).toEqual([['status', false], ['alerts', false], ['services', false], ['machines', true], ['quickActions', false], ['resources', false], ['containers', true], ['activity', false]]);
     expect(cfg.layouts.mobile.map((c) => c.i)).toEqual(cfg.items.map((i) => i.id));
     expect(cfg.layouts.desktop.every((c) => c.h === 'auto')).toBe(true);
     expect(cockpitLayoutToConfig(null).items).toHaveLength(8);
@@ -87,5 +87,19 @@ describe('automatic heights and usable widgets', () => {
     expect(cfg.layouts.mobile[0]).toMatchObject({ order: 0 });
     expect(configSchema.safeParse(cfg).success).toBe(true);
     expect(withSetupCard(cfg)).toBe(cfg);
+  });
+});
+
+describe('Cockpit default widths: pairs share a row only when both halves exist', () => {
+  const w = (cfg: ReturnType<typeof cockpitLayoutToConfig>, id: string) => cfg.layouts.desktop.find((c) => c.i === id)!.w;
+  it('full account: status 7 | alerts 5, services 6 | resources 6, containers 6 | activity 6', () => {
+    const c = cockpitLayoutToConfig(null);
+    expect([w(c, 'status'), w(c, 'alerts'), w(c, 'services'), w(c, 'resources'), w(c, 'containers'), w(c, 'activity')]).toEqual([7, 5, 6, 6, 6, 6]);
+    expect(c.items.find((i) => i.id === 'activity')!.settings).toEqual({ limit: 6 });
+    expect(c.items.find((i) => i.id === 'containers')!.settings).toEqual({ limit: 5 });
+  });
+  it('restricted account (no alerts, no activity): the remaining cards use the full width instead of leaving a hole', () => {
+    const c = cockpitLayoutToConfig(null, { usable: (t) => t !== 'alerts' && t !== 'cockpit-activity' && t !== 'cockpit-quick-actions' });
+    expect([w(c, 'status'), w(c, 'containers')]).toEqual([12, 12]);
   });
 });

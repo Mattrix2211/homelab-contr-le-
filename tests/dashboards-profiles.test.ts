@@ -189,7 +189,7 @@ describe('templates', () => {
 describe('Cockpit Homelab dashboards', () => {
   it('a full-technical account gets the whole Cockpit, visible and with automatic heights', async () => {
     const d = await first(who.owner, 'homelab');
-    expect(types(d)).toEqual(['cockpit-status', 'alerts', 'cockpit-activity', 'cockpit-quick-actions', 'cockpit-machines', 'cockpit-services', 'cockpit-resources', 'cockpit-containers']);
+    expect(types(d)).toEqual(['cockpit-status', 'alerts', 'cockpit-quick-actions', 'cockpit-machines', 'cockpit-services', 'cockpit-resources', 'cockpit-containers', 'cockpit-activity']);
     expect(d.dashboard.config.layouts.desktop.every((c: any) => c.h === 'auto' && !c.hidden)).toBe(true);
     expect(d.blocked).toEqual({});
   });

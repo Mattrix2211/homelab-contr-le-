@@ -43,8 +43,7 @@ export function CockpitStatus({ format }: WidgetProps) {
           {format !== "compact" && <Kpi label="Avertissements" value={warnings} tone={warnings > 0 ? "warn" : "muted"} />}
         </KpiGrid>
       </div>
-      {overall.reason && <div role="status" className="summary__reason">{overall.reason}</div>}
-      {overall.note && <div className="summary__reason">{overall.note}</div>}
+      {(overall.reason || overall.note) && <div role="status" className="summary__reason">{[overall.reason?.replace(/\.$/, ""), overall.note].filter(Boolean).join(" · ")}</div>}
     </>
   );
 }
@@ -96,7 +95,7 @@ export function CockpitContainers({ settings, format }: WidgetProps) {
       <div className="ds-list">
         {shown.map((c) => (
           <div className="ds-item" key={c.id} style={{ gridTemplateColumns: format === "compact" ? "minmax(0,1fr) auto" : "minmax(0,1fr) auto auto" }}>
-            <span className="ds-item__main"><span className="ds-item__title">{c.name}</span>{format !== "compact" && <span className="ds-item__meta">{c.image}</span>}</span>
+            <span className="ds-item__main"><span className="ds-item__title">{c.name}</span>{format === "detail" && <span className="ds-item__meta">{c.image}</span>}</span>
             {format !== "compact" && <span className="ds-item__meta num">{formatPercent(c.cpuPercent)} · {formatMb(c.ramMb)}</span>}
             <StatusBadge status={c.status} />
           </div>

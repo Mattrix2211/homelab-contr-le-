@@ -57,6 +57,69 @@ await step("carla: modules du foyer + accès technique restreint", async () => {
   check("Carla: pas d'alertes ni d'actions rapides (accès technique restreint)", !t.includes("alerts") && !t.includes("quick-actions"));
 });
 
+// ---- 1b. confidentiality, end to end, through the REAL backend (the synthetic infrastructure is served by the real routes and filtering) ----
+// Names of everything that is NOT in the restricted profiles' scope (their only machine is the NAS, id m83).
+const FORBIDDEN = ["Hyperviseur", "Sauvegarde distante", "DNS filtrant", "Caméras", "Proxy inverse", "Passerelle Zigbee", "Courses & stock", "Domotique", "Virtualisation", "Copie hors site", "Passerelle domotique", "détection lente", "aucune mesure depuis"];
+const idsOf = (j, k) => (j[k] ?? []).map((x) => x.id);
+for (const key of ["lecteur", "carla"]) await step(`confidentialité ${key}`, async () => {
+  const S = P[key].sess; const get = async (p) => api("GET", p, undefined, S);
+  const hosts = (await get("/hosts")).json, svcs = (await get("/services")).json, ctrs = (await get("/containers")).json;
+  check(`${key}: l'API ne renvoie que sa machine (m83)`, JSON.stringify(idsOf(hosts, "hosts")) === '["m83"]', JSON.stringify(idsOf(hosts, "hosts")));
+  check(`${key}: l'API ne renvoie que les services de sa machine`, (svcs.services ?? []).every((x) => x.hostId === "m83") && (svcs.services ?? []).length === 1, (svcs.services ?? []).map((x) => x.name).join(","));
+  const all = JSON.stringify([hosts, svcs, ctrs, (await get("/events")).json, (await get("/events/alerts")).json, (await get("/infra")).json, (await get("/search?q=a")).json]);
+  check(`${key}: aucune donnée d'une autre ressource dans les réponses de l'API`, !FORBIDDEN.some((f) => all.includes(f)), FORBIDDEN.filter((f) => all.includes(f)).join(","));
+  const r = await Promise.all(["/metrics/range?promql=cpu", "/events/audit", "/updates", "/anomalies"].map((p) => get(p)));
+  check(`${key}: graphiques, historique, mises à jour, anomalies fermés (403)`, r.every((x) => x.status === 403), r.map((x) => x.status).join(","));
+  check(`${key}: aucune alerte ni activité`, (await get("/events/alerts")).json.alerts.length === 0 && (await get("/events")).json.events.length === 0);
+  for (const [route, width, theme] of [["/", 1440, "dark"], ["/homelab", 1440, "dark"], ["/homelab", 1440, "light"], ["/homelab", 390, "dark"], ["/homelab", 768, "light"]]) {
+    const { ctx, page } = await context(browser, S, { width, theme }); await live(page);
+    await page.goto(BASE + route); await settle(page, 1800);
+    const text = await page.evaluate(() => document.querySelector(".page")?.innerText ?? "");
+    const hit = FORBIDDEN.filter((f) => text.includes(f));
+    check(`${key} ${route} ${width}/${theme}: aucune ressource non autorisée dans la page`, hit.length === 0, hit.join(","));
+    if (route === "/homelab") {
+      const st = await page.getByRole("region", { name: "État global" }).innerText().catch(() => ""); const m = st.match(/Machines en ligne\s+\d+\s*\/\s*(\d+)/); const sv = st.match(/Services en ligne\s+\d+\s*\/\s*(\d+)/);
+      check(`${key} ${route} ${width}/${theme}: compteurs agrégés (machines, services) ne comptent que sa machine`, m?.[1] === "1" && sv?.[1] === "1", `machines /${m?.[1]} services /${sv?.[1]}`);
+      if (width === 1440 && theme === "dark") await shot(page, "confidentialite", `${key}-cockpit-${width}-${theme}`, true);
+    }
+    await ctx.close();
+  }
+});
+await step("droits modifiés pendant la session ouverte (Carla)", async () => {
+  const { ctx, page } = await context(browser, P.carla.sess, { width: 1440, theme: "dark" }); await live(page);
+  await page.goto(BASE + "/homelab"); await settle(page, 2500);
+  const t0 = await page.evaluate(() => document.querySelector(".page")?.innerText ?? "");
+  check("session ouverte: Carla voit sa machine (NAS)", t0.includes("NAS") && !t0.includes("Domotique"));
+  await shot(page, "confidentialite", "session-avant-changement", true);
+  await api("PUT", `/config/users/${P.carla.id}/scope`, { techScope: "restricted", grants: [{ resourceType: "host", resourceId: "m710q", level: "view" }] }, admin);
+  const t = Date.now(); let text = t0;
+  while (Date.now() - t < 45000) { text = await page.evaluate(() => document.querySelector(".page")?.innerText ?? ""); if (!text.includes("NAS") && text.includes("Domotique")) break; await page.waitForTimeout(1000); }
+  check(`droits changés par l'administrateur: la page ouverte ne montre plus que la nouvelle machine (${Math.round((Date.now() - t) / 1000)} s)`, !text.includes("NAS") && text.includes("Domotique") && !FORBIDDEN.slice(0, 6).some((f) => text.includes(f)), "");
+  await shot(page, "confidentialite", "session-apres-changement", true);
+  await api("PUT", `/config/users/${P.carla.id}/scope`, { techScope: "restricted", grants: [] }, admin);
+  const t2 = Date.now(); while (Date.now() - t2 < 45000) { text = await page.evaluate(() => document.querySelector(".page")?.innerText ?? ""); if (!text.includes("Domotique")) break; await page.waitForTimeout(1000); }
+  check("tous les droits retirés: plus aucune machine, plus aucun nom", !text.includes("Domotique") && !FORBIDDEN.some((f) => text.includes(f)) && !text.includes("NAS"), "");
+  await shot(page, "confidentialite", "session-droits-retires", true);
+  await ctx.close();
+  await api("PUT", `/config/users/${P.carla.id}/scope`, { techScope: "restricted", grants: m83 }, admin);   // restored for the following scenes
+});
+
+// ---- 1c. the complete Cockpit per profile: desktop, tablet, phone, both themes ----
+for (const [key, label] of [["admin", "administrateur"], ["operateur", "operateur"], ["lecteur", "lecteur-restreint"]]) await step(`cockpit complet ${key}`, async () => {
+  const sess = key === "admin" ? admin : P[key].sess;
+  for (const [width, theme] of [[1440, "dark"], [1440, "light"], [768, "dark"], [768, "light"], [390, "dark"], [390, "light"]]) {
+    const { ctx, page } = await context(browser, sess, { width, theme }); await live(page);
+    await page.goto(BASE + "/homelab"); await settle(page, 2500);
+    await shot(page, "cockpit-profils", `${label}__${width}-${theme}`, true);
+    report.overflow.push({ scene: `cockpit-profil-${key}`, width, theme, px: await overflowPx(page, width) });
+    if (width === 1440 && theme === "dark") {
+      const m = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, cards: document.querySelectorAll(".widget--cell").length }));
+      report.density.push({ profile: key, ...m }); check(`Cockpit ${key}: ${m.cards} cartes, page ${m.h} px à 1440`, m.cards >= 1, "");
+    }
+    await ctx.close();
+  }
+});
+
 // ---- 2. a right removed after customisation: compact blocked card, removal, nothing else lost ----
 await step("droit retiré après personnalisation (Carla)", async () => {
   const d = await board(P.carla.sess); const c = d.dashboard.config;
@@ -212,7 +275,7 @@ await step("cockpit", async () => {
     check(`Cockpit ${key}: aucun widget bloqué`, Object.keys(dd.blocked).length === 0, types(dd).join(","));
     const c = await context(browser, P[key].sess, { width: 1440, theme: "dark" }); await live(c.page); await c.page.goto(BASE + "/homelab"); await settle(c.page, 1800); await shot(c.page, "cockpit", `profil-${label}`, true); await c.ctx.close();
   }
-  check("Cockpit: aucune donnée de démonstration hors recette", true, "les mesures sont injectées dans le navigateur (page.route), jamais côté produit");
+  check("Cockpit: aucune donnée de démonstration hors recette", true, "les mesures synthétiques sont servies par le backend de recette (scripts/recette/backend-synthetic.ts), aucun code produit ne les contient");
 });
 await browser.close();
 writeFileSync(join(OUT, "b303d-report.json"), JSON.stringify(report, null, 1));

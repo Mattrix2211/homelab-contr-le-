@@ -88,10 +88,12 @@ export function withSetupCard(c: DashboardConfig): DashboardConfig {
 
 const COCKPIT_SECTIONS = ["quickActions", "machines", "services", "resources"] as const;
 const COCKPIT_TYPE: Record<string, { type: string; w: number }> = {
-  status: { type: "cockpit-status", w: 12 }, alerts: { type: "alerts", w: 6 }, activity: { type: "cockpit-activity", w: 6 },
+  status: { type: "cockpit-status", w: 7 }, alerts: { type: "alerts", w: 5 }, activity: { type: "cockpit-activity", w: 6 },
   quickActions: { type: "cockpit-quick-actions", w: 12 }, machines: { type: "cockpit-machines", w: 12 },
   services: { type: "cockpit-services", w: 6 }, resources: { type: "cockpit-resources", w: 6 }, containers: { type: "cockpit-containers", w: 6 },
 };
+// Problems come first in both lists; these limits make the two cards that share the last row about as tall as each other.
+const DEFAULT_SETTINGS: Record<string, Record<string, unknown>> = { activity: { limit: 6 }, containers: { limit: 5 } };
 const FORMAT_OF: Record<string, "standard" | "detail"> = { status: "detail", quickActions: "detail", machines: "detail", services: "detail" };
 
 /** Left→right, wrapping at 12 columns. y is an order key only (heights follow the content, the grid compacts upwards). */
@@ -118,13 +120,19 @@ export function cockpitLayoutToConfig(layout: { id: string; visible: boolean }[]
   const sections = [...saved, ...COCKPIT_SECTIONS.filter((id) => !saved.some((s) => s.id === id)).map((id) => ({ id, visible: true }))];
   const resVisible = sections.find((s) => s.id === "resources")?.visible ?? true;
   const order: { id: string; hidden: boolean }[] = [
-    { id: "status", hidden: false }, { id: "alerts", hidden: false }, { id: "activity", hidden: !resVisible },
+    { id: "status", hidden: false }, { id: "alerts", hidden: false },
     ...sections.map((s) => ({ id: s.id, hidden: !s.visible })),
-    { id: "containers", hidden: customised },
+    { id: "containers", hidden: customised }, { id: "activity", hidden: !resVisible },
   ];
   const kept = order.filter((o) => !opts.usable || opts.usable(COCKPIT_TYPE[o.id].type));
-  const items: DashboardItem[] = kept.map((o) => ({ id: o.id, type: COCKPIT_TYPE[o.id].type, format: FORMAT_OF[o.id] ?? "standard", settings: o.id === "activity" ? { limit: 4 } : {} }));   // beside the alerts: same order of height
-  const desktop = flowCells(kept.map((o) => ({ id: o.id, w: COCKPIT_TYPE[o.id].w, hidden: o.hidden })));
+  const items: DashboardItem[] = kept.map((o) => ({ id: o.id, type: COCKPIT_TYPE[o.id].type, format: FORMAT_OF[o.id] ?? "standard", settings: DEFAULT_SETTINGS[o.id] ?? {} }));
+  // Pairs share a row only when both halves exist: status | alerts, services | resources, containers | activity. A card whose partner is not there takes the full width.
+  const shown = (id: string) => kept.some((o) => o.id === id && !o.hidden);
+  const width = (id: string) => {
+    const partner: Record<string, string> = { status: "alerts", alerts: "status", activity: "containers", containers: "activity", services: "resources", resources: "services" };
+    return partner[id] && !shown(partner[id]) ? GRID_COLS : COCKPIT_TYPE[id].w;
+  };
+  const desktop = flowCells(kept.map((o) => ({ id: o.id, w: width(o.id), hidden: o.hidden })));
   const mobile: MobileCell[] = kept.map((o, order) => ({ i: o.id, order, hidden: o.hidden }));
   return { schema: SCHEMA_VERSION, items, layouts: { desktop, mobile } };
 }
