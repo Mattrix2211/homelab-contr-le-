@@ -97,6 +97,7 @@ ${perfTxt}
 - Le glisser-déposer libre des nœuds du graphe n’est pas livré (le champ de placement existe) ; pas de widgets dédiés « services favoris » ni « incidents » (couverts par services critiques / alertes ; incidents = B3-05c, conception).
 - AdGuard, Uptime Kuma, certificats : non simulés dans cette recette, les widgets correspondants montrent donc leur mode dégradé (« indisponible »).
 - Le nombre de redémarrages d’un conteneur n’est lu qu’à l’ouverture de sa fiche.
+- Performance : les routes \`/containers/usage\` (estimation d’espace Docker) et \`/containers/:id/detail\` ne sont pas mutualisées par un cache partagé — chaque ouverture de fiche interroge l’agent Docker (200 requêtes agent pour 200 lectures pendant la rafale) ; à corriger au prochain lot (cache court + déduplication des requêtes en vol), sans incidence tant que peu de fiches sont ouvertes en même temps.
 - Mesures de performance : conteneur partagé, via le proxy de développement, indicatives.
 
 ## Procédure de recette sur l’infrastructure réelle (à exécuter par le PO, sans rien provoquer)
