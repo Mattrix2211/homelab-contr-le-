@@ -158,3 +158,16 @@ test('manage modal on a 390 px phone stays inside the viewport', async ({ browse
   expect(over).toEqual([]);
   await ctx.close();
 });
+
+test('tablet portrait (768) uses the single-column layout (no squeezed 3-column cards); 1280 keeps the desktop grid', async ({ browser }) => {
+  for (const [width, single] of [[768, true], [1280, false]] as const) {
+    const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+    const s = newState(); const page = await ctx.newPage(); await mockApi(page, s);
+    await page.goto('/');
+    const a = (await page.getByRole('region', { name: 'Tâches' }).boundingBox())!; const b = (await page.getByRole('region', { name: 'Calendrier' }).boundingBox())!;
+    if (single) { expect(Math.abs(a.x - b.x)).toBeLessThan(2); expect(a.width).toBeGreaterThan(width * 0.7); }
+    else expect(Math.abs(a.x - b.x)).toBeGreaterThan(100);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  }
+});

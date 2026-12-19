@@ -12,7 +12,7 @@ const rev = git(["rev-parse", "--short", "HEAD"]); const dirty = git(["status", 
 const NAME = "Squale-B3-03c-recette-visuelle-v2"; const ROOT = join(OUT, NAME);
 rmSync(ROOT, { recursive: true, force: true }); mkdirSync(join(ROOT, "comparatifs"), { recursive: true });
 cpSync(BEFORE, join(ROOT, "avant"), { recursive: true }); cpSync(AFTER, join(ROOT, "apres"), { recursive: true });
-cpSync(SCENES, join(ROOT, "scenes-b303"), { recursive: true }); cpSync(PAGES, join(ROOT, "captures-pages-et-etats"), { recursive: true });
+cpSync(join(SCENES, "scenes"), join(ROOT, "scenes-b303"), { recursive: true }); cpSync(join(SCENES, "b303-report.json"), join(ROOT, "scenes-b303", "b303-report.json")); cpSync(PAGES, join(ROOT, "captures-pages-et-etats"), { recursive: true });
 // before | after, side by side, labelled
 const pngs = readdirSync(BEFORE).filter((f) => f.endsWith(".png")).sort(); const pairs = [];
 for (const f of pngs) {

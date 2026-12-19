@@ -13,10 +13,16 @@ import { DEFAULT_EMPTY, metaOf } from "./meta";
 import * as M from "./model";
 import { MAX_ITEMS, type DashboardConfig, type Device, type Target } from "./types";
 
-function useNarrow(max = 700) {
-  const q = `(max-width: ${max}px)`;
-  const [n, setN] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => { const m = window.matchMedia(q); const f = () => setN(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, [q]);
+// "Phone" layout is chosen from the width the dashboard really has (sidebar and margins excluded), not from the window: a 3-column
+// card needs ~220 px, so below NARROW_PX the single-column phone layout is used (tablets in portrait, narrow windows).
+export const NARROW_PX = 800;
+function useNarrow(ref: React.RefObject<HTMLElement | null>) {
+  const [n, setN] = useState(() => window.matchMedia(`(max-width: ${NARROW_PX}px)`).matches);   // first paint: window width, refined once measured
+  useEffect(() => {
+    const el = ref.current; if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => { const w = e.contentRect.width; if (w > 0) setN(w < NARROW_PX); });
+    ro.observe(el); return () => ro.disconnect();
+  }, [ref]);
   return n;
 }
 
@@ -26,7 +32,8 @@ function useNarrow(max = 700) {
  */
 export function DashboardPage({ target, title, above }: { target: Target; title: string; above?: ReactNode }) {
   const { push } = useToast();
-  const narrow = useNarrow();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow(pageRef);
   const list = useDashboards(target);
   const [chosen, setChosen] = useState<string | null>(null);
   const summaries = list.data?.dashboards ?? [];
@@ -127,7 +134,7 @@ export function DashboardPage({ target, title, above }: { target: Target; title:
   ) : <button type="button" className="btn btn--sm btn--ghost" onClick={startEdit} disabled={!serverCfg}>Personnaliser</button>;
 
   return (
-    <div className="page">
+    <div className="page" ref={pageRef}>
       <PageHeader title={title} actions={actions} />
       <div className="sr-only" role="status" aria-live="polite">{note}</div>
       {editing && saveError && <div role="alert" className="ds-note ds-note--crit">Enregistrement impossible. <button className="btn btn--sm btn--ghost" onClick={() => { setSaveError(false); setTick((x) => x + 1); }}>Réessayer</button></div>}
