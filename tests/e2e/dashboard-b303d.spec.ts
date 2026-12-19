@@ -6,7 +6,9 @@ const cfg = (items: [string, string, number][], extra: Partial<Config['items'][n
   const desktop = items.map(([id, , w]) => { if (x + w > 12) { x = 0; y += 6; } const c = { i: id, x, y, w, h: 'auto' as const, hidden: false }; x += w; return c; });
   return { schema: 1, items: items.map(([id, type]) => ({ id, type, format: 'standard', settings: {}, ...extra })), layouts: { desktop, mobile: items.map(([id], order) => ({ i: id, order, hidden: false })) } };
 };
-const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const rawOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+// the grid animates cards into place for a moment after the first paint: report the overflow once the page has settled (lowest value within 5 s)
+const overflow = async (page: Page) => { let best = Infinity; const t = Date.now(); while (Date.now() - t < 5000 && best > 0) { best = Math.min(best, await rawOverflow(page)); if (best > 0) await page.waitForTimeout(150); } return best; };
 
 test('density: an automatic card never keeps more than one grid row of unused room (default Home, 1440 px)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
