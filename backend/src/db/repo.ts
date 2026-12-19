@@ -63,6 +63,11 @@ export const usersRepo = {
       db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
       db.prepare("DELETE FROM user_preferences WHERE user_id = ?").run(id);
       db.prepare("DELETE FROM dashboards WHERE user_id = ?").run(id);
+      // an agent never outlives its owner (the decision log is kept: it has no FK on purpose)
+      db.prepare("DELETE FROM agent_approvals WHERE mission_id IN (SELECT m.id FROM agent_missions m JOIN agents a ON a.id = m.agent_id WHERE a.owner_user_id = ?)").run(id);
+      db.prepare("DELETE FROM agent_missions WHERE agent_id IN (SELECT id FROM agents WHERE owner_user_id = ?)").run(id);
+      db.prepare("DELETE FROM agent_grants WHERE agent_id IN (SELECT id FROM agents WHERE owner_user_id = ?)").run(id);
+      db.prepare("DELETE FROM agents WHERE owner_user_id = ?").run(id);
       db.prepare("DELETE FROM resource_grants WHERE user_id = ?").run(id);
       // A rule must not outlive the identity that authored it.
       db.prepare("UPDATE automation_rules SET enabled = 0 WHERE created_by = ?").run(id);

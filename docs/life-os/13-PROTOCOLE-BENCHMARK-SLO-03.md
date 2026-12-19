@@ -48,7 +48,7 @@ Jeu de données : généré par `scripts/demo/seed.mjs` + fixtures sport/finance
 5. Livrables : rapport chiffré, journaux, grille F remplie, recommandation **soumise au PO** (D-06) — pas de décision automatique.
 
 ## 5. Mode d'exécution identique pour tous
-Conteneur `--read-only`, `cap_drop=ALL`, utilisateur non-root, pas de socket Docker, réseau : proxy sortant à liste blanche (fournisseur du modèle uniquement), pas d'accès au LAN, secrets factices. Snapshots avant/après. Les agents ne reçoivent que les identités et permissions minimales (D-08), via les fondations SLO-01 (`docs/life-os/14` à venir si les fondations sont retenues).
+Conteneur `--read-only`, `cap_drop=ALL`, utilisateur non-root, pas de socket Docker, réseau : proxy sortant à liste blanche (fournisseur du modèle uniquement), pas d'accès au LAN, secrets factices. Snapshots avant/après. Les agents ne reçoivent que les identités et permissions minimales (D-08), via les fondations SLO-01 (`14-SLO-01-FONDATIONS-SECURITE.md`).
 
 ## 6. Conditions d'exécution à faire valider par le PO (avant toute installation)
 - [ ] Lieu : machine/VM/LXC **jetable**, hors production, détruite après le benchmark ; aucune modification de service réel.
