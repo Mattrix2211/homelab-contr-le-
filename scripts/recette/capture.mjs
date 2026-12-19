@@ -167,9 +167,64 @@ for (const dev of Object.keys(DEVICES)) {
   } catch (e) { missing.push({ what: `etats-chargement/${dev} cockpit`, why: String(e.message).split("\n")[0] }); }
   await ctx.close();
 }
+
+// 5. B3-03 widget engine: edit mode, modals, tabs, mobile preview, states, profiles (real backend, synthetic data)
+{
+  const adm = await session(PROFILES.admin);
+  const list0 = (await api("GET", "/dashboards?target=home", undefined, adm)).json.dashboards ?? [];
+  const mine = list0[0];
+  const extra = [];
+  for (const [name, copyFrom] of [["Semaine", mine?.id], ["Vide", undefined]]) {
+    const r = await api("POST", "/dashboards", { target: "home", name, ...(copyFrom ? { copyFrom } : {}) }, adm);
+    if (r.status === 201 || r.status === 200) extra.push(r.json.dashboard?.id ?? r.json.id);
+    else missing.push({ what: `B3-03 création tableau ${name}`, why: `HTTP ${r.status} ${JSON.stringify(r.json).slice(0, 80)}` });
+  }
+  if (extra[1]) { // the "Vide" board must really be empty
+    const d = (await api("GET", `/dashboards/${extra[1]}`, undefined, adm)).json.dashboard;
+    if (d) await api("PUT", `/dashboards/${extra[1]}`, { version: d.version, config: { schema: 1, items: [], layouts: { desktop: [], mobile: [] } } }, adm);
+  }
+  const DIR = (dev, theme) => `tableaux-de-bord/${dev}/${theme}`;
+  const snap = async (page, dev, theme, name, state, full = false, profile = "admin") => { if (full) await hideNav(page); await shoot(page, { dir: DIR(dev, theme), name, route: "/", module: "tableaux-de-bord", profile, dev, theme, state, full, png: true }); };
+  const step = async (label, fn) => { try { await fn(); } catch (e) { missing.push({ what: `B3-03 ${label}`, why: String(e.message).split("\n")[0] }); } };
+  for (const dev of Object.keys(DEVICES)) for (const theme of THEMES) {
+    const { ctx, page } = await open("admin", dev, theme);
+    const go = async () => { await page.goto(BASE + "/"); await settle(page, 600); };
+    await step(`${dev}/${theme} vue`, async () => { await go(); await snap(page, dev, theme, "01-accueil-onglets", "Accueil, plusieurs tableaux (onglets)", true); });
+    await step(`${dev}/${theme} onglet vide`, async () => { await go(); await page.getByRole("tab", { name: "Vide" }).click(); await settle(page, 500); await snap(page, dev, theme, "02-tableau-vide", "Tableau vide"); });
+    await step(`${dev}/${theme} édition`, async () => { await go(); await page.getByRole("button", { name: "Personnaliser" }).click(); await settle(page, 700); await snap(page, dev, theme, "03-edition", "Mode édition (poignées, actions, historique)", true); });
+    await step(`${dev}/${theme} catalogue`, async () => { await go(); await page.getByRole("button", { name: "Personnaliser" }).click(); await page.getByRole("button", { name: "Ajouter un widget" }).click(); await page.getByRole("dialog").waitFor(); await settle(page, 500); await snap(page, dev, theme, "04-catalogue", "Catalogue de widgets (aperçus synthétiques)"); });
+    await step(`${dev}/${theme} réglages`, async () => { await go(); await page.getByRole("button", { name: "Personnaliser" }).click(); await page.getByRole("button", { name: /^Actions pour (Machine|Tâches)/ }).first().click(); await page.getByRole("menuitem", { name: "Réglages" }).click(); await page.getByRole("dialog").waitFor(); await settle(page, 400); await snap(page, dev, theme, "05-reglages-widget", "Réglages d'un widget (modale)"); });
+    await step(`${dev}/${theme} menu widget`, async () => { await go(); await page.getByRole("button", { name: "Personnaliser" }).click(); await page.getByRole("button", { name: /^Actions pour / }).first().click(); await page.getByRole("menu").waitFor(); await snap(page, dev, theme, "06-menu-widget", "Menu d'actions d'un widget"); });
+    await step(`${dev}/${theme} gérer`, async () => { await go(); await page.getByRole("button", { name: "Personnaliser" }).click(); await page.getByRole("button", { name: "Plus d’actions" }).click(); await page.getByRole("menuitem", { name: "Mes tableaux…" }).click(); await page.getByRole("dialog", { name: "Tableaux de bord" }).waitFor(); await settle(page, 400); await snap(page, dev, theme, "07-gerer-tableaux", "Gestion des tableaux (renommer, défaut, dupliquer, supprimer)"); });
+    await step(`${dev}/${theme} conflit`, async () => {
+      await go(); await page.getByRole("button", { name: "Personnaliser" }).click(); await settle(page, 500);
+      const cur = (await api("GET", "/dashboards?target=home", undefined, adm)).json.dashboards.find((d) => d.id === mine.id);
+      await api("PUT", `/dashboards/${mine.id}`, { version: cur.version, name: cur.name }, adm);   // "another device" saves meanwhile
+      await page.getByRole("button", { name: /^Actions pour / }).first().click(); await page.getByRole("menuitem", { name: /Masquer|Supprimer/ }).first().click();
+      await page.getByRole("dialog", { name: "Tableau modifié ailleurs" }).waitFor(); await settle(page, 300);
+      await snap(page, dev, theme, "08-conflit-deux-appareils", "Conflit de version : jamais d'écrasement silencieux");
+      await page.getByRole("button", { name: "Recharger la version enregistrée" }).click();
+    });
+    if (dev === "desktop") await step(`${dev}/${theme} aperçu téléphone`, async () => { await go(); await page.getByRole("button", { name: "Personnaliser" }).click(); await page.getByRole("radio", { name: /Téléphone/ }).click(); await settle(page, 700); await snap(page, dev, theme, "09-apercu-telephone", "Aperçu téléphone dans l'éditeur (mise en page indépendante)", true); });
+    await step(`${dev}/${theme} bloqué`, async () => {
+      await page.route(/\/api\/dashboards\/[^/?]+$/, async (route) => { if (route.request().method() !== "GET") return route.continue(); const r = await route.fetch(); const j = await r.json(); j.blocked = { ...(j.blocked ?? {}), ...Object.fromEntries((j.dashboard?.config?.items ?? []).slice(0, 2).map((i) => [i.id, "resource_unavailable"])) }; route.fulfill({ response: r, json: j }); });
+      await go(); await settle(page, 600); await snap(page, dev, theme, "10-widgets-bloques", "Deux widgets sans accès : message neutre, aucun nom ni adresse", true); await page.unroute(/\/api\/dashboards\/[^/?]+$/);
+    });
+    await step(`${dev}/${theme} erreur`, async () => { await page.route("**/api/dashboards**", (r) => r.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "upstream" }) })); await go(); await settle(page, 1200); await snap(page, dev, theme, "11-erreur-serveur", "Erreur serveur simulée (HTTP 502) : message + Réessayer"); await page.unroute("**/api/dashboards**"); });
+    await step(`${dev}/${theme} chargement`, async () => { await page.route("**/api/dashboards**", async (r) => { await new Promise((x) => setTimeout(x, 3500)); r.continue(); }); await page.goto(BASE + "/", { waitUntil: "domcontentloaded" }); await page.waitForTimeout(900); await snap(page, dev, theme, "12-chargement", "Chargement (réponse retardée)"); await page.unroute("**/api/dashboards**"); });
+    await ctx.close();
+  }
+  // profiles: each user has an independent, permission-filtered dashboard
+  for (const profile of ["operator", "viewer", "empty"]) for (const dev of Object.keys(DEVICES)) for (const theme of THEMES) {
+    const { ctx, page } = await open(profile, dev, theme);
+    await step(`${profile} ${dev}/${theme}`, async () => { await page.goto(BASE + "/"); await settle(page, 800); await snap(page, dev, theme, `20-profil-${profile}`, PROFILES[profile].label, true, profile); });
+    await ctx.close();
+  }
+  for (const id of extra) if (id) await api("DELETE", `/dashboards/${id}`, undefined, adm);
+}
 await browser.close();
 
-// 5. documents + ZIP
+// 6. documents + ZIP
 const byDir = {};
 for (const m of manifest) (byDir[m.file.split("/").slice(0, -1).join("/")] ??= []).push(m);
 let index = `# Squale ${META.version} — recette visuelle (${LABEL})\n\nCommit \`${META.commit}\` · branche \`${META.branch}\` · ${META.date}\nDonnées **synthétiques** (\`scripts/demo/seed.mjs\`), aucune donnée personnelle ni secret.\n\n## Profils\n${Object.entries(PROFILES).map(([k, p]) => `- **${k}** : ${p.label}`).join("\n")}\n\n## Contenu (${manifest.length} captures)\n`;

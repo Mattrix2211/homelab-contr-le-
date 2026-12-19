@@ -1,6 +1,8 @@
 # B3-03 — Moteur de tableaux de bord : architecture proposée (à valider avant implémentation)
 
-**Statut : proposition. Rien n'est implémenté** (conformément à la consigne : présenter architecture, registre de widgets, modèle de configuration, stratégie de migration et contrôle des autorisations *avant* l'implémentation).
+**Statut (2026-12-19) : B3-03a, B3-03b et B3-03c implémentés** (migration 024, API `/api/dashboards`, moteur + registre + 15 types de widgets, éditeur, plusieurs tableaux, aperçu téléphone, annuler/rétablir, résolution de conflit). **Point de contrôle graphique B3-03c : arrêt, validation PO/ChatGPT attendue.** B3-03d (Cockpit Homelab porté sur le moteur) **non autorisé**, non démarré : les types composites `cockpit-*` existent côté catalogue/migration mais l'écran n'est pas câblé. Aucun widget Sport / Objectifs / Documents / dot / Équipage n'est implémenté : l'extension se fera par ajout d'une entrée au catalogue backend (`catalog.ts`), à `meta.ts` et au registre frontend, sans modifier le moteur ni le schéma (`schema:1`, types inconnus refusés à l'écriture, conservés en `blocked: type_unavailable` à la lecture).
+
+*Texte d'origine (proposition) conservé ci-dessous.*
 Le moteur est **commun à l'Accueil et au Cockpit Homelab**, sans YAML ni code, avec une expérience de personnalisation proche de Home Assistant.
 
 ## 1. Exigences retenues (cahier des charges + arbitrages du PO)

@@ -1,6 +1,6 @@
 # Squale — suivi d'avancement
 
-Unique fichier de suivi (état réel, pas d'estimation en %). Dernière mise à jour : 2026-11-28.
+Unique fichier de suivi (état réel, pas d'estimation en %). Dernière mise à jour : 2026-12-19.
 Distinction utilisée : **implémenté** (code), **testé** (tests automatisés exécutés), **qualifié réel** (validé sur
 l'intégration réelle). La section « Qualification » dit précisément ce qui l'est (instances locales réelles : Grocy, Mealie, Actual Budget) et ce qui ne
 l'est pas (CalDAV/iCloud, Home Assistant, agent Docker sur un vrai démon, Proxmox/TrueNAS/AdGuard/NPM : simulateurs ou non testés).
@@ -186,3 +186,5 @@ Audit, matrice de couverture (≈ 70 exigences), inventaire des anomalies A-01�
 - A-02 : cas du solde initial dupliqué corrigé (`35dc8c6`) ; A-04/A-05 : **ouvertes jusqu'à la recette réelle**.
 - Les trois travaux du « lot correctif suivant » (NPM/WireGuard, Zigbee2MQTT, init Grocy) restent inscrits ci-dessus ; Zigbee2MQTT est repris dans B3-05 (qualification MQTT).
 - Archive de recette visuelle : générée localement (`scripts/recette/run-local.sh`) et publiée en artefact CI (workflow `Recette visuelle`, run 3 validé) ; dispatch manuel disponible seulement après fusion du workflow dans `main`.
+- **B3-03a/b/c (moteur de widgets, 2026-12-19)** — **implémenté** : migration `024_dashboards.sql`, `/api/dashboards` (propriétaire seul, version optimiste → 409, limites 20 tableaux/40 widgets, autorisations revérifiées à l'écriture et à la lecture, migration paresseuse idempotente de `home_layout`/`cockpit_layout` sans toucher aux colonnes historiques), moteur frontend (grille desktop / liste mobile indépendantes, hauteur auto, politiques « vide » afficher/réduire/masquer), éditeur (catalogue, réglages en modale, plusieurs tableaux, aperçu téléphone, annuler/rétablir, alternatives clavier). **Testé localement** : `npm run qualify` (lint, typecheck, build, vitest 342 ok / 5 ignorés), Playwright dashboard (fonctionnel, glisser, axe clair/sombre, clavier). **Qualifié en CI** : voir « Git » du dernier rapport. **Non validé sur infrastructure réelle** (ni Home Assistant/Proxmox réels). B3-03d (Cockpit) non démarré. **Arrêt au point de contrôle B3-03c.**
+- **SLO-00 validé (2026-12-19)** : décisions D-01…D-18 dans `docs/life-os/10-DECISIONS-PO.md`. Les archives ZIP ne sont plus versionnées dans Git.

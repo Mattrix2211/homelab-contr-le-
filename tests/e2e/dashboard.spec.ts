@@ -144,3 +144,17 @@ test('several dashboards: tabs, create from a copy, rename, default, delete, nev
   await dlg.getByRole('button', { name: 'Actions pour Week-end' }).click();
   await expect(page.getByRole('menuitem', { name: 'Supprimer' })).toBeDisabled();             // the last dashboard cannot be deleted
 });
+
+test('manage modal on a 390 px phone stays inside the viewport', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const s = newState(); const page = await ctx.newPage(); await mockApi(page, s);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Personnaliser' }).click();
+  await page.getByRole('button', { name: 'Plus d’actions' }).click();
+  await page.getByRole('menuitem', { name: 'Mes tableaux…' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Tableaux de bord' });
+  await expect(dlg).toBeVisible();
+  const over = await dlg.evaluate((el) => [...el.querySelectorAll('*')].filter((n) => n.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).map((n) => n.tagName + '.' + n.className + ' ' + Math.round(n.getBoundingClientRect().right - el.getBoundingClientRect().right)));
+  expect(over).toEqual([]);
+  await ctx.close();
+});
