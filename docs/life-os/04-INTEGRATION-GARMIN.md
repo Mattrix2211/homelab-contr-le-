@@ -21,6 +21,8 @@
 7. Y a-t-il un compte Garmin partagé, ou un par personne (Carla) ?
 8. Le MCP est-il atteignable depuis le conteneur `backend` Squale (réseau Docker commun) ?
 
+> **Complément 2026-12-19 (revue PO)** : les **deux options d'intégration sont conservées** — (A) client MCP vers le serveur existant, (B) appel HTTP du service `garmin-sync`. Le **MCP existant sera qualifié ultérieurement avec le PO** (aucune information demandée ici ; aucun mot de passe ni jeton). Le choix entre A et B n'est pas fait.
+
 ## 3. Architecture proposée [R]
 ```mermaid
 flowchart LR

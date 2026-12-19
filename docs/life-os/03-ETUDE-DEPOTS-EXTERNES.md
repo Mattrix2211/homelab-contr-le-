@@ -18,7 +18,7 @@ Méthode : clones **en lecture seule** (`--depth 1`, n8n sans blobs), lecture de
 | Compatibilité Squale | Faible-moyenne | Moyenne (concept d'organisation ≠ foyer ; Postgres nouveau) | Moyenne | Faible (AGPL) | **Bonne** (protocole d'état minimal) | Nulle (licence) | **Bonne** (déjà au cœur du MCP/GarminIA) | Moyenne (redondant) |
 | Difficulté d'intégration | Élevée | Élevée | Moyenne | Élevée | **Faible** | n/a | Faible | Moyenne |
 | Maintenance long terme | lourde (cadence très élevée, Node 24+) | lourde (cadence très élevée) | incertaine | lourde + AGPL | portage à maintenir soi-même | n/a | dépend d'une API Garmin non officielle | moyenne |
-| **Stratégie** | **4** inspiration (2 éventuel plus tard) | **2** service indépendant *candidat* (sous benchmark) sinon 4 | **2** candidat / **4** | **4** inspiration seule | **3** composants/concepts réutilisés | **5** écarté (code), 4 pour le patron de routage | **2** service (déjà en place) | **2** option, non retenu pour V1 |
+| **Stratégie** | **4** inspiration (2 éventuel plus tard) | **2/4** candidat au benchmark, non présélectionné | **2** candidat / **4** | **4** inspiration seule | **3** composants/concepts réutilisés | **5** écarté (code), 4 pour le patron de routage | **2** service (déjà en place) | **2** option, non retenu pour V1 |
 
 ## Notes par projet
 **OpenClaw** [F] — Assistant personnel « Gateway » (plan de contrôle local) + canaux de messagerie + apps. Chaque agent a workspace, `agentDir` et base SQLite de sessions ; sandbox optionnelle ; télémétrie de mise à jour par défaut (désactivable). `SECURITY.md` : outil pour **opérateurs de confiance**, pas pour plusieurs utilisateurs adverses sur une même passerelle ; l'injection de prompt seule n'est pas considérée comme une faille. Il peut réutiliser une session Claude CLI (« Subscription ») : à proscrire pour un usage automatisé (voir 07). **Cohérence avec Squale** : le modèle de confiance mono-opérateur s'oppose à la séparation Matthis/Carla ; sa richesse (canaux, nœuds, 198 extensions) est hors besoin. À retenir en inspiration : agents isolés par workspace, liaisons, file d'attente et « steering », politique de modèle.
@@ -43,7 +43,7 @@ Méthode : clones **en lecture seule** (`--depth 1`, n8n sans blobs), lecture de
 | Multi-utilisateur | Multi-société, RBAC | **Mono-opérateur de confiance** | Comptes/OIDC par utilisateur |
 | Poids | Très lourd (PG, Node 24) | Très lourd (Node 24, 198 extensions) | Léger (Go + SQLite) |
 | Verdict | Candidat benchmark n°1 | Inspiration | Candidat benchmark n°2 |
-Conclusion [R] : **ne jamais empiler** ; départage par le protocole de 11 sur missions identiques ; sinon couche interne mince (voir 05).
+Conclusion [R] : **ne jamais empiler** ; **aucun moteur n'est présélectionné** — la comparaison fonction par fonction (développer / réutiliser / maintenance) est en 05 §4 et le départage se fait par le protocole de 11. Plurality : dernier commit 2026-07-01 (≈ 5,5 mois sans activité au 2026-12-19, 243 commits depuis 2025-03) ⇒ risque de maintenance.
 
 ## Alternatives à considérer (non auditées) [H]
 LiteLLM (routeur/coûts, déjà utilisé par Plurality) ; Ollama / llama.cpp (modèles locaux) ; Claude Agent SDK avec **clé API** ; observabilité OpenTelemetry/Langfuse. À évaluer seulement si le benchmark montre un manque.

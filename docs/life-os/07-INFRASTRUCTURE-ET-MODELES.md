@@ -32,11 +32,48 @@ flowchart TB
 | Entraînement | Hors périmètre | — |
 Le PC gaming **n'est jamais un prérequis** : absent → repli API (ou file d'attente). Réveil par Wake-on-LAN + service Ollama [H : à tester ; RDNA3 via ROCm/Vulkan, support à vérifier sur la distribution/OS choisi]. Ordre de grandeur [H, non mesuré] : modèles quantifiés 7–14 B tiennent dans 16 Go de VRAM ; un 30 B+ n'y tient pas entièrement. **Aucun achat de matériel prévu.**
 
-## 3. Conditions réelles d'utilisation (à relire sur les sources officielles)
-Relevé par recherche web (sources **secondaires** pour Anthropic ; documentation OpenAI officielle). Tout est **[H] jusqu'à relecture** de la page officielle.
-- **Anthropic** : plusieurs sources indiquent que l'usage des jetons OAuth des comptes Free/Pro/Max dans un autre produit, y compris l'Agent SDK, est interdit par les conditions grand public (clarifié ~19 fév. 2026) ; la voie conforme pour un produit/SDK est une **clé API (Console)** ou un fournisseur cloud. L'exécution du CLI officiel `claude -p` par la personne elle-même serait tolérée ; une source récente affirme que la phrase sur l'Agent SDK a disparu — **contradiction non résolue**. → *Page officielle à relire : `code.claude.com/docs/en/legal-and-compliance`.*
-- **OpenAI/Codex** : deux modes de connexion (compte ChatGPT / clé API). OpenAI **recommande la clé API pour l'automatisation/CI** ; l'authentification ChatGPT en CI est « avancée » et à réserver aux cas particuliers ; facturation et règles de données différentes.
-- **Conséquence [R]** : **ne pas supposer** qu'un abonnement donne des appels API gratuits. Pour tout traitement non interactif de Squale (agents planifiés, événementiels) : **clés API dédiées avec plafond de dépense** chez le fournisseur et plafonds internes. Les abonnements restent pour l'usage **interactif personnel** (Claude Code/Codex sur le poste du PO, ex. développement de Squale), pas comme moteur de Squale.
+## 3. Abonnements Claude Code / Codex : ce qui est officiellement permis (révisé)
+Sources : pages **officielles** Anthropic lues le 2026-12-19 (liste et dates en 12). Les pages OpenAI officielles étaient **inaccessibles** depuis cette session (réseau) : les éléments OpenAI viennent d'extraits de recherche web, donc **[H] à vérifier**. Aucune page n'est datée, sauf l'article de support Anthropic.
+
+### 3.1 Anthropic — ce que disent les pages officielles [F]
+| Sujet | Énoncé officiel (cité/résumé) | Source |
+|---|---|---|
+| Usage de `claude -p` / Agent SDK avec son propre abonnement | « when you're signed in with your Claude plan, the Claude Agent SDK and `claude -p` still draw from your subscription limits » | support « Use the Claude Agent SDK with your Claude plan » (en-tête 30 oct. 2026) |
+| Changement annoncé puis suspendu | « We've paused the previously-announced changes to Claude Agent SDK usage » (mise à jour du 15 juin 2026) ; crédits API mensuels pour Max/Ultra/Team réservés au SDK/`claude -p` exécutés avec une **clé API** | idem |
+| Limite de l'usage | « Advertised usage limits for Pro, Max, and Ultra plans assume ordinary, individual usage of Claude Code and the Agent SDK » | `code.claude.com/docs/en/legal-and-compliance` |
+| Nature de l'OAuth | conçu pour « ordinary use of Claude Code and other native Anthropic applications » | idem |
+| Produits/services de tiers | « Developers building products or services … including those using the Agent SDK, should use API key authentication » ; interdiction d'offrir la connexion Claude.ai dans son application ou d'acheminer des requêtes via les identifiants d'un forfait **pour le compte de ses utilisateurs** ; interdiction de collecter/stocker/intermédier des identifiants ou jetons de session Claude.ai ; ne pas modifier le binaire ni contourner son authentification | idem |
+| Automatisation CI | `claude setup-token` produit un jeton OAuth d'**un an** (`CLAUDE_CODE_OAUTH_TOKEN`) « pour pipelines CI et scripts » (Pro/Max/Ultra/Team/Enterprise) ; la page GitHub Actions autorise un jeton OAuth (« runs use your Claude subscription ») mais recommande une clé API pour les secrets partagés | `/docs/en/authentication`, `/docs/en/github-actions` |
+| Priorité des identifiants | `ANTHROPIC_API_KEY` l'emporte sur le jeton OAuth ; en mode non interactif (`-p`), la clé est **toujours** utilisée si présente | `/docs/en/authentication` |
+| Conditions grand public (en vigueur 8 oct. 2025) | §3 interdit l'accès automatisé « sauf via une clé API Anthropic ou lorsque nous l'autorisons explicitement » ; §2 interdit le partage d'identifiants de compte ; application sans préavis | Consumer Terms |
+| Agents multiples / sous-agents | **Aucune page n'en traite directement** | — |
+
+### 3.2 Lecture par cas d'usage [H, qui n'est pas un avis juridique]
+| Cas | Appréciation | Niveau de risque |
+|---|---|---|
+| A. Le PO lance **lui-même** Claude Code interactif (développement) | Usage ordinaire, expressément prévu | Faible |
+| B. Exécution **non interactive personnelle** (`claude -p`, jeton `setup-token`, tâche planifiée du PO sur sa machine/CI privée) | Prévue par la doc (« CI pipelines and scripts », `-p` sur forfait) ; la clause « usage ordinaire/individuel » s'applique ; la clause §3 des conditions grand public reste **ambiguë** sur l'automatisation | **Moyen** (zone grise) |
+| C. **Agents spécialisés** de Squale lancés par un service (plusieurs agents, plusieurs runs en parallèle, déclenchés par événements) avec le jeton du PO | **Aucun texte** ne l'autorise ni ne l'interdit explicitement ; relève de « produit/service » si d'autres personnes (Carla…) en bénéficient ; jeton à longue durée stocké dans un service = « stocker » un identifiant | **Moyen à élevé** |
+| D. Squale **achemine pour d'autres utilisateurs** (foyer) via le forfait d'un seul | Explicitement **interdit** (« on behalf of their users ») | **Élevé — à éviter** |
+| E. Passage à une **clé API Console** (plafonnée) | Voie recommandée pour produits/services et prioritaire en `-p` | Faible (coût variable) |
+
+### 3.3 Contradictions/ambiguïtés relevées dans les pages officielles [F]
+1. Le forfait Free apparaît tantôt exclu, tantôt non précisé pour `setup-token`.
+2. L'article de support (SDK sur forfait « inchangé ») et la page légale (produits ⇒ clé API) peuvent sembler opposés ; la distinction tient à **qui** utilise : soi-même vs des tiers.
+3. « Own use » du Agent SDK : toléré avec son forfait, mais l'Agent SDK est aussi cité comme exemple de produit nécessitant une clé API.
+4. Conditions grand public §3 (automatisation interdite sauf clé API) vs article de support (SDK/`-p` sur forfait) : l'« autorisation explicite » est donnée par le second, sans le dire.
+5. Un jeton partagé entre plusieurs personnes/services contredit §2 (partage d'identifiants).
+6. « Ordinary individual usage » n'est pas défini (nombre d'exécutions parallèles, planification, agents).
+**Recommandation** [R] : si le PO veut s'appuyer sur son abonnement pour des agents automatisés, **obtenir une confirmation écrite du support Anthropic** (D-13) ; en l'absence de réponse, planifier avec des clés API plafonnées (cas E) et traiter l'abonnement comme un bonus interactif.
+
+### 3.4 OpenAI / Codex [H — pages officielles non lues]
+- Codex est inclus dans les forfaits ChatGPT ; limites variables selon le forfait (fenêtre de 5 h + hebdomadaire selon le plan) ; `/status` affiche l'usage.
+- `codex exec` (non interactif, JSONL, reprise) est annoncé stable ; `codex login` accepte compte ChatGPT (OAuth/appareil), clé API ou jeton d'accès.
+- La doc recommande la **clé API** pour le programmatique/CI ; un guide « avancé » décrit la copie de `~/.codex/auth.json` depuis une machine de confiance : un seul poste ou flux sérialisé par copie, fichier à traiter comme un mot de passe, authentification gérée par ChatGPT uniquement ; jetons d'accès d'entreprise pour automatisation de confiance (expiration minimale un jour), pas pour CI publique/forks.
+- **[M]** : aucune déclaration officielle trouvée sur la légitimité de copier des identifiants d'abonnement ChatGPT vers un exécuteur privé multi-agents. À vérifier : autoriser `developers.openai.com`/`openai.com` dans l'environnement (D-18) ou lecture par le PO.
+
+### 3.5 Garde-fous retenus quel que soit le choix [R]
+Ne jamais coder d'authentification d'abonnement dans Squale ; ne pas stocker de jeton OAuth dans la base ; si un jeton d'abonnement est un jour utilisé, il reste dans l'environnement du poste/CI du PO, un seul exécuteur, hors du coffre partagé, avec repli automatique sur clé API plafonnée ; aucun usage pour le compte d'un autre membre du foyer.
 - **Garmin** : API non officielle, conditions à relire (04).
 
 ## 4. Routeur de modèles [R]

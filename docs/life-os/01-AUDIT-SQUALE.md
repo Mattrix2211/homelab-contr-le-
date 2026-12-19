@@ -26,7 +26,7 @@ Comparaison : `main` @ e748195 (ancien MK HomeLab Control Center, 8 733 lignes T
 | `engines/systemBackup.ts`, `backupRemote/Schedule`, `cli/backup.ts`, `bootstrap/restore.ts` | Sauvegarde/restauration système implémentées | À étendre (config agents, historique de runs) |
 
 ## 3. Frontend, design system B3-02, widgets B3-03 [F]
-- **B3-02** : `frontend/src/ds/` (controls, data, layout, SpaceSwitch) + `styles/tokens.css`, thème/accent/densité par tokens, `components/InfoButton.tsx`, sélecteur d'espace Personnel/Commun mémorisé. Prototypes de 6 pages et archive visuelle avant/après en CI (`recette-visuelle.yml`). Généralisation « suite » faite sur Administration, Stockage, Finances, Foyer, Budget, Alimentation. **Statut : en cours de généralisation, décisions PO intégrées** (commit 9a7b2a1).
+- **B3-02** : `frontend/src/ds/` (controls, data, layout, SpaceSwitch) + `styles/tokens.css`, thème/accent/densité par tokens, `components/InfoButton.tsx`, sélecteur d'espace Personnel/Commun mémorisé. Prototypes de 6 pages et archive visuelle avant/après en CI (`recette-visuelle.yml`). Généralisation « suite » faite sur Administration, Stockage, Finances, Foyer, Budget, Alimentation. **Statut : TERMINÉ** (confirmé par le PO le 2026-12-19 ; le code lu à 4ff93c8 contenait déjà la généralisation et les décisions PO, commit 9a7b2a1).
 - **B3-03** : **proposition seulement** (102 lignes). Prévus : `dashboard/registry.ts` (contrat `WidgetType` avec `requires`, `formats`, `settings` zod, `emptyPolicy`), table `dashboards` (migration `024_dashboards.sql`, **non créée**), grille 12 colonnes, mobile indépendant. Existant : `Home.tsx` (react-grid-layout 2.3), `WidgetFrame` « déjà prêt » d'après le document. Rien n'est lazy-loadé par registre.
 - Lacune : aucun composant de graphique/visualisation sportive ni de chat/streaming dans `develop`.
 
@@ -58,7 +58,7 @@ SQLite WAL (`journal_mode=WAL`, `foreign_keys=ON`). Sauvegarde système + restau
 ## 8. Dépendances B3 ↔ Life OS [R]
 ```mermaid
 flowchart LR
-  B302[B3-02 design system] --> B303[B3-03 moteur de widgets]
+  B302[B3-02 design system : terminé] --> B303[B3-03 moteur de widgets]
   B303 --> B305[B3-05 Homelab]
   B305 --> B304[B3-04 Finances]
   B303 --> SPORT[SLO Sport: widgets Sport/Coach]

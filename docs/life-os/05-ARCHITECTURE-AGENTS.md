@@ -51,14 +51,53 @@ sequenceDiagram
 - **Validations humaines** : niveau 1 = automatique ; niveau 2 = approbation ; niveau 3 = jamais câblé (conforme à `actions.ts`). Toute action d'écriture d'un agent est ≥ niveau 2 en V1, sauf création de brouillons.
 - **Création/configuration depuis Squale** : écran « Équipage » (administrateur d'agents) : modèle d'agent (preset), instructions, outils cochés (refus par défaut), budget, déclencheurs. Aucune création d'agent par un autre agent en V1.
 
-## 4. Choix du moteur d'exécution [R]
-| Option | Pour | Contre |
+## 4. Orchestration : comparaison par scénario — **aucune décision prise** [F][H][M]
+Révision après la revue du PO : la recommandation « couche interne » est **retirée**. Quatre scénarios sont comparés sur les mêmes capacités ; le choix est renvoyé à D-06 après benchmark (11). Dans tous les scénarios, le moteur n'accède qu'à l'**Agent Gateway** de Squale (HTTP/MCP), jamais aux bases ni au socket Docker.
+
+Légende : **R** = réutilisable tel quel ; **A** = à adapter ; **D** = à développer dans Squale ; **—** = sans objet. Les statuts reposent sur la lecture du code/doc (aucune exécution) ; tout ce qui n'a pas été lu est **[M]**.
+
+| Capacité | Interne (Gateway + runner + boucle d'outils) | Paperclip (service isolé) | OpenClaw (service isolé) | Plurality (service isolé) |
+|---|---|---|---|---|
+| Identité d'agent | **D** (jeton court signé) | **R** : clés API d'agent + identité Ed25519 (schéma `agent_api_keys`, `agent_identity_keys`) | **A** : un agent = workspace + `agentDir` | **A** : sous-agents/presets, pas d'identité propre [M] |
+| Droits (grants) | **D** (déjà modélisés 08) | **A** : `agent-permission-grants`, RBAC par société — **mais** modèle « société », pas « foyer/espace » | **A** : politiques d'outils/appairage ; « qui opère un agent peut tout ce qu'il peut » | **A** : approbation d'outil ; comptes OIDC |
+| Droits = intersection avec l'utilisateur et l'espace privé (cas Carla) | **D** mais natif (appelle `canAccessSpace`) | **D** : impossible côté moteur ; reste à faire dans la Gateway | **D** (idem) ; moteur **mono-opérateur de confiance** | **D** (idem) |
+| Budgets / plafonds | **D** (compteur + coupe) | **R** : budgets société/agent/projet, pause au plafond | **A** : suivi d'usage seulement | **A** : coût par message ; pas de plafond dur [M] |
+| Approbations humaines | **D** (table + UI, déjà prévue) | **R** : approbations + gouvernance MCP (Autorisé/Demander/Off) ; **UI Paperclip, pas Squale** → écran Squale à brancher | **A** : approbation d'exécution / appairage | **R** : approbation avant outil (UI Flutter) |
+| Délégation (dot → spécialistes) | **D** (simple en V1 : appel de sous-run) | **R** : organigramme, tâches, fils | **A** : multi-agents isolés, routage par liaisons | **R** partiel : sous-agents d'une conversation |
+| Exécution planifiée / événementielle | **A** : réutilise `automation.ts`/`flows.ts` (déjà dans Squale) | **R** : heartbeats, routines (cron/API), wake-queue | **R** : cron/automatisation | **R** : cron + webhooks signés |
+| Reprise après redémarrage | **D** (état de run en SQLite) | **R** : sessions de tâche, watchdog, lifecycle | **A** : sessions SQLite par agent | **A** [M] |
+| Arrêt immédiat / kill-switch | **D** (simple : annuler le conteneur/run) | **R** : pause, annulation de run, freins automatiques | **A** : commandes de session | **R** : bouton stop |
+| Pont d'outils vers Squale | **D** (Gateway = le produit) | **A** : serveur MCP/HTTP Squale à écrire + adaptateur | **A** : idem (pont MCP loopback pour CLI) | **A** : idem (MCP) |
+| Routeur de modèles | **D** (07 §4) | **A** : adaptateurs (claude-local, codex-local, gemini…) | **R** : fournisseurs + CLI backends | **R** : proxy LiteLLM |
+| UI Équipage dans Squale | **D** | **D** (ou iframe vers l'UI Paperclip, hors design system) | **D** | **D** |
+| Journal/historique | **D** (déjà table `runs`) | **R** (en double de celui de Squale) | **A** | **R** (en double) |
+| Événements pour le navire | **D** (naturel) | **A** : webhooks/flux à traduire | **A** | **A** |
+| Isolation d'exécution | **D** (conteneur runner 08) | **A** : presets low-trust, workspaces ; durcissement à vérifier | **A** : sandbox Docker/SSH **désactivée par défaut** | **A** : « VM annoncées » **non vérifiées** |
+| Dépendances/empreinte | aucune nouvelle | Node ≥ 24.11, Postgres (embarqué ou externe), ≈ 1,47 M lignes TS hors tests | Node ≥ 24.16, 198 extensions | Go + SQLite, Flutter ; LiteLLM (Python) |
+| Licence | propre | MIT | MIT | MIT |
+
+### Ce qu'il faudrait développer, par scénario
+| Scénario | À développer dans Squale (ordre de grandeur **[H], non chiffré en jours**) | Réutilisé |
 |---|---|---|
-| **A. Couche interne mince** (Gateway + runner + boucle d'outils) | cohérence avec authz/foyers ; contrôle total ; pas de PG ni Node 24 ; aucune licence à gérer | à écrire (boucle, reprise, budgets) ; moins de fonctions « clés en main » |
-| B. Paperclip en service isolé | délégation/budgets/approbations/routines natifs ; identité par agent | 2ᵉ système de tâches ; PG ; surface énorme ; pont d'outils à construire |
-| C. Plurality | léger ; UI de pilotage ; approbations | pas de foyers ; UI Flutter ; maturité tests faible |
-| D. OpenClaw | écosystème énorme | modèle mono-opérateur ; poids ; abonnement CLI à éviter |
-**Recommandation** : **A pour dot + 3 agents** (V1), parce que 90 % de la valeur est dans les *outils* et les *permissions*, que Squale possède déjà. En parallèle, **benchmark isolé** (11) de B et C sur missions identiques pour décider **avant SLO-05** si l'on remplace la boucle interne par un moteur externe. Tout moteur externe n'accède qu'à l'Agent Gateway (MCP/HTTP) — jamais aux bases.
+| **Interne** | Gateway complète (identités, grants, runs, approbations, budgets, kill-switch), boucle d'outils LLM (appel de fonctions, reprise), runner isolé, routeur de modèles, UI Équipage, événements navire, plafonds | Authz, `canAccessSpace`, `runAction`, coffre de secrets, audit, `automation.ts`, WS filtré, backup |
+| **Paperclip** | Gateway **quand même** (cas Carla, outils Squale, audit Squale) + serveur MCP/HTTP vers Squale + adaptateur de traduction identité/grants + UI/lien Équipage + exploitation d'un 2ᵉ système (Node 24, Postgres, sauvegardes, mises à jour) | Délégation, heartbeats, budgets, approbations, reprise, adaptateurs de modèles, kill-switch |
+| **OpenClaw** | Gateway + pont d'outils + **tout le contrôle multi-utilisateur** (moteur mono-opérateur) + activation/validation de la sandbox + UI Équipage | Exécution d'agents, CLI backends (dont Claude CLI), cron, fournisseurs, canaux de messagerie (hors périmètre V1) |
+| **Plurality** | Gateway + pont MCP + budgets durs + reprise/état + isolation à vérifier + UI Équipage (UI Flutter non intégrable au design system) | Boucle d'outils, approbation, sous-agents, cron/webhooks, proxy de modèles |
+
+### Coût de maintenance associé (qualitatif, fondé sur les cadences observées)
+| Scénario | Charge récurrente | Risque principal |
+|---|---|---|
+| Interne | **Élevée en code propre, faible en dépendances** : on maintient la boucle d'outils et les budgets ; aucune montée de version externe | Réinventer des fonctions déjà matures ailleurs ; qualité de la boucle d'outils à qualifier |
+| Paperclip | **Élevée** : cadence de commits très élevée (dernier : 2026-12-18), Node 24+, Postgres, schéma de 211 fichiers, offre cloud en parallèle ; chaque montée de version peut casser le pont/adaptateur | Dépendance à une feuille de route tierce ; surface d'attaque et d'exploitation d'un 2ᵉ système ; chevauchement avec les tâches/budgets de Squale |
+| OpenClaw | **Élevée** : cadence très élevée, 198 extensions, Node ≥ 24.16 ; modèle de confiance non adapté au multi-utilisateur ⇒ durcissement permanent | Modèle de sécurité (mono-opérateur) ; inclinaison vers l'usage d'abonnement via CLI (voir 07 §3) |
+| Plurality | **Incertaine** : **aucun commit depuis 2026-07-01** (≈ 5,5 mois au 2026-12-19 ; 243 commits depuis 2025-03) ⇒ risque d'abandon ; client Flutter non utilisé par Squale | Dépendance à un projet possiblement inactif ; tests limités (7 fichiers) |
+Note de nommage [F] : le dépôt Paperclip contient une route `dot-runner` (« Dot agent binding », invitations « Dot ») : c'est une fonction de **ce produit** qui n'a pas de lien établi avec l'agent « dot » de Squale ; non analysée en détail [M].
+
+### Synthèse sans choix
+- Aucun moteur ne dispense de la **Gateway Squale** : l'autorisation par foyer/espace privé (cas Carla), l'audit et les outils sont propres à Squale dans **tous** les scénarios.
+- Les moteurs externes apportent surtout : délégation, budgets, approbations, reprise, planification. L'option interne évite un 2ᵉ système mais impose d'écrire ces fonctions.
+- Un scénario **hybride** reste possible (Gateway + exécuteur externe remplaçable derrière une interface `AgentRuntime`) : à évaluer au benchmark (11), pas décidé ici.
+- **Décision : D-06, après SLO-03, au vu de mesures** (sécurité, effort réel, coûts, empreinte).
 
 ## 5. Équipage et première version minimale
 | Agent | V1 | Outils | Notes |

@@ -19,7 +19,7 @@ Hériter de la doctrine Squale : `npm run qualify` (lint + typecheck + build + v
 Critères de sortie d'un lot : tous les tests ci-dessus pertinents verts ; aucun test « skippé pour passer » ; rapport Réalisé / Qualification / Git / Blocages / Suite.
 
 ## 3. Protocole de comparaison des moteurs d'agents
-**Candidats** : (0) couche interne de référence, (1) Paperclip, (2) Plurality, (3) OpenClaw (optionnel). **Un seul moteur retenu.**
+**Candidats (aucun présélectionné)** : (0) scénario interne, (1) Paperclip, (2) Plurality, (3) OpenClaw. Chaque candidat est mesuré sur la matrice « à développer / réutilisable / maintenance » de 05 §4 (effort réel constaté, lignes de pont écrites, incidents de sécurité, empreinte, comportement à la montée de version). **Un seul moteur retenu, ou l'interne.**
 
 **Environnement** : machine/VM/LXC **jetable**, hors production, sans accès au réseau domestique, **données synthétiques**, clé API **dédiée à plafond bas**, proxy sortant à liste blanche, snapshot avant/après, versions épinglées (SHA de l'annexe 12), horloge et seed notés. Aucune donnée Marine, aucun jeton réel (Garmin simulé). Le mode d'exécution (Docker `--read-only`, `cap_drop=ALL`) est identique pour tous.
 
