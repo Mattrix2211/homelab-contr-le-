@@ -8,6 +8,7 @@ import { anonymize, integrationValues, runDiagnostics, scrub, type Report } from
 import { env } from '../backend/src/config/env.js';
 import { refreshSnapshot } from '../backend/src/engines/monitoring.js';
 
+process.env.LEGACY_REGISTRY_SEED = "1";   // these tests exercise the migration set (historical ids); a fresh install starts empty (see topology-fresh.test.ts)
 const app = createApp(); const pw = 'fictional-password';
 const mk = (e: string, role: any, scope: any) => usersRepo.create(e, bcrypt.hashSync(pw, 4), role, e.split('@')[0], scope);
 const ses: Record<string, { cookie: string; csrf: string }> = {};

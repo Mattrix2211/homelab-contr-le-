@@ -133,6 +133,25 @@ export function useInfra() {
   });
 }
 
+export type InfraPatch = Partial<{ name: string; role: string; address: string; kind: string; groupName: string | null; critical: boolean; parentId: string | null;
+  expected: "running" | "stopped"; maintenanceUntil: string | null; maintenanceReason: string | null; review: "accepted" | "hidden" | "archived" }>;
+export function usePatchInfraNode() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ id, patch }: { id: string; patch: InfraPatch }) => api.patch(`/infra/nodes/${encodeURIComponent(id)}`, patch), onSuccess: () => qc.invalidateQueries({ queryKey: ["infra"] }) });
+}
+export function useCreateInfraNode() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (b: { type: "host" | "service" | "device"; kind: string; name: string; role?: string; address?: string; parentId?: string | null; groupName?: string | null }) => api.post<{ id: string }>("/infra/nodes", b), onSuccess: () => qc.invalidateQueries({ queryKey: ["infra"] }) });
+}
+export function useMergeInfraNode() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ id, into }: { id: string; into: string }) => api.post(`/infra/nodes/${encodeURIComponent(id)}/merge`, { into }), onSuccess: () => qc.invalidateQueries({ queryKey: ["infra"] }) });
+}
+export function useInfraDiscover() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api.post<{ proposed: number; refreshed: number; matched: number }>("/infra/discover"), onSuccess: () => qc.invalidateQueries({ queryKey: ["infra"] }) });
+}
+
 export function useGuestAction() {
   const qc = useQueryClient();
   return useMutation({

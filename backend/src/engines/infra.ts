@@ -9,6 +9,7 @@ export type Review = "proposed" | "accepted" | "hidden" | "archived";
 export interface InfraNode {
   id: string; type: NodeType; kind: string; name: string; icon: string | null; role: string; address: string;
   source: "registry" | "discovered" | "manual"; externalRef: string | null; review: Review; expected: "running" | "stopped";
+  groupName: string | null; duplicateOf: string | null;
   maintenanceUntil: string | null; maintenanceReason: string | null; parentId: string | null; critical: boolean; meta: Record<string, any>; layout: { x: number; y: number } | null;
   firstSeenAt: string; lastSeenAt: string | null;
 }
@@ -16,7 +17,7 @@ export interface InfraEdge { id: string; from: string; to: string; kind: "depend
 
 const rowToNode = (r: any): InfraNode => ({
   id: r.id, type: r.type, kind: r.kind, name: r.name, icon: r.icon, role: r.role, address: r.address, source: r.source, externalRef: r.external_ref,
-  review: r.review, expected: r.expected, maintenanceUntil: r.maintenance_until, maintenanceReason: r.maintenance_reason ?? null, parentId: r.parent_id, critical: !!r.critical,
+  groupName: r.group_name ?? null, duplicateOf: r.duplicate_of ?? null, review: r.review, expected: r.expected, maintenanceUntil: r.maintenance_until, maintenanceReason: r.maintenance_reason ?? null, parentId: r.parent_id, critical: !!r.critical,
   meta: JSON.parse(r.meta || "{}"), layout: r.layout ? JSON.parse(r.layout) : null, firstSeenAt: r.first_seen_at, lastSeenAt: r.last_seen_at,
 });
 
@@ -46,7 +47,19 @@ export function listEdges(): InfraEdge[] {
 }
 
 // Definitions consumed by the monitoring engine (accepted, not hidden/archived). Falls back to the registry if the table is empty.
-const ensureSeeded = () => { if (!(db.prepare("SELECT COUNT(*) n FROM infra_nodes").get() as { n: number }).n) seedFromRegistry(); };
+// The registry is a MIGRATION set, not a default topology: it is only injected into an empty topology when something already references its
+// historical ids (access grants, alert history). A fresh install starts empty and lives on validated discovery — it never shows machines
+// that do not exist. LEGACY_REGISTRY_SEED=1 forces the old behaviour (tests, upgrades from before the dynamic topology).
+const legacyIds = () => [...HOSTS.map((h) => h.id), ...SERVICES.map((x) => x.id)];
+export function legacyReferenced(): boolean {
+  if (process.env.LEGACY_REGISTRY_SEED === "1") return true;
+  const ids = legacyIds(), q = ids.map(() => "?").join(",");
+  const g = db.prepare(`SELECT COUNT(*) n FROM resource_grants WHERE resource_id IN (${q})`).get(...ids) as { n: number };
+  if (g.n) return true;
+  const sources = ids.flatMap((i) => [`host:${i}`, `service:${i}`]);
+  return !!(db.prepare(`SELECT COUNT(*) n FROM events WHERE source IN (${sources.map(() => "?").join(",")})`).get(...sources) as { n: number }).n;
+}
+const ensureSeeded = () => { if (!(db.prepare("SELECT COUNT(*) n FROM infra_nodes").get() as { n: number }).n && legacyReferenced()) seedFromRegistry(); };
 export function activeHostDefs(): HostDef[] {
   ensureSeeded();
   const nodes = listNodes().filter((n) => n.type === "host");
@@ -61,7 +74,7 @@ export function activeServiceDefs(): ServiceDef[] {
     containerNames: n.meta.containerNames, critical: n.critical, dependsOn: n.meta.dependsOn,
   }));
 }
-export function dockerHostId(): string { ensureSeeded(); return listNodes().find((n) => n.type === "host" && n.meta.dockerHost)?.id ?? DOCKER_HOST_ID; }
+export function dockerHostId(): string { ensureSeeded(); return listNodes().find((n) => n.meta.dockerHost)?.id ?? ""; }
 
 // Voluntary stop / maintenance: such a resource is not an incident (no alert, no automation).
 export function isExpectedStopped(id: string, now = Date.now()): boolean {
@@ -70,23 +83,23 @@ export function isExpectedStopped(id: string, now = Date.now()): boolean {
   return n.expected === "stopped" || (!!n.maintenance_until && new Date(n.maintenance_until).getTime() > now);
 }
 
-export interface NodeInput { type?: NodeType; kind?: string; name?: string; icon?: string | null; role?: string; address?: string; parentId?: string | null; critical?: boolean;
+export interface NodeInput { groupName?: string | null; type?: NodeType; kind?: string; name?: string; icon?: string | null; role?: string; address?: string; parentId?: string | null; critical?: boolean;
   expected?: "running" | "stopped"; maintenanceUntil?: string | null; maintenanceReason?: string | null; layout?: { x: number; y: number } | null; review?: Review; meta?: Record<string, any> }
 
 export function createManualNode(i: Required<Pick<NodeInput, "type" | "kind" | "name">> & NodeInput): string {
   const id = `manual:${randomUUID()}`;
-  db.prepare(`INSERT INTO infra_nodes (id, type, kind, name, icon, role, address, source, review, expected, parent_id, critical, meta, layout)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 'accepted', ?, ?, ?, ?, ?)`)
-    .run(id, i.type, i.kind, i.name.trim(), i.icon ?? null, i.role ?? "", i.address ?? "", i.expected ?? "running", i.parentId ?? null, i.critical ? 1 : 0, JSON.stringify(i.meta ?? {}), i.layout ? JSON.stringify(i.layout) : null);
+  db.prepare(`INSERT INTO infra_nodes (id, type, kind, name, icon, role, address, source, review, expected, parent_id, critical, meta, layout, group_name)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 'accepted', ?, ?, ?, ?, ?, ?)`)
+    .run(id, i.type, i.kind, i.name.trim(), i.icon ?? null, i.role ?? "", i.address ?? "", i.expected ?? "running", i.parentId ?? null, i.critical ? 1 : 0, JSON.stringify(i.meta ?? {}), i.layout ? JSON.stringify(i.layout) : null, i.groupName?.trim() || null);
   return id;
 }
 export function updateNode(id: string, i: NodeInput): boolean {
   const cur = getNode(id); if (!cur) return false;
-  db.prepare(`UPDATE infra_nodes SET name = ?, icon = ?, role = ?, address = ?, kind = ?, parent_id = ?, critical = ?, expected = ?, maintenance_until = ?, maintenance_reason = ?, layout = ?, review = ?, meta = ?, updated_at = datetime('now') WHERE id = ?`)
+  db.prepare(`UPDATE infra_nodes SET name = ?, icon = ?, role = ?, address = ?, kind = ?, parent_id = ?, critical = ?, expected = ?, maintenance_until = ?, maintenance_reason = ?, layout = ?, review = ?, meta = ?, group_name = ?, updated_at = datetime('now') WHERE id = ?`)
     .run((i.name ?? cur.name).trim(), i.icon === undefined ? cur.icon : i.icon, i.role ?? cur.role, i.address ?? cur.address, i.kind ?? cur.kind,
       i.parentId === undefined ? cur.parentId : i.parentId, (i.critical ?? cur.critical) ? 1 : 0, i.expected ?? cur.expected,
       i.maintenanceUntil === undefined ? cur.maintenanceUntil : i.maintenanceUntil, i.maintenanceUntil === null ? null : (i.maintenanceReason === undefined ? cur.maintenanceReason : i.maintenanceReason), i.layout === undefined ? (cur.layout ? JSON.stringify(cur.layout) : null) : (i.layout ? JSON.stringify(i.layout) : null),
-      i.review ?? cur.review, JSON.stringify({ ...cur.meta, ...(i.meta ?? {}) }), id);
+      i.review ?? cur.review, JSON.stringify({ ...cur.meta, ...(i.meta ?? {}) }), i.groupName === undefined ? cur.groupName : (i.groupName?.trim() || null), id);
   return true;
 }
 export function addEdge(from: string, to: string, kind: InfraEdge["kind"]): { error?: string; id?: string } {
@@ -115,7 +128,7 @@ export function reconcileDiscovery(cands: Candidate[], now = new Date().toISOStr
       const have = sel.get(c.externalRef) as { id: string } | undefined;
       if (have) { touch.run(now, have.id); refreshed++; continue; }
       if (bound.has(c.externalRef)) { matched++; continue; }                 // already represented (legacy service bound to this container)
-      ins.run(`discovered:${c.externalRef}`, c.type, c.kind, c.name, c.address ?? "", c.externalRef, c.parentId ?? null, JSON.stringify(c.meta ?? {}), now, now);
+      ins.run(`discovered:${c.externalRef}`, c.type, c.kind, c.name, c.address ?? "", c.externalRef, c.parentId || null, JSON.stringify(c.meta ?? {}), now, now);
       proposed++;
     }
   })();
@@ -123,8 +136,29 @@ export function reconcileDiscovery(cands: Candidate[], now = new Date().toISOStr
 }
 
 // Candidates from what the collectors actually see (stable references, never display names that can change).
-export function containerCandidates(containers: { name: string; image: string }[], dockerHost: string): Candidate[] {
-  return containers.map((c) => ({ source: "discovered" as const, externalRef: `docker:${c.name}`, type: "service" as const, kind: "container", name: c.name, parentId: dockerHost, meta: { image: c.image, containerNames: [c.name], hostId: dockerHost, category: "platform" } }));
+export function containerCandidates(containers: { name: string; image: string; stack?: string }[], dockerHost: string): Candidate[] {
+  // Compose stacks are proposed from the engine's own label (never guessed from names); a container is parented to its stack when it has one.
+  const stacks = [...new Set(containers.map((c) => c.stack).filter((x): x is string => !!x))];
+  const stackCands = stacks.map((st) => ({ source: "discovered" as const, externalRef: `stack:${st}`, type: "device" as const, kind: "stack", name: st, parentId: dockerHost || null, meta: { stack: st } }));
+  const ctrs = containers.map((c) => ({ source: "discovered" as const, externalRef: `docker:${c.name}`, type: "service" as const, kind: "container", name: c.name,
+    parentId: c.stack ? `discovered:stack:${c.stack}` : dockerHost, meta: { image: c.image, containerNames: [c.name], hostId: dockerHost, category: "platform", stack: c.stack } }));
+  return [...stackCands, ...ctrs];
+}
+
+// Cross-source duplicates: the same machine seen by two systems. The duplicate is hidden and remembered (never proposed again);
+// its children and relations move to the surviving node; access grants on the duplicate are NOT widened to the survivor.
+export function mergeDuplicate(dupId: string, intoId: string): { error?: string } {
+  const dup = getNode(dupId), into = getNode(intoId);
+  if (!dup || !into) return { error: "not_found" };
+  if (dupId === intoId) return { error: "self_merge" };
+  db.transaction(() => {
+    db.prepare("UPDATE infra_nodes SET parent_id = ? WHERE parent_id = ?").run(intoId, dupId);
+    db.prepare("UPDATE OR IGNORE infra_edges SET from_id = ? WHERE from_id = ?").run(intoId, dupId);
+    db.prepare("UPDATE OR IGNORE infra_edges SET to_id = ? WHERE to_id = ?").run(intoId, dupId);
+    db.prepare("DELETE FROM infra_edges WHERE from_id = ? OR to_id = ? OR from_id = to_id").run(dupId, dupId);
+    db.prepare("UPDATE infra_nodes SET review = 'hidden', duplicate_of = ?, updated_at = datetime('now') WHERE id = ?").run(intoId, dupId);
+  })();
+  return {};
 }
 export function guestCandidates(guests: { vmid: number; name: string; type: "qemu" | "lxc" }[], pveNode: string, hostId: string | null): Candidate[] {
   return guests.map((g) => ({ source: "discovered" as const, externalRef: `pve:${pveNode}:${g.vmid}`, type: "device" as const, kind: g.type === "lxc" ? "lxc" : "vm", name: g.name || `${g.type} ${g.vmid}`, parentId: hostId, meta: { vmid: g.vmid, pveNode } }));

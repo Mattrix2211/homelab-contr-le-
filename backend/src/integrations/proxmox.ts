@@ -40,6 +40,18 @@ async function pve<T = any>(path: string, init?: { method?: string; body?: unkno
   return json.data as T;
 }
 
+// The node name comes from PROXMOX_NODE when set; otherwise it is read from the cluster (the only node, or the first one listed): no node name is assumed.
+let nodeCache: { base: string; name: string } | null = null;
+export async function pveNode(): Promise<string> {
+  if (env.proxmox.node) return env.proxmox.node;
+  if (nodeCache && nodeCache.base === env.proxmox.baseUrl) return nodeCache.name;
+  const nodes = await pve<{ node: string }[]>("/api2/json/nodes");
+  const name = nodes?.[0]?.node;
+  if (!name) throw new Error("proxmox: aucun nœud remonté");
+  nodeCache = { base: env.proxmox.baseUrl, name };
+  return name;
+}
+
 export interface ProxmoxNodeStatus {
   status: string;
   uptime: number;
@@ -51,7 +63,7 @@ export interface ProxmoxNodeStatus {
 export async function getNodeStatus(): Promise<ProxmoxNodeStatus | null> {
   if (!proxmoxAvailable()) return null;
   try {
-    const data = await pve<any>(`/api2/json/nodes/${env.proxmox.node}/status`);
+    const data = await pve<any>(`/api2/json/nodes/${await pveNode()}/status`);
     lastError = null;
     return {
       status: "online",
@@ -83,8 +95,8 @@ export async function listGuests(): Promise<ProxmoxGuest[]> {
   if (!proxmoxAvailable()) return [];
   try {
     const [vms, lxcs] = await Promise.all([
-      pve<any[]>(`/api2/json/nodes/${env.proxmox.node}/qemu`),
-      pve<any[]>(`/api2/json/nodes/${env.proxmox.node}/lxc`),
+      pve<any[]>(`/api2/json/nodes/${await pveNode()}/qemu`),
+      pve<any[]>(`/api2/json/nodes/${await pveNode()}/lxc`),
     ]);
     lastError = null;
     const map = (items: any[], type: "qemu" | "lxc"): ProxmoxGuest[] =>
@@ -115,7 +127,7 @@ export async function performGuestAction(
   action: GuestAction
 ): Promise<void> {
   if (!proxmoxAvailable()) throw new Error("proxmox_unavailable");
-  await pve(`/api2/json/nodes/${env.proxmox.node}/${type}/${vmid}/status/${action}`, {
+  await pve(`/api2/json/nodes/${await pveNode()}/${type}/${vmid}/status/${action}`, {
     method: "POST",
   });
 }
@@ -124,7 +136,7 @@ export async function recentTasks(limit = 20) {
   if (!proxmoxAvailable()) return [];
   try {
     const data = await pve<any[]>(
-      `/api2/json/nodes/${env.proxmox.node}/tasks?limit=${limit}`
+      `/api2/json/nodes/${await pveNode()}/tasks?limit=${limit}`
     );
     lastError = null;
     return data;

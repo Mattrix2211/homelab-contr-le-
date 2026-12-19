@@ -159,7 +159,7 @@ function buildServiceStatus(svc: ServiceDef, containers: ContainerInfo[]): Servi
     dependsOn: svc.dependsOn,
   };
 
-  if (svc.hostId === dockerHostId() && svc.containerNames) {
+  if (dockerHostId() && svc.hostId === dockerHostId() && svc.containerNames) {
     if (!dockerAvailable()) {
       return { ...base, status: "unknown", reasonCode: "not_configured", unavailableReason: "Intégration Docker non configurée" };
     }
@@ -284,11 +284,11 @@ export function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) 
   const dockerDown = !downHostIds.has(dockerHostId()) && dockerAvailable() && !!dockerLastError() && dockerFailTicks >= OFFLINE_CONFIRM_TICKS;
   const dockerSource = "integration:docker";
   if (dockerDown) {
-    const affected = services.filter((s) => s.hostId === dockerHostId() && s.critical).map((s) => s.name);
+    const affected = services.filter((s) => !!dockerHostId() && s.hostId === dockerHostId() && s.critical).map((s) => s.name);
     const message =
       affected.length > 0
-        ? `Docker injoignable sur ${dockerHost?.name ?? dockerHostId()} — ${affected.length} service(s) touché(s) : ${affected.join(", ")}`
-        : `Docker injoignable sur ${dockerHost?.name ?? dockerHostId()}`;
+        ? `Docker injoignable sur ${dockerHost?.name ?? (dockerHostId() || "l’hôte Docker")} — ${affected.length} service(s) touché(s) : ${affected.join(", ")}`
+        : `Docker injoignable sur ${dockerHost?.name ?? (dockerHostId() || "l’hôte Docker")}`;
     raiseAlert(dockerSource, "critical", message);
   } else {
     eventsRepo.resolveAlertsBySource(dockerSource);
@@ -297,7 +297,7 @@ export function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) 
   for (const s of services) {
     const source = `service:${s.id}`;
     if (isDeliberate(s.state)) { logSuppressed(source, s.name, s.state!, s.stateReason, s.status); eventsRepo.resolveAlertsBySource(source); continue; }
-    const suppressed = downHostIds.has(s.hostId) || (dockerDown && s.hostId === dockerHostId());
+    const suppressed = downHostIds.has(s.hostId) || (dockerDown && !!dockerHostId() && s.hostId === dockerHostId());
     if (suppressed) {
       // Already covered by the host/docker rollup alert above.
       eventsRepo.resolveAlertsBySource(source);

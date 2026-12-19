@@ -50,7 +50,7 @@ export const env = {
     baseUrl: process.env.PROXMOX_URL ?? "",
     tokenId: process.env.PROXMOX_TOKEN_ID ?? "",
     tokenSecret: process.env.PROXMOX_TOKEN_SECRET ?? "",
-    node: process.env.PROXMOX_NODE ?? "m83",
+    node: process.env.PROXMOX_NODE ?? "",
     insecureTls: bool(process.env.PROXMOX_INSECURE_TLS, true),
   },
   homeassistant: {

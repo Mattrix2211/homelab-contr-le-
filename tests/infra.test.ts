@@ -8,6 +8,7 @@ import { activeHostDefs, activeServiceDefs, addEdge, containerCandidates, create
 import { applyStates, reconcileAlerts, refreshSnapshot } from '../backend/src/engines/monitoring.js';
 import { filterSnapshot } from '../backend/src/engines/authz.js';
 
+process.env.LEGACY_REGISTRY_SEED = "1";   // these tests exercise the migration set (historical ids); a fresh install starts empty (see topology-fresh.test.ts)
 const app = createApp();
 const pw = 'fictional-password';
 const mk = (e: string, role: any, scope: any) => usersRepo.create(e, bcrypt.hashSync(pw, 4), role, e.split('@')[0], scope);

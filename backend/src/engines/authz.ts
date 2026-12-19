@@ -109,7 +109,8 @@ export function filterSnapshotWith<T extends SnapshotLike>(grants: ResourceGrant
     // Metadata is protected like metrics: a host visible only as context loses its address and Prometheus instance.
     hosts: snap.hosts.filter((h) => v.hosts.has(h.id)).map((h) => (v.contextHosts.has(h.id) ? contextHost(h) : h)),
     services: snap.services.filter((s) => v.services.has(s.id)),
-    containers: snap.containers.filter((c) => v.containers.has(c.name) || v.containers.has(c.id)),
+    // stack / networks / volumes describe the layout of the Docker host: full-tech only
+    containers: snap.containers.filter((c) => v.containers.has(c.name) || v.containers.has(c.id)).map(({ stack: _s, networks: _n, volumes: _v, ...c }) => c),
   };
 }
 

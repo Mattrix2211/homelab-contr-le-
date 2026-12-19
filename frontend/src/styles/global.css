@@ -1117,3 +1117,32 @@ input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outl
 @media (max-width: 640px) {
   .dlg, .dlg--wide { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; max-height: 88vh; padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* ---- Topology (B3-05a): graph + hierarchy. Tokens only. ---- */
+.topo { display: flex; flex-direction: column; gap: 8px; }
+.topo__tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.topo__svg { width: 100%; height: min(62vh, 640px); min-height: 320px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); touch-action: none; cursor: grab; }
+.topo__svg:active { cursor: grabbing; }
+.topo__link { fill: none; stroke: var(--color-border); stroke-width: 1.5; }
+.topo__link--depends_on, .topo__link--connected_to { stroke: var(--color-text-tertiary); stroke-dasharray: 5 4; }
+.topo__node { cursor: pointer; outline: none; }
+.topo__node rect { fill: var(--color-background); stroke: var(--color-border); stroke-width: 1.5; }
+.topo__node:hover rect, .topo__node:focus-visible rect, .topo__node.is-selected rect { stroke: var(--btn-primary-bg, var(--color-signal)); stroke-width: 2.5; }
+.topo__name { fill: var(--color-text-primary); font: 600 12px var(--font-display); }
+.topo__kind { fill: var(--color-text-tertiary); font: 400 10.5px var(--font-body); }
+.topo__node--ok .topo__dot { fill: var(--status-online); }
+.topo__node--warn .topo__dot { fill: var(--status-degraded); }
+.topo__node--crit .topo__dot { fill: var(--status-offline); }
+.topo__node--muted .topo__dot { fill: var(--status-unknown); }
+.topo__fold circle { fill: var(--color-surface); stroke: var(--color-border); }
+.topo__fold text { fill: var(--color-text-secondary); font: 600 12px var(--font-mono); }
+.topo__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 11.5px; color: var(--color-text-secondary); }
+.topo__swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+.topo__swatch--ok { background: var(--status-online); } .topo__swatch--warn { background: var(--status-degraded); } .topo__swatch--crit { background: var(--status-offline); } .topo__swatch--muted { background: var(--status-unknown); }
+.ttree, .ttree__list { list-style: none; margin: 0; padding: 0; }
+.ttree__row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--color-border); min-height: 44px; }
+.ttree__row.is-selected { background: var(--color-surface); }
+.ttree__chev { width: 24px; flex: none; background: none; border: 0; color: var(--color-text-secondary); font-size: 14px; cursor: pointer; padding: 0; min-height: 32px; }
+.ttree__main { flex: 1; min-width: 0; background: none; border: 0; text-align: left; cursor: pointer; color: inherit; display: flex; flex-direction: column; padding: 2px 0; }
+.ttree__name { font-family: var(--font-display); font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+.ttree__kind { font-size: 11px; }

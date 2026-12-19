@@ -88,4 +88,8 @@ export interface ContainerInfo {
   ramLimitMb?: number;
   ports: string[];
   createdAt: string;
+  /** Docker Compose project (label com.docker.compose.project) when the agent reports it */
+  stack?: string;
+  networks?: string[];
+  volumes?: string[];
 }

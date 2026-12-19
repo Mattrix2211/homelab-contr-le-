@@ -57,7 +57,7 @@ export function ResourceDrawer({
   );
 }
 
-export function DrawerMetricRow({ label, value }: { label: string; value: string }) {
+export function DrawerMetricRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="metric-row" style={{ padding: "6px 0", borderBottom: "1px solid var(--color-border)" }}>
       <span className="metric-row__label">{label}</span>

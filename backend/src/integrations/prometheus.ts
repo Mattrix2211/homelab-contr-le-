@@ -64,7 +64,9 @@ export async function queryRange(
 // PROMETHEUS_INSTANCE_<HOST> override if set (scrape configs often relabel it
 // to a friendly name), otherwise the default "<ip>:9100".
 export function promInstanceFor(host: { id: string; ip: string }): string {
-  return env.prometheus.instances[host.id] || `${host.ip}:9100`;
+  // PROMETHEUS_INSTANCE_<ID> works for any resource id (non-alphanumerics become "_"), not only a fixed list of machines.
+  const key = `PROMETHEUS_INSTANCE_${host.id.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
+  return env.prometheus.instances[host.id] || process.env[key] || (host.ip && host.ip !== "unknown" ? `${host.ip}:9100` : host.id);
 }
 
 // Best-effort node_exporter-style queries, keyed on the instance label above.

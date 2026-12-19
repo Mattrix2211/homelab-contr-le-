@@ -46,6 +46,10 @@ export function createDockerOps(socketPath: string): Ops {
             ramLimitMb,
             ports: (c.Ports ?? []).filter((p) => p.PublicPort).map((p) => `${p.PublicPort}:${p.PrivatePort}/${p.Type}`),
             createdAt: new Date(c.Created * 1000).toISOString(),
+            // read-only identity facts from the engine's own labels / settings (no host path is exposed)
+            stack: (c.Labels?.["com.docker.compose.project"] as string | undefined) || undefined,
+            networks: Object.keys(c.NetworkSettings?.Networks ?? {}),
+            volumes: (c.Mounts ?? []).map((m: any) => m.Name ?? m.Destination).filter(Boolean),
           };
         })
       );

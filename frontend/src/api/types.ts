@@ -49,6 +49,9 @@ export interface ContainerInfo {
   ramLimitMb?: number;
   ports: string[];
   createdAt: string;
+  stack?: string;
+  networks?: string[];
+  volumes?: string[];
 }
 
 export interface EventRow {
@@ -344,5 +347,7 @@ export interface InfraNode {
   id: string; type: "host" | "service" | "device"; kind: string; name: string; icon: string | null; role: string; address: string;
   review: "proposed" | "accepted" | "hidden" | "archived"; expected: "running" | "stopped"; critical: boolean; parentId: string | null;
   contextOnly?: boolean; live: InfraLive;
+  source?: "registry" | "discovered" | "manual"; groupName?: string | null; externalRef?: string | null; lastSeenAt?: string | null; firstSeenAt?: string;
+  maintenanceUntil?: string | null; maintenanceReason?: string | null; duplicateOf?: string | null; meta?: Record<string, unknown>;
 }
 export interface InfraEdge { id: string; from: string; to: string; kind: "depends_on" | "hosted_on" | "connected_to" }
