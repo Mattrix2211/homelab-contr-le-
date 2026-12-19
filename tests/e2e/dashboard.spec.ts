@@ -167,7 +167,7 @@ test('tablet portrait (768) uses the single-column layout (no squeezed 3-column 
     const a = (await page.getByRole('region', { name: 'Tâches' }).boundingBox())!; const b = (await page.getByRole('region', { name: 'Calendrier' }).boundingBox())!;
     if (single) { expect(Math.abs(a.x - b.x)).toBeLessThan(2); expect(a.width).toBeGreaterThan(width * 0.7); }
     else expect(Math.abs(a.x - b.x)).toBeGreaterThan(100);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `no horizontal overflow once the layout has settled at ${width}px`, timeout: 5000 }).toBeLessThanOrEqual(0);
     await ctx.close();
   }
 });
