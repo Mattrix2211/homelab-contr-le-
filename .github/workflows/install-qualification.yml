@@ -51,7 +51,7 @@ jobs:
           api_login "$URL" "$EMAIL" "$PW"
           api POST "/org/$SPACE/tasks" '{"title":"T-AFTER-SNAPSHOT"}' >/dev/null
           # a TAMPERED archive is refused BEFORE anything changes
-          cp "$ARCH" backups/md-2000-01-01T00-00-00.000Z.mdbak; printf 'X' | dd of=backups/md-2000-01-01T00-00-00.000Z.mdbak bs=1 seek=100 conv=notrunc 2>/dev/null
+          cp "$ARCH" backups/md-2000-01-01T00-00-00.000Z.mdbak; python3 -c "import sys;f=open(sys.argv[1],'r+b');f.seek(100);b=f.read(1);f.seek(100);f.write(bytes([b[0]^255]));f.close()" backups/md-2000-01-01T00-00-00.000Z.mdbak  # flip a byte (a fixed value could equal the existing byte, 1 time in 256)
           if scripts/rollback.sh --yes --env-file .env.demo backups/md-2000-01-01T00-00-00.000Z.mdbak; then echo "tampered archive was ACCEPTED"; exit 1; fi
           api_login "$URL" "$EMAIL" "$PW"
           api GET "/org/$SPACE/tasks" | grep -q T-AFTER-SNAPSHOT   # data untouched by the refused rollback
