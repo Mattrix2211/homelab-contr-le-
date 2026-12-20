@@ -9,6 +9,7 @@ import { ErrorState } from "../../components/EmptyState";
 import { ResourceDrawer, DrawerMetricRow } from "../../components/ResourceDrawer";
 import { formatMb, formatPercent, formatRatio, formatRelativeTime, formatUptime, averageMeasured } from "../../lib/format";
 import { overallHealth } from "../../lib/health";
+import { tally, tallyView, stateOf, containerResource, type Tally } from "../../lib/tally";
 import { moreText } from "../../lib/plural";
 import { loadTone, useDisplaySettings } from "../../lib/displaySettings";
 import { useAuth } from "../../store/auth";
@@ -19,6 +20,11 @@ import { num, type WidgetProps } from "./types";
 
 type Tone = "ok" | "warn" | "crit" | "muted";
 const ratioTone = (online: number, total: number): Tone => (total === 0 ? "muted" : online === total ? "ok" : online === 0 ? "crit" : "warn");
+/** « 4 / 4 » + « 1 arrêt volontaire »: what is expected to run, apart from what was stopped on purpose; "—" when nothing could be measured. */
+function TallyKpi({ label, t, deliberate }: { label: string; t: Tally; deliberate?: [string, string] }) {
+  const v = tallyView(t, deliberate);
+  return <Kpi label={label} value={v.of === null ? "—" : <>{v.value}<small className="ds-of"> / {v.of}</small></>} sub={v.sub || undefined} tone={v.tone} />;
+}
 const gaugeTone = (t: "" | "warn" | "crit"): Tone | undefined => (t === "crit" ? "crit" : t === "warn" ? "warn" : undefined);
 const SYSTEM_SOURCES: Record<string, string> = { monitoring: "Supervision", automation: "Automatisation", backup: "Sauvegarde" };
 const eventTone = (e: EventRow): Tone => (e.severity === "critical" ? "crit" : e.severity === "warning" ? "warn" : e.category === "system" ? "muted" : "ok");
@@ -36,14 +42,14 @@ export function CockpitStatus({ format }: WidgetProps) {
   // a restricted account only sees alert counters when the permission was granted (server filters the data anyway)
   const showAlerts = !restricted || !!user?.alertsView;
   const overall = overallHealth({ hosts, services, criticalAlerts: critical, warnings, fetchError: hErr || sErr, restrictedScope: restricted, generatedAt: c?.generatedAt ?? null });
-  const hostsOn = hosts.filter((x) => x.status === "online").length, servicesOn = services.filter((x) => x.status === "online").length;
+  const hostsT = tally(hosts), servicesT = tally(services);
   return (
     <>
       <div className="ds-hero">
         <div className="ds-hero__state"><StatusBadge status={overall.status} label={overall.label} /></div>
         <KpiGrid cols={showAlerts ? 4 : 2} compact>
-          <Kpi label="Services en ligne" value={<>{servicesOn}<small className="ds-of"> / {services.length}</small></>} tone={ratioTone(servicesOn, services.length)} />
-          <Kpi label="Machines en ligne" value={<>{hostsOn}<small className="ds-of"> / {hosts.length}</small></>} tone={ratioTone(hostsOn, hosts.length)} />
+          <TallyKpi label="Services opérationnels" t={servicesT} />
+          <TallyKpi label="Machines opérationnelles" t={hostsT} />
           {format !== "compact" && showAlerts && <Kpi label="Alertes critiques" value={critical} tone={critical > 0 ? "crit" : "muted"} />}
           {format !== "compact" && showAlerts && <Kpi label="Avertissements" value={warnings} tone={warnings > 0 ? "warn" : "muted"} />}
         </KpiGrid>
@@ -64,9 +70,17 @@ export function CockpitMachines(_p: WidgetProps) {
   if (isLoading) return <div className="ds-skel" aria-hidden="true"><i /><i /></div>;
   if (hosts.length === 0) return <div className="ds-note">{user?.techScope === "restricted" && user.role !== "admin" ? "Aucune machine accordée à votre profil." : "Aucune machine remontée."}</div>;
   const open = hosts.find((h) => h.id === openId);
+  const isParked = (h: (typeof hosts)[number]) => ["stopped", "maintenance"].includes(stateOf(h));
+  const active = hosts.filter((h) => !isParked(h)), parked = hosts.filter(isParked);
   return (
     <>
-      <div className="ds-res-grid" style={hosts.length === 1 ? { gridTemplateColumns: "1fr" } : undefined}>{hosts.map((h) => <HostTile key={h.id} host={h} onClick={() => setOpenId(h.id)} />)}</div>
+      <div className="ds-res-grid ds-res-grid--fit">{active.map((h) => <HostTile key={h.id} host={h} onClick={() => setOpenId(h.id)} />)}</div>
+      {parked.length > 0 && (
+        <div className="ds-parked" role="group" aria-label="Machines arrêtées volontairement">
+          <span className="ds-kpi__label">{parked.length > 1 ? "Arrêts volontaires" : "Arrêt volontaire"}</span>
+          {parked.map((h) => <button key={h.id} type="button" className="ds-parked__chip" onClick={() => setOpenId(h.id)}><span>{h.name}</span><small>{stateOf(h) === "maintenance" ? "maintenance" : "arrêtée"}</small></button>)}
+        </div>
+      )}
       {open && (
         <ResourceDrawer title={open.name} subtitle={`${open.role}${open.ip ? ` · ${open.ip}` : ""}`} status={open.status} onClose={() => setOpenId(null)}>
           <div className="drawer__section">
@@ -89,14 +103,14 @@ export function CockpitContainers({ settings, format }: WidgetProps) {
     .slice().sort((a, b) => Number(a.state === "running" && a.health !== "unhealthy") - Number(b.state === "running" && b.health !== "unhealthy") || a.name.localeCompare(b.name));
   const limit = num(settings.limit, format === "detail" ? 10 : 5);
   const shown = list.slice(0, limit);
-  const running = all.filter((c) => c.state === "running").length;
+  const ct = tally(all.map(containerResource)), ctv = tallyView(ct);
   useReportEmpty(!isLoading && !isError && list.length === 0, settings.onlyProblems ? "Aucun conteneur en difficulté" : "Aucun conteneur remonté");
   if (isError) return <ErrorState title="Conteneurs indisponibles" onRetry={() => refetch()} />;
   if (isLoading) return <div className="ds-skel" aria-hidden="true"><i /><i /></div>;
   if (list.length === 0) return <div className="ds-calm"><span aria-hidden="true">✓</span>{settings.onlyProblems ? "Aucun conteneur en difficulté" : "Aucun conteneur remonté"}</div>;
   return (
     <>
-      <div className="ds-note">{formatRatio(running, all.length)} en cours d’exécution</div>
+      <div className="ds-note">{ctv.of === null ? "État inconnu" : `${ctv.value} / ${ctv.of} en cours d’exécution`}{ctv.sub ? ` · ${ctv.sub}` : ""}</div>
       <div className="ds-list">
         {shown.map((c) => (
           <div className="ds-item" key={c.id} style={{ gridTemplateColumns: format === "compact" ? "minmax(0,1fr) auto" : "minmax(0,1fr) auto auto" }}>
@@ -132,7 +146,7 @@ export function CockpitResources({ format }: WidgetProps) {
   const hosts = h?.hosts ?? [], services = s?.services ?? [], containers = c?.containers ?? [];
   useReportEmpty(!!h && !!c && hosts.length === 0 && containers.length === 0, "Aucune ressource remontée");
   const avgCpu = averageMeasured(hosts.map((x) => x.cpuPercent)), avgRam = averageMeasured(hosts.map((x) => x.ramPercent));
-  const running = containers.filter((x) => x.state === "running").length, servicesOn = services.filter((x) => x.status === "online").length;
+  const containersT = tally(containers.map(containerResource)), servicesT = tally(services);
   const top = [...containers].filter((x) => x.ramMb !== undefined).sort((a, b) => (b.ramMb ?? 0) - (a.ramMb ?? 0)).slice(0, format === "compact" ? 0 : format === "detail" ? 6 : 4);
   const max = Math.max(1, ...top.map((x) => x.ramMb ?? 0));
   return (
@@ -141,8 +155,8 @@ export function CockpitResources({ format }: WidgetProps) {
         <Gauge label="CPU moyen" value={avgCpu} tone={gaugeTone(loadTone(avgCpu, display))} size={84} />
         <Gauge label="RAM moyenne" value={avgRam} tone={gaugeTone(loadTone(avgRam, display))} size={84} />
         <KpiGrid cols={2}>
-          <Kpi label="Conteneurs" value={formatRatio(running, containers.length)} tone={containers.length ? ratioTone(running, containers.length) : "muted"} />
-          <Kpi label="Services" value={formatRatio(servicesOn, services.length)} tone={services.length ? ratioTone(servicesOn, services.length) : "muted"} />
+          {containers.length > 0 ? <TallyKpi label="Conteneurs" t={containersT} /> : <Kpi label="Conteneurs" value="—" tone="muted" />}
+          {services.length > 0 ? <TallyKpi label="Services" t={servicesT} /> : <Kpi label="Services" value="—" tone="muted" />}
         </KpiGrid>
       </div>
       {top.length > 0 && (

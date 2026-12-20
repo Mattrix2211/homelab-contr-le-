@@ -10,7 +10,7 @@ const alert = (id: number, severity: string) => ({ id, category: 'alert', severi
 test('restricted account WITHOUT the alerts permission: no alert counter in the Cockpit', async ({ page }) => {
   const s = newState(); s.user = viewer({ techAccess: true, alertsView: false }); s.alerts = [alert(1, 'critical')] as never;
   withCockpit(s); await mockApi(page, s); await page.goto('/homelab');
-  await expect(page.getByText('Machines en ligne').first()).toBeVisible();
+  await expect(page.getByText('Machines opérationnelles').first()).toBeVisible();
   await expect(page.getByText('Alertes critiques')).toHaveCount(0);
   await expect(page.getByText('Avertissements')).toHaveCount(0);
 });

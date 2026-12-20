@@ -303,3 +303,10 @@ a.ds-chip { text-decoration: none; display: inline-flex; align-items: center; }
 .setup-card { padding-block: var(--space-3); }
 .dash-editbar .ds-seg { flex: none; }
 @media (max-width: 480px) { .setup__toggle-txt { display: none; } .setup__bar { flex-wrap: nowrap; gap: var(--space-2); } .setup__title { display: none; } }
+
+/* L2 (B3-05e): a lone card never stretches over the whole row; machines stopped on purpose are a compact strip, not full cards */
+.ds-res-grid--fit { grid-template-columns: repeat(auto-fit, minmax(230px, 360px)); justify-content: start; }
+.ds-parked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.ds-parked__chip { display: inline-flex; align-items: baseline; gap: var(--space-2); padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: transparent; color: var(--text-secondary, inherit); cursor: pointer; font: inherit; }
+.ds-parked__chip small { color: var(--text-muted, inherit); }
+.ds-parked__chip:hover { border-color: var(--accent); }

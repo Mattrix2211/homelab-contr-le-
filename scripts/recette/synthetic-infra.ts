@@ -140,11 +140,52 @@ export function agentReply(path: string, w: World): { code: number; body: unknow
   if (path === "/v1/usage") return { code: 200, body: { usage: { images: { count: 31, sizeBytes: 9.2 * GB, unusedCount: 6, reclaimableBytes: 2.1 * GB, unused: [{ id: "sha256:aaaa", tags: ["old/app:1"], sizeBytes: 0.9 * GB }, { id: "sha256:bbbb", tags: [], sizeBytes: 0.5 * GB }] }, buildCache: { count: 12, sizeBytes: 0.7 * GB, reclaimableBytes: 0.7 * GB }, volumes: { count: 22, sizeBytes: 4.4 * GB, unusedCount: 3, reclaimableBytes: 0.2 * GB }, measuredAt: iso(30_000) } } };
   return { code: 404, body: {} };
 }
-/** Prometheus range reply: deterministic series, shaped by the metric; ends 3 h ago in the "stale" scenario. */
+/** Hardware the synthetic hosts represent (cores, RAM, root disk, link speed) — the physical bounds every simulated series must respect. */
+export const HW: Record<string, { cores: number; ramBytes: number; diskBytes: number; hasTemp: boolean }> = {
+  "192.0.2.10:9100": { cores: 4, ramBytes: 8 * GB, diskBytes: 94 * GB, hasTemp: true },      // the hypervisor: 8 GiB physical RAM
+  "192.0.2.24:9100": { cores: 4, ramBytes: 8 * GB, diskBytes: 60 * GB, hasTemp: false },     // LXC 100: 4 vCPU, 8 GiB allotted
+  "192.0.2.30:9100": { cores: 4, ramBytes: 4 * GB, diskBytes: 32 * GB, hasTemp: true },
+};
+export const LINK_BYTES_PER_SEC = 125_000_000;   // 1 Gb/s Ethernet
+/** Deterministic pseudo-noise in [-1, 1] (a smooth daily rhythm plus small jitter), never random between calls. */
+const wave = (i: number, ph: number) => Math.sin(i / 9 + ph) * 0.6 + Math.sin(i / 2.3 + ph * 2) * 0.15 + Math.sin(i * 1.7 + ph) * 0.05;
+const hash = (str: string) => { let h = 7; for (const c of str) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; };
+/** Prometheus range reply, shaped by the metric the REAL query asks for and by the simulated machine / container it targets. Ends 3 h ago in the "stale" scenario. */
 export function promSeries(q: string, start: number, end: number, step: number, w: World): [number, string][] {
-  const shift = w.prom === "stale" ? 3 * 3600 : 0; const out: [number, string][] = [];
-  const mem = /mem|ram/i.test(q), net = /network|receive|transmit/i.test(q), disk = /fs_|disk/i.test(q); if (/nas|192\.0\.2\.22/.test(q)) return [];
-  const base = mem ? 61 : disk ? 40 : net ? 3e5 : 26, amp = mem ? 5 : disk ? 0.5 : net ? 2e5 : 14;
-  for (let t = start, i = 0; t <= end - shift; t += step, i++) out.push([t, (Math.max(0.5, base + amp * Math.sin(i / 5 + (q.length % 7)) + (i % 7) * (net ? 1e4 : 0.6))).toFixed(2)]);
+  const inst = q.match(/instance="([^"]+)"/)?.[1]; const cname = q.match(/name="([^"]+)"/)?.[1];
+  const host = inst ? w.hosts.find((h) => h.ip && inst.startsWith(h.ip)) : undefined; const hw = inst ? HW[inst] : undefined;
+  const ctr = cname ? w.containers.find((c) => c.name === cname) : undefined;
+  if (inst && (!host || !hw)) return [];                    // no exporter on this machine (e.g. the stopped NAS): no data, never invented
+  if (cname && (!ctr || ctr.state === "exited")) return [];   // a stopped container exports nothing
+  const ph = hash(inst ?? cname ?? q) % 7; const shift = w.prom === "stale" ? 3 * 3600 : 0; const out: [number, string][] = [];
+  const val = (i: number): number | null => {
+    const n = wave(i, ph);
+    if (hw && host) {
+      const cpu = host.cpuPercent ?? 20, ram = host.ramPercent ?? 50;
+      if (/node_cpu_seconds_total/.test(q)) return clamp(cpu + n * cpu * 0.5, 1, 100);
+      if (/node_load1/.test(q)) return Math.max(0.02, (cpu / 100) * hw.cores * (1 + n * 0.4));
+      if (/MemAvailable/.test(q) && /100 \*/.test(q)) return clamp(ram + n * 3, 5, 97);
+      if (/MemAvailable/.test(q)) return clamp(ram + n * 3, 5, 97) / 100 * hw.ramBytes;
+      if (/SwapFree/.test(q)) return clamp(3 + n * 2, 0, 100);
+      if (/hwmon_temp/.test(q)) return hw.hasTemp ? 50 + n * 4 + (host.tempC ?? 0) * 0 : null;
+      if (/filesystem_avail/.test(q)) return clamp(40 + i * 0.002, 0, 100);
+      if (/disk_read/.test(q)) return Math.max(0, 40_000 + n * 30_000);
+      if (/disk_written/.test(q)) return Math.max(0, 180_000 + n * 120_000 + (i % 40 === 0 ? 8_000_000 : 0));
+      if (/network_receive/.test(q)) return Math.max(0, 90_000 + n * 70_000);
+      if (/network_transmit/.test(q)) return Math.max(0, 60_000 + n * 45_000);
+    }
+    if (ctr) {
+      const cpu = (ctr.cpuPercent ?? 1) / 100, ramB = (ctr.ramMb ?? 10) * 1024 * 1024;
+      if (/container_cpu_usage/.test(q)) return Math.max(0.0005, cpu * (1 + n * 0.5));
+      if (/container_memory_working_set/.test(q)) return Math.max(1_000_000, ramB * (1 + n * 0.03));
+      if (/network_receive/.test(q)) return Math.max(0, (2000 + cpu * 400_000) * (1 + n * 0.6));
+      if (/network_transmit/.test(q)) return Math.max(0, (1500 + cpu * 250_000) * (1 + n * 0.6));
+      if (/fs_reads/.test(q)) return Math.max(0, 3000 * (1 + n));
+      if (/fs_writes/.test(q)) return Math.max(0, 12_000 * (1 + n));
+    }
+    return null;
+  };
+  for (let t = start, i = 0; t <= end - shift; t += step, i++) { const v = val(i); if (v === null) return []; out.push([t, v.toFixed(4)]); }
   return out;
 }
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

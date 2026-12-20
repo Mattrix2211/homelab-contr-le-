@@ -231,7 +231,7 @@ test('Cockpit: global state, alerts, machines, containers, critical services, re
   await page.goto('/homelab');
   await expect(page.getByRole('heading', { name: 'Cockpit' })).toBeVisible();
   const status = page.getByRole('region', { name: 'État global' });
-  await expect(status).toContainText('Machines en ligne'); await expect(status).toContainText('1 / 2');
+  await expect(status).toContainText('Machines opérationnelles'); await expect(status).toContainText('1 / 2');
   await expect(status).toContainText('Alertes critiques');
   await expect(page.getByRole('region', { name: 'Alertes' })).toContainText('Grafana est arrêté');
   await expect(page.getByRole('region', { name: 'Machines' })).toContainText('Proxmox');

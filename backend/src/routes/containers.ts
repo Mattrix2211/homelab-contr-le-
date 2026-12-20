@@ -4,6 +4,7 @@ import { getSnapshot, refreshSnapshot } from "../engines/monitoring.js";
 import { getContainerDetail, getContainerLogs, getDockerUsage, performContainerAction, type ContainerAction } from "../integrations/docker.js";
 import { abnormalContainers, dockerSummary, THRESHOLDS } from "../engines/dockerInsight.js";
 import { clampTail, redactLogs } from "../engines/logRedaction.js";
+import { shared } from "../engines/sharedCache.js";
 import { runAction } from "../engines/actions.js";
 import { canOperateContainer, canViewContainer, filterSnapshot, isFullTech, requireFullTech } from "../engines/authz.js";
 
@@ -22,7 +23,7 @@ containersRouter.get("/summary", (req, res) => {
 
 // Disk usage estimate of the engine: read-only, nothing is ever deleted here. Full-technical accounts only (it describes the whole host).
 containersRouter.get("/usage", requireFullTech, async (_req, res) => {
-  const usage = await getDockerUsage();
+  const usage = await shared("docker:usage", 60_000, getDockerUsage);   // raw engine estimate, shared by every viewer for 60 s
   if (!usage) return res.json({ available: false, reason: "Estimation indisponible : agent Docker non joignable ou trop ancien" });
   res.json({ available: true, usage, note: "Estimation fournie par le moteur Docker ; rien n’est supprimé automatiquement." });
 });
@@ -30,7 +31,7 @@ containersRouter.get("/usage", requireFullTech, async (_req, res) => {
 containersRouter.get("/:id/detail", async (req, res) => {
   const user = req.auth!.user;
   if (!canViewContainer(user, getSnapshot(), req.params.id)) return res.status(404).json({ error: "not_found" });
-  const d = await getContainerDetail(req.params.id);
+  const d = await shared(`docker:detail:${req.params.id}`, 10_000, () => getContainerDetail(req.params.id));   // authorisation checked above; field filtering below
   if (!d) return res.json({ available: false, reason: "Détail indisponible : agent Docker non joignable ou trop ancien" });
   // volumes, networks and addresses describe the host layout: only a full-technical account receives them
   const { mounts, networks, ports, restartPolicy, ...safe } = d;

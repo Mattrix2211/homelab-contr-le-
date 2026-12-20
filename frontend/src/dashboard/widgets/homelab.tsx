@@ -6,6 +6,7 @@ import { ActionButton } from "../../components/ActionButton";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Gauge, Kpi, KpiGrid, MetricBar, type Tone } from "../../ds";
 import { moreText } from "../../lib/plural";
+import { tally, tallyView, stateOf } from "../../lib/tally";
 import { useReportEmpty } from "../engine/WidgetState";
 import { num, str, type WidgetProps } from "./types";
 
@@ -37,12 +38,12 @@ export function HomelabSummary(_p: WidgetProps) {
   const h = hosts?.hosts ?? [], s = services?.services ?? [];
   useReportEmpty(h.length === 0 && s.length === 0, "Aucune machine visible");
   if (h.length === 0 && s.length === 0) return <div className="ds-note">Aucune machine visible pour ce compte.</div>;
-  const online = h.filter((x) => x.status === "online").length;
+  const ht = tally(h), hv = tallyView(ht);
   const problems = s.filter((x) => x.status === "offline" || x.status === "degraded" || x.status === "warning").length;
   return (
     <>
       <KpiGrid cols={2}>
-        <Kpi label="Machines en ligne" value={<>{online}<small className="ds-of"> / {h.length}</small></>} tone={h.length === 0 ? "muted" : online === h.length ? "ok" : online === 0 ? "crit" : "warn"} />
+        <Kpi label="Machines opérationnelles" value={hv.of === null ? "—" : <>{hv.value}<small className="ds-of"> / {hv.of}</small></>} sub={hv.sub || undefined} tone={hv.tone} />
         <Kpi label="Services en difficulté" value={problems} tone={problems ? "warn" : "ok"} />
       </KpiGrid>
       <Link className="ds-more" to="/homelab">Ouvrir le cockpit</Link>

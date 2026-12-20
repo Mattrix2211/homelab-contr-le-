@@ -78,7 +78,7 @@ for (const key of ["lecteur", "carla"]) await step(`confidentialité ${key}`, as
     const hit = FORBIDDEN.filter((f) => text.includes(f));
     check(`${key} ${route} ${width}/${theme}: aucune ressource non autorisée dans la page`, hit.length === 0, hit.join(","));
     if (route === "/homelab") {
-      const st = await page.getByRole("region", { name: "État global" }).innerText().catch(() => ""); const m = st.match(/Machines en ligne\s+\d+\s*\/\s*(\d+)/); const sv = st.match(/Services en ligne\s+\d+\s*\/\s*(\d+)/);
+      const st = await page.getByRole("region", { name: "État global" }).innerText().catch(() => ""); const m = st.match(/Machines opérationnelles\s+\d+\s*\/\s*(\d+)/); const sv = st.match(/Services opérationnels\s+\d+\s*\/\s*(\d+)/);
       check(`${key} ${route} ${width}/${theme}: compteurs agrégés (machines, services) ne comptent que sa machine`, m?.[1] === "1" && sv?.[1] === "1", `machines /${m?.[1]} services /${sv?.[1]}`);
       check(`${key} ${route} ${width}/${theme}: aucun compteur d'alertes affiché (elle ne peut pas les consulter : « 0 » serait une affirmation)`, !/Alertes critiques|Avertissements/.test(st), "");
       if (width === 1440 && theme === "dark") await shot(page, "confidentialite", `${key}-cockpit-${width}-${theme}`, true);

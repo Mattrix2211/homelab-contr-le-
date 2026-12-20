@@ -36,13 +36,13 @@ export function formatCategory(category: string): string {
 
 export function formatMb(mb?: number): string {
   if (mb === undefined || mb === null || Number.isNaN(mb)) return "—";
-  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
-  return `${Math.round(mb)} MB`;
+  if (mb >= 1024) return `${(mb / 1024).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Gio`;
+  return `${Math.round(mb)} Mio`;
 }
 
 export function formatBytes(bytes?: number): string {
   if (bytes === undefined || bytes === null || Number.isNaN(bytes)) return "—";
-  const units = ["o", "Ko", "Mo", "Go", "To"];   // French units and decimal comma, like the rest of the interface
+  const units = ["o", "Kio", "Mio", "Gio", "Tio"];   // binary sizes, IEC symbols, decimal comma (see lib/series.ts)
   let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {

@@ -6,6 +6,8 @@ export type Period = keyof typeof PERIOD_LABEL;
 export const PERIODS = Object.keys(PERIOD_LABEL) as Period[];
 
 const fr = (n: number, d = 1) => n.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: d });
+// Sizes (memory, disks, volumes) are BINARY and labelled with the IEC symbols (Kio, Mio, Gio, Tio = powers of 1024); transfer rates are DECIMAL (ko/s, Mo/s, Go/s =
+// powers of 1000), as network equipment and Prometheus rate() figures are quoted. Never mixed on one value.
 function scale(v: number, units: string[], base = 1024) { let i = 0, x = Math.abs(v); while (x >= base && i < units.length - 1) { x /= base; i++; } return `${fr(v < 0 ? -x : x, x >= 100 ? 0 : 1)} ${units[i]}`; }
 export function formatUnit(v: number | null | undefined, unit: Unit): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
@@ -14,8 +16,8 @@ export function formatUnit(v: number | null | undefined, unit: Unit): string {
     case "celsius": return `${fr(v, 0)} °C`;
     case "load": return fr(v, 2);
     case "cores": return `${fr(v, 2)} cœur${v >= 2 ? "s" : ""}`;
-    case "bytes": return scale(v, ["o", "Ko", "Mo", "Go", "To"]);
-    case "bytesPerSec": return scale(v, ["o/s", "Ko/s", "Mo/s", "Go/s"]);
+    case "bytes": return scale(v, ["o", "Kio", "Mio", "Gio", "Tio"]);
+    case "bytesPerSec": return scale(v, ["o/s", "ko/s", "Mo/s", "Go/s"], 1000);
   }
 }
 /** Y range: percentages are drawn on 0-100 so that a flat 3 % never looks like a crisis; everything else on the real min/max with a margin. */
