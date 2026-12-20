@@ -15,6 +15,12 @@ describe('incident correlation', () => {
     expect(computeCandidates({ nodes: base(), edges })).toEqual([]);
     for (const st of ['unavailable', 'stale', 'unknown', 'stopped', 'maintenance']) expect(computeCandidates({ nodes: base({ nas: st, web: st }), edges })).toEqual([]);
   });
+  it('a confirmed outage whose dependents cannot be measured lists them as IMPACTED (never as failed, never as members)', () => {
+    const c = computeCandidates({ nodes: base({ pve: 'down', ct: 'unavailable', dock: 'unavailable', stk: 'unavailable', web: 'unavailable', db: 'stale', grafana: 'unknown', dns: 'stopped' }), edges });
+    expect(c).toHaveLength(1);
+    expect(c[0].members.map((m) => m.id)).toEqual(['pve']);
+    expect(c[0].impacted!.map((m) => m.id)).toEqual(['ct', 'db', 'grafana', 'web']);   // measured dependents with no measure; the voluntary stop (dns) and derived nodes are left out
+  });
   it('a hypervisor outage that takes LXC and containers down is ONE incident rooted at the hypervisor, derived nodes are never members', () => {
     const c = computeCandidates({ nodes: base({ pve: 'down', ct: 'down', dock: 'down', stk: 'down', web: 'down', db: 'down', grafana: 'down', dns: 'down' }), edges });
     expect(c).toHaveLength(1);

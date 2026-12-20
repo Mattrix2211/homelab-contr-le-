@@ -359,6 +359,8 @@ export interface Incident {
   id: string; kind: "outage" | "common-dependency" | "probe-disagreement"; status: "open" | "acknowledged" | "resolved"; severity: "warning" | "critical";
   rootNodeId: string | null; rootName: string | null; rootConfirmed: boolean; cause: string; openedAt: string; acknowledgedAt: string | null; acknowledgedBy: string | null;
   acknowledgedNote: string | null; resolvedAt: string | null; durationMs: number; members: IncidentMember[];
+  /** downstream of a confirmed outage, state not measurable: affected, never declared failed (full-technical accounts only) */
+  impacted?: { id: string; name: string; kind: string }[];
 }
 export interface IncidentTimelineEntry { at: string; kind: string; detail: string }
 export interface IncidentOverview { open: number; acknowledged: number; critical: number; oldestOpenAt: string | null; lastResolved: { resolvedAt: string; durationMs: number } | null }
@@ -368,7 +370,7 @@ export interface ProbeInstance {
 }
 export interface ProbeDisagreement { nodeId: string; name: string; cause: string; views: { instanceId: string; label: string; vantage: "internal" | "independent"; monitor: string; status: string }[] }
 export interface ProbesReport { configured: number; independentConfigured: boolean; instances: ProbeInstance[]; disagreements: ProbeDisagreement[] }
-export interface AvailabilityReport { days: number; since: string; recordedSince: string | null; resources: { id: string; name: string; kind: string; downMs: number; outages: number; availability: number }[]; probes: { instanceId: string; monitor: string; availability: number | null }[] }
+export interface AvailabilityReport { days: number; since: string; recordedSince: string | null; resources: { id: string; name: string; kind: string; downMs: number; outages: number; availability: number }[]; probes: { instanceId: string; label: string; monitor: string; availability: number | null }[] }
 
 // --- B3-05d administration -------------------------------------------------
 export type PermissionKey = "logs.view" | "proxmox.actions";

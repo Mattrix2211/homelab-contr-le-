@@ -272,3 +272,9 @@ Tailwind/UI framework) built on MK Design System v2.0 tokens.
   only. Non-secret "open native UI" URLs are the one exception
   (`config/env.ts` → `env.links`, `routes/links.ts`) and are safe to expose
   as-is.
+
+## B3-05 (L4–L5) additions
+- **Incidents** (`engines/incidentsCore.ts` pure rules, `engines/incidents.ts` lifecycle, `routes/incidents.ts`): one incident per root cause, a cause is a *hypothesis* until the root is itself measured down; unavailable/stale/unknown/voluntary-stop are never failures; downstream resources that cannot be measured are `impacted`, not members. The engine runs before `reconcileAlerts` so covered alerts do not notify again.
+- **Uptime Kuma** is multi-instance (`UPTIME_KUMA_*`, `UPTIME_KUMA_2..4_*`), each with a vantage point (`internal` / `independent`); never merge probes from different vantage points.
+- **Administration** (`routes/administration.ts`, `engines/protection.ts`, `engines/permissions.ts`): every interrupting action goes through `runAction`, which refuses protected resources (mandatory ones are computed, never stored, never removable). Dedicated permissions `logs.view` and `proxmox.actions`; Proxmox actions are off until an administrator enables them. No delete/purge/terminal exists and none must be added.
+- Recette: `scripts/recette/b305-extended.mjs` (synthetic infra, scenarios incl. `probe-conflict`, `independent-lost`; `RECETTE_INFRA=large`). Administration actions in recette run only on synthetic resources.

@@ -29,6 +29,13 @@ function IncidentCard({ i, canAck, onAck, onOpen }: { i: Incident; canAck: boole
         {(i.status === "resolved" ? i.members : live).slice(0, 8).map((m) => <Link key={`${m.id}${m.firstDownAt}`} className={`incident__chip${m.recoveredAt ? " is-ok" : ""}`} to={`/infrastructure/${encodeURIComponent(m.id)}`}>{m.name}</Link>)}
         {(i.status === "resolved" ? i.members : live).length > 8 && <span className="text-tertiary">{moreText((i.status === "resolved" ? i.members : live).length - 8)}</span>}
       </div>
+      {i.status !== "resolved" && (i.impacted?.length ?? 0) > 0 && (
+        <div className="incident__impacted" aria-label="Ressources impactées, état non mesurable">
+          <span className="text-tertiary">Impactées, état non mesurable ({i.impacted!.length}) :</span>{" "}
+          {i.impacted!.slice(0, 6).map((m, k) => <span key={m.id}>{k > 0 ? ", " : ""}<Link to={`/infrastructure/${encodeURIComponent(m.id)}`}>{m.name}</Link></span>)}
+          {i.impacted!.length > 6 && <span className="text-tertiary"> {moreText(i.impacted!.length - 6)}</span>}
+        </div>
+      )}
       <div className="incident__foot">
         <span className="text-tertiary">{i.status === "resolved" ? `Du ${new Date(i.openedAt).toLocaleString("fr-FR")} au ${new Date(i.resolvedAt!).toLocaleString("fr-FR")}` : `Depuis ${formatRelativeTime(i.openedAt)}`}{i.status === "acknowledged" && i.acknowledgedBy ? ` · pris en compte par ${i.acknowledgedBy}` : ""}</span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
@@ -121,7 +128,7 @@ export function Incidents() {
             <div className="row-list">
               {avail.data.resources.filter((r) => r.outages > 0).slice(0, 12).map((r) => <div className="row" key={r.id}><span className="row__primary">{r.name}</span><span className="mono">{pct(r.availability)}</span><span className="text-tertiary" style={{ fontSize: 12.5 }}>{plural(r.outages, "panne", "pannes")} · {duration(r.downMs)}</span></div>)}
               {avail.data.resources.every((r) => r.outages === 0) && <div className="ds-note">Aucune indisponibilité mesurée sur la période.</div>}
-              {avail.data.probes.slice(0, 12).map((p) => <div className="row" key={`${p.instanceId}${p.monitor}`}><span className="row__primary">{p.monitor} <span className="text-tertiary">sonde {p.instanceId}</span></span><span className="mono">{pct(p.availability)}</span></div>)}
+              {avail.data.probes.slice(0, 12).map((p) => <div className="row" key={`${p.instanceId}${p.monitor}`}><span className="row__primary">{p.monitor} <span className="text-tertiary">{p.label}</span></span><span className="mono">{pct(p.availability)}</span></div>)}
             </div>
           </>
         )}

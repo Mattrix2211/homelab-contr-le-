@@ -18,6 +18,7 @@ const rowOut = (r: IncidentRow, members: MemberRow[]) => ({
   id: r.id, kind: r.kind, status: r.status, severity: r.severity, rootNodeId: r.root_node_id, rootName: r.root_name, rootConfirmed: !!r.root_confirmed, cause: r.cause,
   openedAt: r.opened_at, acknowledgedAt: r.acknowledged_at, acknowledgedBy: r.acknowledged_by, acknowledgedNote: r.acknowledged_note, resolvedAt: r.resolved_at,
   durationMs: (r.resolved_at ? Date.parse(r.resolved_at) : Date.now()) - Date.parse(r.opened_at),
+  impacted: (() => { try { return JSON.parse(r.impacted || "[]") as { id: string; name: string; kind: string }[]; } catch { return []; } })(),
   members: members.map((m) => ({ id: m.node_id, name: m.node_name, kind: m.node_kind, firstDownAt: m.first_down_at, recoveredAt: m.recovered_at })),
 });
 function loadMembers(ids: string[]): Map<string, MemberRow[]> {
@@ -92,14 +93,15 @@ incidentsRouter.get("/availability", requireFullTech, (req, res) => {
   const resources = listNodes().filter((n) => n.review === "accepted" && (n.type === "host" || n.type === "service" || n.kind === "lxc" || n.kind === "vm"))
     .map((n) => { const d = down.get(n.id); return { id: n.id, name: n.name, kind: n.kind, downMs: d?.ms ?? 0, outages: d?.outages ?? 0, availability: Math.max(0, 1 - (d?.ms ?? 0) / (days * 86_400_000)) }; })
     .sort((a, b) => a.availability - b.availability || a.name.localeCompare(b.name, "fr"));
-  const probes: { instanceId: string; monitor: string; availability: number | null }[] = [];
+  const labels = new Map(kumaInstances().map((i) => [i.id, i.label]));
+  const probes: { instanceId: string; label: string; monitor: string; availability: number | null }[] = [];
   const ch = db.prepare("SELECT instance_id, monitor, at, status FROM probe_changes WHERE at >= ? ORDER BY instance_id, monitor, at").all(new Date(since).toISOString()) as { instance_id: string; monitor: string; at: string; status: string }[];
   const prev = db.prepare("SELECT status FROM probe_changes WHERE instance_id = ? AND monitor = ? AND at < ? ORDER BY at DESC LIMIT 1");
   const groups = new Map<string, typeof ch>(); for (const c of ch) groups.set(`${c.instance_id}\u0000${c.monitor}`, [...(groups.get(`${c.instance_id}\u0000${c.monitor}`) ?? []), c]);
   for (const [k, list] of groups) {
     const [instanceId, monitor] = k.split("\u0000"); let status = (prev.get(instanceId, monitor, new Date(since).toISOString()) as { status: string } | undefined)?.status ?? null, t = status ? since : Date.parse(list[0].at), up = 0, tot = 0;
     for (const c of [...list, { at: new Date(now).toISOString(), status: "end" } as any]) { const e = Date.parse(c.at); if (status === "up" || status === "down") { tot += e - t; if (status === "up") up += e - t; } t = e; status = c.status; }
-    probes.push({ instanceId, monitor, availability: tot > 0 ? up / tot : null });
+    probes.push({ instanceId, label: labels.get(instanceId) ?? instanceId, monitor, availability: tot > 0 ? up / tot : null });
   }
   res.json({ days, since: new Date(since).toISOString(), recordedSince: firstEver, resources, probes });
 });

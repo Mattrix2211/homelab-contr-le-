@@ -128,6 +128,7 @@ export function agentReply(path: string, w: World): { code: number; body: unknow
   if (path === "/v1/health") return { code: 200, body: { ok: true } };
   if (w.agent === "down") return { code: 502, body: { error: "synthetic_outage" } };
   if (path === "/v1/containers") return { code: 200, body: { containers: w.containers } };
+  if (/^\/v1\/containers\/[^/]+\/actions$/.test(path)) return { code: 200, body: { ok: true } };   // accepted; the synthetic world does not change (nothing real is ever touched)
   const m = path.match(/^\/v1\/containers\/([^/]+)\/(inspect|logs)/);
   if (m) {
     const c = w.containers.find((x) => x.id === m[1]); if (!c) return { code: 404, body: { error: "not_found" } };
@@ -207,4 +208,32 @@ export function kumaMetrics(which: "internal" | "independent", sc: Scenario): st
     lines.push(`monitor_status{monitor_name="${name}",monitor_type="http"} ${st}`, `monitor_response_time{monitor_name="${name}",monitor_type="http"} ${rt}`);
   }
   return lines.join("\n") + "\n";
+}
+
+// ---- large synthetic infrastructure (RECETTE_INFRA=large): ~600 resources to check topology legibility and performance ----
+export const LARGE = { stacks: 40, perStack: 12, extraHosts: 6 };
+const rnd = (seed: string) => jitter(seed, 1);
+export function largeSeed(): { nodes: NodeSeed[]; edges: [string, string, "depends_on" | "hosted_on" | "connected_to"][] } {
+  const nodes: NodeSeed[] = []; const edges: [string, string, "depends_on" | "hosted_on" | "connected_to"][] = [];
+  for (let h = 1; h <= LARGE.extraHosts; h++) nodes.push({ id: `lxc-x${h}`, type: "host", kind: "lxc", name: `Machine ${h < 10 ? "0" : ""}${h}`, role: "Hôte applicatif", address: `192.0.2.${100 + h}`, parent: "pve", meta: { promInstance: `192.0.2.${100 + h}:9100` } });
+  for (let s = 1; s <= LARGE.stacks; s++) {
+    const sid = `discovered:stack:pile-${s < 10 ? "0" : ""}${s}`, host = s % 7 === 0 ? "lxc-docker" : `lxc-x${(s % LARGE.extraHosts) + 1}`, tag = s < 10 ? `0${s}` : `${s}`;
+    nodes.push({ id: sid, ext: `stack:pile-${tag}`, type: "device", kind: "stack", name: `pile-${tag}`, role: "Pile Compose", parent: host, meta: {} });
+    for (let c = 1; c <= LARGE.perStack; c++) {
+      const cn = `app-${tag}-${c < 10 ? "0" : ""}${c}`;
+      nodes.push({ id: `ct:${cn}`, ext: `docker:${cn}`, type: "service", kind: "container", name: cn, role: `pile-${tag}`, parent: sid, meta: { containerNames: [cn], hostId: host } });
+      if (c > 1 && rnd(cn) > 0.55) edges.push([`ct:${cn}`, `ct:app-${tag}-${c - 1 < 10 ? "0" : ""}${c - 1}`, "depends_on"]);
+    }
+  }
+  return { nodes, edges };
+}
+export function largeContainers(sc: Scenario): any[] {
+  const out: any[] = [];
+  for (let s = 1; s <= LARGE.stacks; s++) for (let c = 1; c <= LARGE.perStack; c++) {
+    const tag = s < 10 ? `0${s}` : `${s}`, name = `app-${tag}-${c < 10 ? "0" : ""}${c}`, r = rnd(name);
+    const bad = sc === "degraded" && r > 0.97, stopped = r < 0.004;
+    out.push({ id: `c-${name}`, name, image: `registre.invalid/${name}:1`, status: stopped || bad ? "offline" : "online", state: stopped ? "exited" : bad ? "restarting" : "running", health: stopped ? undefined : bad ? "unhealthy" : "healthy",
+      uptimeSeconds: stopped ? 0 : 300_000 + Math.round(r * 900_000), cpuPercent: stopped ? 0 : Math.round((0.4 + r * 14) * 10) / 10, ramMb: stopped ? 0 : Math.round(60 + r * 700), ports: [], createdAt: iso(9 * 24 * H), stack: `pile-${tag}` });
+  }
+  return out;
 }

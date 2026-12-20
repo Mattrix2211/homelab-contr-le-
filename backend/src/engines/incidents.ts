@@ -16,7 +16,7 @@ type Notifier = (input: { severity: "warning" | "critical"; source: string; mess
 let notifier: Notifier = dispatchAlert;
 export const setIncidentNotifier = (fn: Notifier) => { notifier = fn; };
 
-export interface IncidentRow { id: string; key: string; kind: Candidate["kind"]; status: "open" | "acknowledged" | "resolved"; severity: "warning" | "critical"; root_node_id: string | null; root_name: string | null; root_confirmed: number; cause: string; opened_at: string; acknowledged_at: string | null; acknowledged_by: string | null; acknowledged_note: string | null; resolved_at: string | null; clean_ticks: number }
+export interface IncidentRow { id: string; key: string; kind: Candidate["kind"]; status: "open" | "acknowledged" | "resolved"; severity: "warning" | "critical"; root_node_id: string | null; root_name: string | null; root_confirmed: number; cause: string; impacted: string; opened_at: string; acknowledged_at: string | null; acknowledged_by: string | null; acknowledged_note: string | null; resolved_at: string | null; clean_ticks: number }
 export interface MemberRow { incident_id: string; node_id: string; node_name: string; node_kind: string; first_down_at: string; recovered_at: string | null }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -48,8 +48,8 @@ export function syncIncidents(cands: Candidate[], now = Date.now()): { opened: s
       let row = byKey.get(c.key);
       if (!row) {
         const id = randomUUID();
-        db.prepare(`INSERT INTO incidents (id, key, kind, status, severity, root_node_id, root_name, root_confirmed, cause, opened_at) VALUES (?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)`)
-          .run(id, c.key, c.kind, c.severity, c.rootId, c.rootName, c.rootConfirmed ? 1 : 0, c.cause, at);
+        db.prepare(`INSERT INTO incidents (id, key, kind, status, severity, root_node_id, root_name, root_confirmed, cause, impacted, opened_at) VALUES (?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?)`)
+          .run(id, c.key, c.kind, c.severity, c.rootId, c.rootName, c.rootConfirmed ? 1 : 0, c.cause, JSON.stringify(c.impacted ?? []), at);
         for (const m of c.members) db.prepare("INSERT INTO incident_members (incident_id, node_id, node_name, node_kind, first_down_at) VALUES (?, ?, ?, ?, ?)").run(id, m.id, m.name, m.kind, at);
         timeline(id, at, "opened", c.cause);
         row = db.prepare("SELECT * FROM incidents WHERE id = ?").get(id) as IncidentRow; opened.push(id);
@@ -64,7 +64,7 @@ export function syncIncidents(cands: Candidate[], now = Date.now()): { opened: s
         if (row.root_confirmed !== (c.rootConfirmed ? 1 : 0) || row.root_node_id !== c.rootId) timeline(row.id, at, "cause_changed", c.cause);
         db.prepare("UPDATE incidents SET root_node_id = ?, root_name = ?, root_confirmed = ?, severity = ?, cause = ? WHERE id = ?").run(c.rootId, c.rootName, c.rootConfirmed ? 1 : 0, c.severity, c.cause, row.id);
       }
-      db.prepare("UPDATE incidents SET clean_ticks = 0 WHERE id = ?").run(row.id);
+      db.prepare("UPDATE incidents SET clean_ticks = 0, impacted = ? WHERE id = ?").run(JSON.stringify(c.impacted ?? []), row.id);
     }
     for (const row of live) {
       if (seen.has(row.key)) continue;

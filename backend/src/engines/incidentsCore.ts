@@ -9,6 +9,8 @@ export interface ProbeView { instanceId: string; label: string; vantage: "intern
 export interface Candidate {
   key: string; kind: "outage" | "common-dependency" | "probe-disagreement"; severity: "warning" | "critical";
   rootId: string | null; rootName: string | null; rootConfirmed: boolean; cause: string; members: { id: string; name: string; kind: string }[];
+  /** Resources downstream of a confirmed root whose own state cannot be measured (unavailable / stale / unknown): affected, NOT declared failed. */
+  impacted?: { id: string; name: string; kind: string }[];
 }
 
 const DELIBERATE = new Set(["stopped", "maintenance"]);
@@ -62,6 +64,14 @@ export function computeCandidates(input: { nodes: NodeLike[]; edges: EdgeLike[];
   for (const id of failing) { const r = rootOf(id); groups.set(r, [...(groups.get(r) ?? []), id]); }
 
   const out: Candidate[] = [];
+  const downstream = new Map<string, string[]>();   // root → what depends on it (hosting, then declared dependencies)
+  for (const [a, bs] of deps) for (const b of bs) downstream.set(b, [...(downstream.get(b) ?? []), a]);
+  const UNMEASURABLE = new Set(["unavailable", "stale", "unknown"]);
+  const impactedBy = (root: string) => {
+    const seenI = new Set<string>([root]); const q = [root]; const found: string[] = [];
+    while (q.length) { const x = q.shift()!; for (const d of downstream.get(x) ?? []) { if (seenI.has(d)) continue; seenI.add(d); q.push(d); const n = byId.get(d); if (n && n.review === "accepted" && isMeasured(n) && !failing.has(d) && UNMEASURABLE.has(n.state ?? "")) found.push(d); } }
+    return found.sort().map((id) => { const n = byId.get(id)!; return { id, name: n.name, kind: n.kind }; });
+  };
   const member = (id: string) => { const n = byId.get(id)!; return { id, name: n.name, kind: n.kind }; };
   const critical = (ids: string[]) => ids.some((i) => byId.get(i)?.critical || HOST_KINDS.has(byId.get(i)?.kind ?? "")) ;
 
@@ -72,7 +82,7 @@ export function computeCandidates(input: { nodes: NodeLike[]; edges: EdgeLike[];
     const rn = byId.get(root)!; const kids = ids.length - 1;
     out.push({ key: `outage:${root}`, kind: "outage", severity: critical(ids) ? "critical" : "warning", rootId: root, rootName: rn.name, rootConfirmed: true,
       cause: kids > 0 ? `${rn.name} est en panne (mesure directe) ; ${kids} autre${kids > 1 ? "s" : ""} ressource${kids > 1 ? "s" : ""} hébergée${kids > 1 ? "s" : ""} ou dépendante${kids > 1 ? "s" : ""} ${kids > 1 ? "sont touchées" : "est touchée"} : cause probable de l’ensemble` : `${rn.name} est en panne`,
-      members: ids.sort().map(member) });
+      members: ids.sort().map(member), impacted: impactedBy(root) });
   }
   // 2. several resources failing under the same host that is NOT measured (unknown / unavailable): the host is the probable cause, as a hypothesis
   const unmeasuredParents = new Map<string, string[]>();

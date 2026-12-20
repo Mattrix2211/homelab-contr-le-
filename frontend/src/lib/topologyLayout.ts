@@ -61,3 +61,16 @@ export const matchesState = (n: InfraNode, f: StateFilter): boolean => {
   if (f === "unknown") return s === "unknown" || s === "not_configured" || s === undefined;
   return s === "operational";
 };
+
+/** Groups folded when the map first opens. Up to 24 resources: nothing. Above: Compose stacks. Above 150: also every machine that hosts something and has NO problem below it,
+ *  so a very large infrastructure opens on a handful of readable cards while a failing branch stays open (nothing is hidden where something is wrong). */
+export function initialFolds(nodes: InfraNode[]): Set<string> {
+  if (nodes.length <= 24) return new Set();
+  const out = new Set(nodes.filter((n) => n.kind === "stack").map((n) => n.id));
+  if (nodes.length > 150) {
+    const kids = new Map<string, InfraNode[]>(); for (const n of nodes) if (n.parentId) kids.set(n.parentId, [...(kids.get(n.parentId) ?? []), n]);
+    const troubled = (id: string, g = 0): boolean => g < 12 && (kids.get(id) ?? []).some((c) => hasProblem(c) || troubled(c.id, g + 1));
+    for (const n of nodes) if (n.parentId && n.type === "host" && kids.has(n.id) && !hasProblem(n) && !troubled(n.id)) out.add(n.id);
+  }
+  return out;
+}

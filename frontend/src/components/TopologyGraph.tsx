@@ -3,7 +3,7 @@ import { Background, BackgroundVariant, Handle, MarkerType, MiniMap, Position, R
 import "@xyflow/react/dist/base.css";
 import type { InfraEdge, InfraNode } from "../api/types";
 import { kindLabel, nodeTone, hasProblem } from "../lib/topology";
-import { NODE, autoLayout, impactedBy, matchesState, rootProblems, type StateFilter } from "../lib/topologyLayout";
+import { NODE, autoLayout, impactedBy, initialFolds, matchesState, rootProblems, type StateFilter } from "../lib/topologyLayout";
 import { techIcon, techName } from "../lib/techIcons";
 import { stateLabel } from "./StatusBadge";
 
@@ -49,7 +49,7 @@ function Inner({ nodes, edges, visible, selectedId, onSelect, canManage, onMove 
   const rf = useReactFlow();
   const level = zoomLevel(useViewport().zoom) as 0 | 1 | 2;
   const box = useRef<HTMLDivElement>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => (nodes.length > 24 ? new Set(nodes.filter((n) => n.kind === "stack").map((n) => n.id)) : new Set()));   // a large infrastructure opens with its Compose stacks folded
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => initialFolds(nodes));   // a large infrastructure opens with its Compose stacks folded (and, above 150 resources, its healthy machines)
   const [moved, setMoved] = useState<Map<string, { x: number; y: number }>>(new Map());
   const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [tech, setTech] = useState("");

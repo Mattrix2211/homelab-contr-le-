@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useAvailability, useEvents, useIncidents, useInfra, useProxmoxGuests } from "../api/hooks";
+import { useAvailability, useEvents, useIncidents, useInfra, useInfraSeries, useProxmoxGuests } from "../api/hooks";
 import type { InfraEdge, InfraNode } from "../api/types";
 import { StateBadge } from "../components/StatusBadge";
 import { DrawerMetricRow } from "../components/ResourceDrawer";
@@ -10,6 +10,7 @@ import { ErrorState } from "../components/ErrorState";
 import { SkeletonGrid } from "../components/Skeleton";
 import { InfraNodeActions } from "../components/InfraNodeActions";
 import { ResourceHistory } from "../components/ResourceHistory";
+import { SeriesChart } from "../components/SeriesChart";
 import { ContainerDeep, DockerHostDeep, ProxmoxDeep } from "../components/ResourceDeep";
 import { Card, Gauge, Kpi, KpiGrid, Segmented } from "../ds";
 import { formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
@@ -113,6 +114,7 @@ export function ResourceSheet() {
               {parents.length > 0 && <DrawerMetricRow label="Hébergé par" value={parents.map((p, i) => <span key={p.id}>{i > 0 && " › "}<Link to={`/infrastructure/${encodeURIComponent(p.id)}`}>{p.name}</Link></span>)} />}
             </div>
           </Card>
+          {canFull && accepted && <OverviewTrend nodeId={node.id} onMore={() => setTab("perf")} />}
           {canFull && accepted && node.kind === "container" && <Card title="Conteneur" flush><ContainerDeep node={node} /></Card>}
         </div>
       )}
@@ -183,5 +185,17 @@ export function ResourceSheet() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The last 24 h at a glance (the two first measured series); the Performances tab has every period, comparison and the rest. Nothing is drawn without a measure. */
+function OverviewTrend({ nodeId, onMore }: { nodeId: string; onMore: () => void }) {
+  const { data } = useInfraSeries(nodeId, "24h", false, true);
+  const shown = (data?.available ? data.series : []).filter((x) => x.points.length > 1).slice(0, 2);
+  if (shown.length === 0) return null;
+  return (
+    <Card title="Dernières 24 h" className="rsheet__wide" actions={<button className="btn btn--sm btn--ghost" onClick={onMore}>Toutes les périodes</button>}>
+      <div className="rsheet__trend">{shown.map((x) => <SeriesChart key={x.key} label={x.label} unit={x.unit} points={x.points} period="24h" stale={x.stale} />)}</div>
+    </Card>
   );
 }

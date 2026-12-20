@@ -17,10 +17,11 @@ import { eventsRepo } from "../../backend/src/db/repo.js";
 import { runDiscovery } from "../../backend/src/routes/infra.js";
 import { kumaMetrics } from "./synthetic-infra.js";
 import { incidentsTick } from "../../backend/src/engines/incidents.js";
-import { agentReply, buildWorld, promSeries, proxmoxReply, seedNodes, SCENARIOS, type Scenario, type World } from "./synthetic-infra.js";
+import { agentReply, buildWorld, largeContainers, largeSeed, promSeries, proxmoxReply, seedNodes, SCENARIOS, type Scenario, type World } from "./synthetic-infra.js";
 
-const empty = process.env.RECETTE_INFRA === "empty";
-let scenario: Scenario = "functional"; let world: World = buildWorld(scenario);
+const empty = process.env.RECETTE_INFRA === "empty", large = process.env.RECETTE_INFRA === "large";
+const build = (sc: Scenario): World => { const w = buildWorld(sc); if (large && w.agent === "ok") w.containers.push(...largeContainers(sc)); if (large) for (let i = 1; i <= 6; i++) w.hosts.push({ id: `lxc-x${i}`, name: `Machine 0${i}`, role: "Hôte applicatif", ip: `192.0.2.${100 + i}`, kind: "standalone", status: w.agent === "ok" ? "online" : "unknown", state: w.agent === "ok" ? "operational" : "unavailable", confirmed: w.agent === "ok", timestamps: { collectedAt: new Date().toISOString(), lastSuccessAt: new Date().toISOString(), lastSampleAt: new Date().toISOString(), lastChangeAt: new Date().toISOString(), lastConfirmedUpAt: new Date().toISOString() }, ...(w.agent === "ok" ? { cpuPercent: 20 + i * 5, ramPercent: 40 + i * 6, uptimeSeconds: 900_000 } : {}) }); return w; };
+let scenario: Scenario = "functional"; let world: World = build(scenario);
 runMigrations(); applyAllIntegrationSettings(); seedAdmin(); ensureDefaultHousehold();
 const snap: any = getSnapshot();
 
@@ -45,14 +46,15 @@ for (const [port, which] of [[3112, "internal"], [3113, "independent"]] as const
 }).listen(port, "127.0.0.1");
 
 function seedTopology() {
-  const { nodes, edges } = seedNodes();
+  const base = seedNodes(); const extra = large ? largeSeed() : { nodes: [], edges: [] };
+  const nodes = [...base.nodes, ...extra.nodes], edges = [...base.edges, ...extra.edges];
   const ins = db.prepare(`INSERT OR IGNORE INTO infra_nodes (id, type, kind, name, role, address, source, external_ref, review, expected, parent_id, critical, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'accepted', ?, ?, ?, ?)`);
   const ie = db.prepare("INSERT OR IGNORE INTO infra_edges (id, from_id, to_id, kind) VALUES (?, ?, ?, ?)");
   db.transaction(() => { for (const n of nodes) ins.run(n.id, n.type, n.kind, n.name, n.role ?? "", n.address ?? "", n.ext ? "discovered" : "manual", n.ext ?? null, n.expected ?? "running", n.parent ?? null, n.critical ? 1 : 0, JSON.stringify(n.meta ?? {})); for (const [f, t, k] of edges) ie.run(`${f}->${k}->${t}`, f, t, k); })();
 }
 
 function apply(sc: Scenario) {
-  scenario = sc; world = buildWorld(sc);
+  scenario = sc; world = build(sc);
   if (empty) { Object.assign(snap, { hosts: [], services: [], containers: [], generatedAt: new Date().toISOString() }); return; }
   Object.assign(snap, { hosts: world.hosts, services: world.services, containers: world.containers, generatedAt: new Date().toISOString() });
   db.prepare("UPDATE infra_nodes SET expected = ? WHERE id = 'nas'").run(sc === "nas-down" ? "running" : "stopped");
@@ -70,7 +72,7 @@ if (!empty) {
 apply("functional");
 const refresh = () => { Object.assign(snap, { hosts: world.hosts, services: world.services, containers: world.containers, generatedAt: new Date().toISOString() }); return snap; };
 const app = createApp(); const server = http.createServer(app); const bc = createSnapshotBroadcaster(server);
-setInterval(() => { if (!empty) { world = buildWorld(scenario); void incidentsTick(refresh()); } bc.broadcast(empty ? snap : refresh()); }, 10_000);
+setInterval(() => { if (!empty) { world = build(scenario); void incidentsTick(refresh()); } bc.broadcast(empty ? snap : refresh()); }, 10_000);
 server.on("listening", async () => {
   if (!empty) await runDiscovery().then((r) => console.log("[recette] discovery", JSON.stringify(r))).catch((e) => console.log("[recette] discovery failed", e?.message));
   setTimeout(() => bc.broadcast(snap), 500);
