@@ -27,7 +27,7 @@ const pageAt = async (sess, w, h, theme = "dark") => { const c = await context(b
 const go = async (page, path, ms = 1800) => { await page.goto(BASE + path); await settle(page, ms); };
 const overflow = async (page, label, w) => { const px = await overflowPx(page, w); report.overflow.push({ label, width: w, overflowPx: px }); };
 // the graph has its own "Chercher et centrer" field (the page search only exists in the list/hierarchy views: no duplicated control)
-const search = async (page, text) => { const g = page.getByRole("searchbox", { name: "Chercher et centrer" }); if (await g.count()) { await g.fill(text); await g.press("Enter"); } else await page.getByRole("searchbox", { name: "Rechercher une ressource" }).fill(text); await settle(page, 500); };
+const search = async (page, text) => { const g = page.getByLabel("Chercher et centrer"); if (await g.count()) { await g.fill(text); await g.press("Enter"); } else await page.getByRole("searchbox", { name: "Rechercher une ressource" }).fill(text); await settle(page, 500); };
 const clickNode = async (page, text) => { await search(page, text); await page.locator("main").getByText(text, { exact: false }).first().click(); await settle(page, 1800); };
 const J = async (sess, p) => { const r = await api("GET", p, undefined, sess); return r; };
 
