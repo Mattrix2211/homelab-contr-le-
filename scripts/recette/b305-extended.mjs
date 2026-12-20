@@ -107,6 +107,7 @@ await step("administration: confirmation d’arrêt d’un conteneur ordinaire",
   const mealie = (await J(admin, "/containers")).json.containers.find((x) => x.name === "mealie");
   const st = await api("POST", `/containers/${mealie.id}/actions`, { action: "stop" }, admin), su = await api("POST", `/containers/${mealie.id}/actions`, { action: "start" }, admin);
   check("Conteneur synthétique jetable : arrêt puis démarrage acceptés et audités", st.status === 200 && su.status === 200, `${st.status}/${su.status}`);
+  await sleep(13_000);   // an accepted action makes the backend re-read its sources (refreshSnapshot): let the synthetic world take over again before any capture
   const ch = (await J(admin, "/administration/changes")).json.changes ?? [];
   check("Historique des changements : actions et refus tracés", ch.some((c) => c.action === "container.stop" && c.result === "success") && ch.some((c) => c.result === "denied"), `${ch.length} lignes`);
 }
