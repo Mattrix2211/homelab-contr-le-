@@ -54,7 +54,10 @@ export function forecastFill(samples: RangeSample[], opt: ForecastOptions = DEFA
   const confidence: Confidence = fit.r2 >= 0.8 && spanDays >= 14 ? "correcte" : fit.r2 >= 0.5 ? "moyenne" : "faible";
   const remaining = opt.ceiling - fit.last;
   const days = (rate: number) => (rate > 0 ? Math.max(0, remaining / rate) : null);
-  const hi = days(s - 1.96 * fit.slopeStdErrPerDay), lo = days(s + 1.96 * fit.slopeStdErrPerDay);
+  const d0 = days(s);
+  // a near-perfect fit would give a one-day band: a linear extrapolation is also exposed to a change of usage, so the band never gets narrower than ±15 %
+  const wide = (v: number | null, f: number) => (v === null || d0 === null ? v : f < 1 ? Math.min(v, d0 * f) : Math.max(v, d0 * f));
+  const hi = wide(days(s - 1.96 * fit.slopeStdErrPerDay), 1.15), lo = wide(days(s + 1.96 * fit.slopeStdErrPerDay), 0.85);
   if (confidence === "faible") return { kind: "unreliable", ...base, slopePerDay: round(s), daysToFull: null, daysToFullRange: null, confidence, r2, note: "La croissance n’est pas assez régulière (R² faible) pour estimer une date de saturation : tendance seulement." };
   return { kind: "growing", ...base, slopePerDay: round(s), daysToFull: round1(days(s)), daysToFullRange: [round1(lo), round1(hi)], confidence, r2, note: `Estimation par tendance linéaire sur ${base.historyDays} j ; une évolution de l’usage (nettoyage, nouvelle charge) la change aussitôt. Ce n’est pas une certitude.` };
 }

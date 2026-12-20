@@ -37,10 +37,12 @@ export function DockerSummary({ format }: WidgetProps) {
 const REASON: Record<string, string> = { restarting: "Redémarrage en boucle", unhealthy: "Santé en échec", ram_near_limit: "Mémoire proche de la limite", cpu_high: "Processeur très sollicité", stopped_unexpectedly: "Arrêt inattendu" };
 const REASON_RANK: Record<string, number> = { restarting: 0, unhealthy: 1, stopped_unexpectedly: 2, ram_near_limit: 3, cpu_high: 4 };
 export function ContainersAnomalies({ settings, format }: WidgetProps) {
-  const { data, isLoading } = useDockerSummary();
+  const { data, isLoading, isError } = useDockerSummary();
   const list = [...(data?.abnormal ?? [])].sort((a, b) => (REASON_RANK[a.reason] ?? 9) - (REASON_RANK[b.reason] ?? 9) || a.name.localeCompare(b.name));
-  useReportEmpty(!isLoading && list.length === 0, "Aucun conteneur en anomalie");
+  useReportEmpty(!isLoading && !isError && list.length === 0, "Aucun conteneur en anomalie");
   if (isLoading) return <div className="ds-skel" aria-hidden="true"><i /><i /></div>;
+  if (isError) return unavailable("Anomalies des conteneurs indisponibles : ce n’est pas une absence d’anomalie.");
+  if ((data?.summary.total ?? 0) === 0) return unavailable("Aucun conteneur remonté : source Docker indisponible ou rien d’autorisé pour ce compte.");
   if (list.length === 0) return calm("Aucun conteneur en anomalie");
   const shown = list.slice(0, num(settings.limit, format === "compact" ? 3 : format === "detail" ? 10 : 5));
   return (

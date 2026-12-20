@@ -133,7 +133,7 @@ for (const [dev, w, h] of [WIDTHS[0], WIDTHS[2]]) await step(`supervision capaci
   const { ctx, page } = await pageAt(admin, w, h, "dark"); await go(page, "/monitoring", 3500);
   const t = await page.locator('[data-testid="capacity-panel"]').innerText().catch(() => "");
   if (dev === WIDTHS[0][0]) check("Capacité : classements CPU/mémoire, disques, fourchette de saturation avec confiance, stockage « non mesurable »", /frigate/.test(t) && /cAdvisor/.test(t) && /confiance/.test(t) && /\d+ j à \d+ j/.test(t) && /Stable/.test(t) && /non mesurable/.test(t), t.replace(/\s+/g, " ").slice(0, 160));
-  await page.locator('[data-testid="capacity-panel"]').scrollIntoViewIfNeeded().catch(() => {}); await shot(page, "capacite", `supervision-${dev}`, true); await overflow(page, `capacité ${dev}`, w); await ctx.close();
+  await shot(page, "capacite", `supervision-${dev}`, true); await overflow(page, `capacité ${dev}`, w); await ctx.close();
 });
 
 // =============== B. degraded cockpit ===============
@@ -195,7 +195,16 @@ await step("widgets incidents / sondes / services favoris", async () => {
 for (const [key, sess] of [["lecteur-alertes", lecteurAl.sess], ["lecteur-restreint", lecteur.sess]]) await step(`incidents vus par ${key}`, async () => {
   const r = await J(sess, "/incidents"); const txt = JSON.stringify(r.json);
   check(`Incidents vus par ${key}: aucun nom de ressource non autorisée`, !/Hyperviseur|192\.0\.2|NAS|frigate/i.test(txt) || r.status === 403, `${r.status}`);
-  const { ctx, page } = await pageAt(sess, 1440, 900, "dark"); await go(page, "/incidents", 2000); await shot(page, `profils/${key}`, "incidents-pendant-panne", true); await ctx.close();
+  const { ctx, page } = await pageAt(sess, 1440, 900, "dark"); await go(page, "/incidents", 2000); await shot(page, `profils/${key}`, "incidents-pendant-panne", true);
+  // every other screen a restricted reader can open, DURING the outage: nothing about resources they cannot see, no "all is well" while their own resources are affected
+  let leak = [];
+  for (const [slug, path] of [["cockpit", "/homelab"], ["infrastructure", "/infrastructure"], ["services", "/services"], ["accueil", "/"]]) {
+    await go(page, path, 2200); await shot(page, `profils/${key}`, `${slug}-pendant-panne`, true);
+    const t = await page.locator("body").innerText(); if (/Hyperviseur|192\.0\.2|\bNAS\b|frigate/i.test(t)) leak.push(slug);
+    if (slug === "cockpit" && /Aucun conteneur remonté/.test(t) && !/pas une confirmation/.test(t)) leak.push("cockpit: « aucun conteneur » présenté comme rassurant");
+  }
+  check(`Lecteur ${key} pendant la panne : aucun écran (cockpit, infrastructure, services, accueil, incidents) ne nomme une ressource non autorisée`, leak.length === 0, leak.length ? `fuite sur : ${leak.join(", ")}` : "5 écrans lus");
+  await ctx.close();
 });
 
 // =============== D. contradictory probes ===============

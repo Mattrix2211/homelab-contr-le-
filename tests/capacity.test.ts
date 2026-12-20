@@ -17,6 +17,7 @@ describe("capacity forecast: honest by construction", () => {
     expect(f.daysToFull!).toBeGreaterThan(expected * 0.9); expect(f.daysToFull!).toBeLessThan(expected * 1.1);
     const [lo, hi] = f.daysToFullRange!; expect(lo!).toBeLessThanOrEqual(f.daysToFull!); expect(hi!).toBeGreaterThanOrEqual(f.daysToFull!);
     expect(f.note).toMatch(/pas une certitude/);
+    expect(lo!).toBeLessThanOrEqual(f.daysToFull! * 0.86); expect(hi!).toBeGreaterThanOrEqual(f.daysToFull! * 1.14);   // never a one-day band, however clean the fit
   });
   it("a flat or shrinking series gives no saturation date", () => {
     expect(forecastFill(series(14, () => 55)).kind).toBe("stable");

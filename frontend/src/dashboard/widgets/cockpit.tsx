@@ -104,10 +104,12 @@ export function CockpitContainers({ settings, format }: WidgetProps) {
   const limit = num(settings.limit, format === "detail" ? 10 : 5);
   const shown = list.slice(0, limit);
   const ct = tally(all.map(containerResource)), ctv = tallyView(ct);
-  useReportEmpty(!isLoading && !isError && list.length === 0, settings.onlyProblems ? "Aucun conteneur en difficulté" : "Aucun conteneur remonté");
+  const noData = all.length === 0;   // nothing reported at all: Docker unavailable, or nothing authorised for this account — never a reassuring "all good"
+  useReportEmpty(!isLoading && !isError && list.length === 0, noData ? "Aucun conteneur remonté" : settings.onlyProblems ? "Aucun conteneur en difficulté" : "Aucun conteneur remonté");
   if (isError) return <ErrorState title="Conteneurs indisponibles" onRetry={() => refetch()} />;
   if (isLoading) return <div className="ds-skel" aria-hidden="true"><i /><i /></div>;
-  if (list.length === 0) return <div className="ds-calm"><span aria-hidden="true">✓</span>{settings.onlyProblems ? "Aucun conteneur en difficulté" : "Aucun conteneur remonté"}</div>;
+  if (noData) return <div className="ds-note" data-testid="containers-no-data">Aucun conteneur remonté : la source Docker est indisponible, ou aucun conteneur n’est autorisé pour ce compte. Ce n’est pas une confirmation que tout va bien.</div>;
+  if (list.length === 0) return <div className="ds-calm"><span aria-hidden="true">✓</span>{settings.onlyProblems ? "Aucun conteneur en difficulté" : "Aucun conteneur ne demande d’attention"}</div>;
   return (
     <>
       <div className="ds-note">{ctv.of === null ? "État inconnu" : `${ctv.value} / ${ctv.of} en cours d’exécution`}{ctv.sub ? ` · ${ctv.sub}` : ""}</div>
