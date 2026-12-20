@@ -15,7 +15,7 @@ async function mount(page: Page, role: string) {
     const req = route.request(), p = new URL(req.url()).pathname; let body: unknown = {};
     if (req.method() !== 'GET') calls.push({ path: p, method: req.method(), body: req.postDataJSON() });
     if (p === '/api/auth/me') body = { user: { id: 'u', email: 'a@example.invalid', displayName: 'Fictif', role, techScope: 'all', techAccess: true }, csrfToken: 'c' };
-    else if (p === '/api/containers') body = { containers: [ct('c1', 'squale-backend'), ct('c2', 'jeu-test'), ct('c3', 'base-arretee', 'exited')], generatedAt: iso(0) };
+    else if (p === '/api/containers') body = { containers: [{ ...ct('c1', 'squale-backend'), guard: { kind: 'protected', reason: 'Squale lui-même', mandatory: true } }, ct('c2', 'jeu-test'), ct('c3', 'base-arretee', 'exited')], generatedAt: iso(0) };
     else if (p === '/api/administration/protections' && req.method() === 'GET') body = { protections: [...prot, ...customs] };
     else if (p === '/api/administration/protections' && req.method() === 'POST') { const b = req.postDataJSON(); customs.push({ id: 'x1', kind: b.kind, ref: b.ref, label: b.ref, reason: b.reason, mandatory: false }); body = { protection: customs[0] }; await route.fulfill({ status: 201, json: body }); return; }
     else if (p === '/api/administration/overview') body = {
