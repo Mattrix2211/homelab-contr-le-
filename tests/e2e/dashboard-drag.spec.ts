@@ -11,12 +11,19 @@ test('desktop: really drag and resize a widget (stored as numbers), layout survi
   await page.getByRole('button', { name: 'Personnaliser' }).click();
   const before = await box(page, 'Finances');
   const head = page.getByRole('region', { name: 'Finances' }).locator('.widget__head--drag');
-  const hb = (await head.boundingBox())!;
-  await page.mouse.move(hb.x + 20, hb.y + 10); await page.mouse.down();
-  await page.mouse.move(hb.x + 420, hb.y + 140, { steps: 12 }); await page.mouse.up();
-  await expect.poll(() => s.puts.at(-1)?.layouts.desktop.find((c) => c.i === 'finance')?.x ?? -1).toBeGreaterThan(0);
-  const moved = await box(page, 'Finances');
-  expect(Math.abs(moved.x - before.x) + Math.abs(moved.y - before.y)).toBeGreaterThan(50);
+  await expect(page.getByRole('button', { name: 'Terminer' })).toBeVisible();
+  await page.waitForTimeout(400);   // edit mode: the grid only becomes draggable after it re-rendered
+  const fx = () => s.puts.at(-1)?.layouts.desktop.find((c) => c.i === 'finance')?.x ?? -1;
+  // a gesture started on the very frame the grid switches mode can be ignored: repeat the same real gesture until the move is stored
+  for (let attempt = 0; attempt < 3 && fx() <= 0; attempt++) {
+    const hb = (await head.boundingBox())!;
+    await page.mouse.move(hb.x + 20, hb.y + 10); await page.mouse.down();
+    await page.mouse.move(hb.x + 420, hb.y + 140, { steps: 12 }); await page.mouse.up();
+    await page.waitForTimeout(500);
+  }
+  await expect.poll(fx).toBeGreaterThan(0);
+  // the grid animates the move (CSS transform transition): measure once it settles instead of at the first frame
+  await expect.poll(async () => { const m = await box(page, 'Finances'); return Math.abs(m.x - before.x) + Math.abs(m.y - before.y); }, { timeout: 5000 }).toBeGreaterThan(50);
   await page.waitForTimeout(600);
   const handle = (await page.locator('.react-grid-item', { has: page.getByRole('region', { name: 'Finances' }) }).locator('.react-resizable-handle-se').boundingBox())!;
   const h0 = (await box(page, 'Finances')).height;
