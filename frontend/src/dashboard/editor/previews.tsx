@@ -32,6 +32,9 @@ export const PREVIEWS: Record<string, () => ReactNode> = {
   certificates: () => rows(["exemple.invalid"]),
   "adguard-summary": () => <KpiGrid cols={3} compact><Kpi label="Requêtes DNS" value="12 345" /><Kpi label="Bloquées" value="21 %" /><Kpi label="Protection" value="Active" tone="ok" /></KpiGrid>,
   "uptime-kuma-summary": () => <KpiGrid cols={2} compact><Kpi label="Sondes en ligne" value="8 / 8" tone="ok" /><Kpi label="En panne" value={0} tone="ok" /></KpiGrid>,
+  "incidents-open": () => <div className="ds-calm"><span aria-hidden="true">✓</span>Aucun incident en cours</div>,
+  "probe-sources": () => rows(["Sonde interne", "Sonde indépendante"]),
+  "favourite-services": () => rows(["Service exemple"]),
   "host-history": () => <div className="ds-res__bars"><MetricBar label="CPU · 24 h" value={32} /></div>,
   shortcuts: () => <div className="ds-chips"><span className="ds-chip">Finances</span><span className="ds-chip">Calendrier</span></div>,
 };

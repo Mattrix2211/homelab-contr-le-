@@ -46,3 +46,11 @@ ouvert → pris en compte (utilisateur + horodatage, audit) → résolu (retour 
 
 ## 7. Points à valider par le PO avant développement
 Seuil de confirmation (3 relevés ≈ 30 s) ; fenêtre de corrélation (2 min) ; libellés « cause probable » ; affichage des désaccords ; conservation de l'historique d'incidents (proposition : 12 mois, SQLite).
+
+## Réalisation (L4)
+
+- Moteur : `engines/incidentsCore.ts` (pur) + `engines/incidents.ts` (cycle de vie, notification unique à l’ouverture et à la résolution, acquittement, historique des changements de sonde). Migration `029_incidents.sql`.
+- Uptime Kuma multi-instances : `UPTIME_KUMA_*` + `UPTIME_KUMA_2..4_*` (label, vantage `internal`/`independent`). Chaque sonde garde l’identité de son instance ; une instance injoignable ne dit rien de ses moniteurs.
+- Interface : page `/incidents`, onglet « Incidents » des fiches ressource, widgets `incidents-open`, `probe-sources`, `favourite-services`.
+- Recette synthétique : deux Kuma simulés (:3112 interne, :3113 indépendant) ; scénarios `hypervisor-outage` (un seul incident groupé, Kuma interne coupé avec son LXC, Kuma indépendant voit la panne), `probe-conflict` (désaccord de sondes), `independent-lost` (instance indépendante injoignable). Vérifié : `scripts/recette/incidents-peek.mjs`.
+- Limite : les incidents sont des hypothèses tant que la cause n’est pas confirmée ; la qualification sur l’infra réelle reste à faire.

@@ -6,6 +6,7 @@ import { filterSnapshot, filterTopology, isFullTech, requireFullTech } from "../
 import { CONTAINER_SERIES, HOST_SERIES, isPeriod, resourceSeries } from "../engines/seriesCatalog.js";
 import { promInstanceFor } from "../integrations/prometheus.js";
 import { getSnapshot } from "../engines/monitoring.js";
+import { liveResolver } from "../engines/infraLive.js";
 import { addEdge, containerCandidates, createManualNode, dockerHostId, getNode, guestCandidates, listEdges, listNodes, mergeDuplicate, reconcileDiscovery, removeEdge, updateNode } from "../engines/infra.js";
 import { listGuests, proxmoxAvailable } from "../integrations/proxmox.js";
 
@@ -21,36 +22,13 @@ async function guests() {
   if (Date.now() - guestCache.at > 15_000) guestCache = { at: Date.now(), guests: await listGuests() };
   return guestCache.guests;
 }
-const RANKS: Record<string, number> = { down: 5, unavailable: 4, degraded: 3, stale: 2, unknown: 1, operational: 0 };
 
 infraRouter.get("/", async (req, res) => {
   const user = req.auth!.user; const full = getSnapshot(); const fullTech = isFullTech(user);
   const { nodes, edges } = filterTopology(user, listNodes({ includeInactive: fullTech }), listEdges(), full);
   const snap = filterSnapshot(user, full);   // live data is filtered like the nodes: a context host exposes its state only
   const gs = fullTech ? await guests() : [];
-  const byParent = new Map<string, typeof nodes>();
-  for (const n of nodes) if (n.parentId) byParent.set(n.parentId, [...(byParent.get(n.parentId) ?? []), n]);
-  const unknownLive = { status: "unknown", state: "unknown", stateReason: "Aucune source de supervision pour cette ressource", lastSeenAt: null };
-  const live = (n: (typeof nodes)[number], depth = 0): any => {
-    if (n.type === "host") { const r: any = snap.hosts.find((h) => h.id === n.id); return r ? pick(r) : unknownLive; }
-    if (n.type === "service") {
-      const r: any = snap.services.find((s) => s.id === n.id);
-      if (r) return pick(r);
-      const cn = (n.meta as any)?.containerNames?.[0] ?? (fullTech ? n.name : undefined);
-      const c: any = cn ? snap.containers.find((x) => x.name === cn) : undefined;
-      return c ? { status: c.status, state: c.status === "online" ? "operational" : c.status === "offline" ? "down" : "degraded", stateReason: c.health ? `Santé Docker : ${c.health}` : undefined, lastSeenAt: null, cpuPercent: c.cpuPercent, uptimeSeconds: c.uptimeSeconds } : unknownLive;
-    }
-    if (n.kind === "lxc" || n.kind === "vm") {
-      const vmid = (n.meta as any)?.vmid; const g = gs.find((x) => x.vmid === vmid);
-      return g ? { status: g.status === "running" ? "online" : "offline", state: g.status === "running" ? "operational" : "down", stateReason: g.status === "running" ? undefined : "Invité arrêté", lastSeenAt: null, cpuPercent: Math.round(g.cpu * 10) / 10, ramPercent: g.maxmem ? Math.round((g.mem / g.maxmem) * 1000) / 10 : undefined, uptimeSeconds: g.uptime } : unknownLive;
-    }
-    if (depth < 3) {   // stack / group: the worst state of what it contains, never an invented "all good"
-      const kids = (byParent.get(n.id) ?? []).map((k) => ({ k, l: live(k, depth + 1) }));
-      if (kids.length) { const worst = kids.reduce((a, b) => ((RANKS[b.l.state] ?? 1) > (RANKS[a.l.state] ?? 1) ? b : a)); return { ...worst.l, stateReason: worst.l.state === "operational" ? undefined : `${worst.k.name} : ${worst.l.stateReason ?? worst.l.state}`, cpuPercent: undefined, ramPercent: undefined, uptimeSeconds: undefined }; }
-    }
-    return unknownLive;
-  };
-  const pick = (r: any) => ({ status: r.status, state: r.state, stateReason: r.stateReason, lastSeenAt: r.lastSeenAt, cpuPercent: r.cpuPercent, ramPercent: r.ramPercent, uptimeSeconds: r.uptimeSeconds });
+  const live = liveResolver(nodes, snap, gs as any, fullTech);
   // Discovery identities, groups and duplicate links are administration data: only a full-tech account receives them.
   const out = nodes.map((n) => ({ ...(fullTech ? n : { ...n, groupName: null, duplicateOf: null, externalRef: null }), live: live(n) }));
   res.json({ nodes: out, edges, generatedAt: snap.generatedAt, canManage: user.role === "admin" });

@@ -37,7 +37,8 @@ async function sendToChannel(channel: NotificationChannelRow, severity: Severity
   }
 }
 
-export function dispatchAlert(input: { severity: "warning" | "critical"; source: string; message: string }): void {
+/** Returns how many channels were targeted (the delivery itself is fire-and-forget). */
+export function dispatchAlert(input: { severity: "warning" | "critical"; source: string; message: string }): number {
   const channels = notificationChannelsRepo.listEnabled().filter(
     (c) => SEVERITY_RANK[input.severity] >= SEVERITY_RANK[c.min_severity]
   );
@@ -47,6 +48,7 @@ export function dispatchAlert(input: { severity: "warning" | "critical"; source:
       console.error(`[notifications] failed to send via ${channel.kind}/${channel.id}`, err instanceof Error ? err.message : err);
     });
   }
+  return channels.length;
 }
 
 // Rejects on any delivery failure so the admin UI never shows a false success.

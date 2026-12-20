@@ -143,7 +143,7 @@ export function UptimeKumaSummary({ format }: WidgetProps) {
   useReportEmpty(!isLoading && !data?.available, "Uptime Kuma indisponible");
   if (isLoading) return <div className="ds-skel" aria-hidden="true"><i /><i /></div>;
   if (!data?.available) return unavailable("Uptime Kuma n’est pas configuré.");
-  const m = data.monitors, down = m.filter((x) => !x.up);
+  const m = data.monitors.filter((x) => x.status !== "maintenance" && x.status !== "pending"), down = m.filter((x) => x.status === "down");   // a monitor in maintenance or pending gives no verdict: neither up nor down
   if (m.length === 0) return unavailable("Aucune sonde remontée.");
   return (
     <>

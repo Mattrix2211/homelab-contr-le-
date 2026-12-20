@@ -1,8 +1,8 @@
 // SYNTHETIC realistic Homelab for the B3-05 recette: volumes close to a real home lab (one hypervisor, one LXC running Docker with ~24 containers in
 // Compose stacks, a home-automation box, a gaming PC, a NAS that is voluntarily stopped). Every name and address is fictitious (192.0.2.0/24 is the
 // documentation range). Nothing here is a measurement. The data is served through the REAL routes and permission filtering by backend-synthetic-infra.ts.
-export type Scenario = "functional" | "degraded" | "hypervisor-outage" | "nas-down" | "stale" | "connection-errors";
-export const SCENARIOS: Scenario[] = ["functional", "degraded", "hypervisor-outage", "nas-down", "stale", "connection-errors"];
+export type Scenario = "functional" | "degraded" | "hypervisor-outage" | "nas-down" | "stale" | "connection-errors" | "probe-conflict" | "independent-lost";
+export const SCENARIOS: Scenario[] = ["functional", "degraded", "hypervisor-outage", "nas-down", "stale", "connection-errors", "probe-conflict", "independent-lost"];
 
 const iso = (ago = 0) => new Date(Date.now() - ago).toISOString();
 const H = 3_600_000;
@@ -189,3 +189,22 @@ export function promSeries(q: string, start: number, end: number, step: number, 
   return out;
 }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+// ---- Uptime Kuma /metrics (two simulated instances: "internal" runs inside the Docker LXC, "independent" on the home-automation gateway) ----
+const KUMA_MONITORS = ["Hyperviseur", "Domotique", "Home Assistant", "Proxy inverse", "DNS filtrant", "Caméras", "Prometheus"];
+/** Prometheus text exposition of one instance, or null when that instance cannot answer (the internal one dies with its LXC). */
+export function kumaMetrics(which: "internal" | "independent", sc: Scenario): string | null {
+  if (which === "internal" && sc === "hypervisor-outage") return null;                 // the LXC hosting it is down with the hypervisor
+  if (which === "independent" && sc === "independent-lost") return null;
+  const lxcServices = new Set(["Proxy inverse", "DNS filtrant", "Caméras", "Prometheus"]);
+  const lines: string[] = [];
+  for (const name of KUMA_MONITORS) {
+    let st = 1;
+    if (sc === "hypervisor-outage" && which === "independent" && (name === "Hyperviseur" || lxcServices.has(name))) st = 0;
+    if (sc === "probe-conflict" && name === "Proxy inverse" && which === "internal") st = 0;     // seen down from inside only
+    if (sc === "degraded" && name === "Caméras") st = which === "internal" ? 2 : 1;               // pending on one side
+    const rt = st === 1 ? 20 + Math.round(jitter(name + which, 60)) : -1;
+    lines.push(`monitor_status{monitor_name="${name}",monitor_type="http"} ${st}`, `monitor_response_time{monitor_name="${name}",monitor_type="http"} ${rt}`);
+  }
+  return lines.join("\n") + "\n";
+}

@@ -26,6 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "property", label: "Immobilier", path: "/immobilier", group: "modules", module: "property" },
   { id: "homelab", label: "Cockpit", path: "/homelab", group: "homelab" },
   { id: "infrastructure", label: "Infrastructure", path: "/infrastructure", group: "homelab" },
+  { id: "incidents", label: "Incidents", path: "/incidents", group: "homelab" },
   { id: "services", label: "Services", path: "/services", group: "homelab" },
   { id: "storage", label: "Stockage", path: "/storage", group: "homelab" },
   { id: "network", label: "Réseau", path: "/network", group: "homelab" },

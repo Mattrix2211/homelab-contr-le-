@@ -3,6 +3,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
   InfraEdge, InfraNode,
+  Incident, IncidentOverview, IncidentTimelineEntry, ProbesReport, AvailabilityReport,
   Role,
   TechScope,
   ResourceGrant,
@@ -1076,4 +1077,25 @@ export function useSetSpaceChoice() {
     mutationFn: (v: { module: string; value: SpaceChoiceValue }) => api.put<{ ok: boolean; choice: Record<string, SpaceChoiceValue> }>("/preferences/space-choice", { choice: { [v.module]: v.value } }),
     onSuccess: (r) => qc.setQueryData(["preferences", "space-choice"], { choice: r.choice }),
   });
+}
+
+// ---- B3-05c: incidents, probes, availability
+export function useIncidents(status: "open" | "resolved" | "all" = "open", limit = 50) {
+  return useQuery({ queryKey: ["incidents", status, limit], queryFn: () => api.get<{ incidents: Incident[]; neutral: boolean }>(`/incidents?status=${status}&limit=${limit}`), refetchInterval: 15_000 });
+}
+export function useIncidentOverview() {
+  return useQuery({ queryKey: ["incidents", "overview"], queryFn: () => api.get<IncidentOverview>("/incidents/overview"), refetchInterval: 15_000 });
+}
+export function useIncident(id: string | null) {
+  return useQuery({ queryKey: ["incidents", "one", id], enabled: !!id, queryFn: () => api.get<{ incident: Incident; timeline: IncidentTimelineEntry[]; duration: string }>(`/incidents/${encodeURIComponent(id!)}`) });
+}
+export function useProbes(enabled = true) {
+  return useQuery({ queryKey: ["incidents", "probes"], enabled, queryFn: () => api.get<ProbesReport>("/incidents/probes"), refetchInterval: 20_000 });
+}
+export function useAvailability(days: number, enabled = true) {
+  return useQuery({ queryKey: ["incidents", "availability", days], enabled, queryFn: () => api.get<AvailabilityReport>(`/incidents/availability?days=${days}`), staleTime: 60_000 });
+}
+export function useAckIncident() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: ({ id, note }: { id: string; note?: string }) => api.post(`/incidents/${encodeURIComponent(id)}/ack`, { note }), onSuccess: () => qc.invalidateQueries({ queryKey: ["incidents"] }) });
 }

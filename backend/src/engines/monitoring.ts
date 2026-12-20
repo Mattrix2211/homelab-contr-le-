@@ -8,6 +8,7 @@ import { promInstanceFor, promMetrics, prometheusAvailable } from "../integratio
 import { truenasAvailable, truenasLastError, listPools } from "../integrations/truenas.js";
 import { getStatus as getHaStatus, homeAssistantAvailable, homeAssistantLastError } from "../integrations/homeassistant.js";
 import { eventsRepo } from "../db/repo.js";
+import { incidentsTick } from "./incidents.js";
 import type { ContainerInfo, HostStatus, ResourceTimestamps, ServiceStatus, Status } from "../types.js";
 
 export interface Snapshot {
@@ -378,6 +379,9 @@ export async function refreshSnapshot(): Promise<Snapshot> {
   const hostState = new Map(hosts.map((h) => [h.id, h.state as string]));
   const services = applyStates(inheritHostState(activeServiceDefs().map((s) => buildServiceStatus(s, containers)), rawHosts), { hostOf: (x) => (x as ServiceStatus).hostId, hostState });
 
+  // Incidents first: one grouped incident (and one notification) for a failure that took several resources down; the per-resource alerts below
+  // are still recorded but no longer notify for what an incident already covers. Bounded in time: monitoring never waits on it.
+  await Promise.race([incidentsTick({ hosts, services, containers }), new Promise<void>((r) => setTimeout(r, 8000))]);
   // A voluntarily stopped resource (or one in maintenance) is not an incident: no alert, no automation.
   reconcileAlerts(hosts, services);
 

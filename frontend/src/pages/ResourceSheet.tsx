@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useEvents, useInfra, useProxmoxGuests } from "../api/hooks";
+import { useAvailability, useEvents, useIncidents, useInfra, useProxmoxGuests } from "../api/hooks";
 import type { InfraEdge, InfraNode } from "../api/types";
 import { StateBadge } from "../components/StatusBadge";
 import { DrawerMetricRow } from "../components/ResourceDrawer";
@@ -16,12 +16,13 @@ import { formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
 import { kindLabel, hasProblem } from "../lib/topology";
 import { impactedBy } from "../lib/topologyLayout";
 import { techIcon } from "../lib/techIcons";
+import { duration, incidentTitle } from "../lib/incidentText";
 import { loadTone, useDisplaySettings } from "../lib/displaySettings";
 import { useAuth } from "../store/auth";
 
 const REL: Record<InfraEdge["kind"], string> = { hosted_on: "hébergé sur", depends_on: "dépend de", connected_to: "relié à" };
 const gtone = (t: "" | "warn" | "crit") => (t === "crit" ? "crit" : t === "warn" ? "warn" : undefined);
-type Tab = "overview" | "perf" | "storage" | "network" | "deps" | "hosted" | "history" | "config";
+type Tab = "overview" | "perf" | "storage" | "network" | "deps" | "hosted" | "incidents" | "history" | "config";
 
 /** Full-page technical sheet of one resource. Sections exist only when they mean something for this kind of resource; what a source does not give is not drawn. */
 export function ResourceSheet() {
@@ -40,6 +41,9 @@ export function ResourceSheet() {
   const accepted = node?.review === "accepted";
   const { data: guests } = useProxmoxGuests(canManage && node?.kind === "proxmox");
   const { data: ev } = useEvents(500);
+  const { data: inc } = useIncidents("all", 200); const { data: av } = useAvailability(30, canFull);
+  const incs = useMemo(() => (node ? (inc?.incidents ?? []).filter((i) => i.members.some((m) => m.id === node.id)) : []), [inc, node]);
+  const myAv = av?.resources?.find((r) => r.id === node?.id);
   const mine = useMemo(() => (node ? (ev?.events ?? []).filter((e) => e.source === node.id || e.source === node.name || e.message.includes(node.name) || (e.metadata ?? "").includes(node.id)).slice(0, 40) : []), [ev, node]);
   const impact = useMemo(() => (node ? [...impactedBy(all, edges, new Set([node.id]))].map((x) => byId.get(x)).filter((x): x is InfraNode => !!x) : []), [all, edges, node, byId]);
   const parents = useMemo(() => { const out: InfraNode[] = []; for (let p = node?.parentId ? byId.get(node.parentId) : undefined, g = 0; p && g < 12; p = p.parentId ? byId.get(p.parentId) : undefined, g++) out.push(p); return out; }, [node, byId]);
@@ -58,6 +62,7 @@ export function ResourceSheet() {
     { value: "network", label: "Réseau", show: showNetwork },
     { value: "deps", label: "Dépendances", show: parents.length > 0 || rels.length > 0 || impact.length > 0 },
     { value: "hosted", label: children.length ? `Hébergé (${children.length})` : "Hébergé", show: children.length > 0 || (canManage && node.kind === "proxmox") },
+    { value: "incidents", label: incs.length ? `Incidents (${incs.length})` : "Incidents", show: canFull && accepted && !!inc },
     { value: "history", label: "Historique", show: canFull && accepted },
     { value: "config", label: "Configuration", show: canManage || (canFull && node.kind === "container") },
   ];
@@ -149,6 +154,20 @@ export function ResourceSheet() {
           {children.length > 0 && <div className="row-list">{children.map((c) => <Link key={c.id} className="row" to={`/infrastructure/${encodeURIComponent(c.id)}`}><span className="row__primary">{c.name} <span className="text-tertiary">{kindLabel(c)}</span></span><StateBadge state={c.live.state} status={c.live.status} /></Link>)}</div>}
           {node.kind === "proxmox" && (guests?.guests?.length ? <div className="row-list" style={{ marginTop: 12 }}>{guests.guests.map((g) => <GuestRow key={`${g.type}:${g.vmid}`} guest={g} />)}</div> : children.length === 0 && <div className="ds-note">Aucun invité remonté par l’hyperviseur.</div>)}
         </Card>
+      )}
+      {cur === "incidents" && (
+        <div className="rsheet__grid">
+          <Card title="Incidents où la ressource est touchée">
+            {incs.length === 0 ? <div className="ds-note">Aucun incident enregistré pour cette ressource.</div> : (
+              <div className="row-list">{incs.slice(0, 20).map((i) => <Link key={i.id} className="row" to="/incidents"><span className="row__primary">{incidentTitle(i)} <span className="text-tertiary">{i.status === "resolved" ? `rétabli · ${duration(i.durationMs)}` : "en cours"}</span></span><span className="text-tertiary" style={{ fontSize: 12 }}>{formatRelativeTime(i.openedAt)}</span></Link>)}</div>
+            )}
+          </Card>
+          <Card title="Disponibilité sur 30 jours">
+            {!av?.recordedSince ? <div className="ds-note">Aucune mesure enregistrée : la disponibilité est inconnue.</div> : (
+              <KpiGrid cols={2} compact><Kpi label="Disponibilité" value={myAv ? `${(Math.floor(myAv.availability * 10000) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} %` : "—"} tone={myAv && myAv.outages > 0 ? "warn" : "ok"} /><Kpi label="Pannes" value={myAv?.outages ?? 0} sub={myAv?.downMs ? duration(myAv.downMs) : undefined} /></KpiGrid>
+            )}
+          </Card>
+        </div>
       )}
       {cur === "history" && (
         <Card title="Événements liés à cette ressource">

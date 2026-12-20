@@ -321,3 +321,17 @@ a.ds-chip { text-decoration: none; display: inline-flex; align-items: center; }
 .rsheet__tabs { margin: var(--space-4) 0; overflow-x: auto; }
 .rsheet__grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
 .rsheet__facts { display: grid; gap: 0; }
+
+/* Incidents (B3-05c) */
+.incident-list { display: grid; gap: var(--space-3); }
+.incident { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); display: grid; gap: var(--space-3); }
+.incident__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.incident__title { margin: 0; font: 600 15px var(--font-display); flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.incident__dur { color: var(--color-text-secondary); font-size: 13px; }
+.incident__cause { font-size: 13px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.incident__tag { display: inline-block; font: 600 11px var(--font-body); letter-spacing: .02em; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--color-border); color: var(--color-text-primary); margin-right: 6px; }
+.incident__members { display: flex; flex-wrap: wrap; gap: 6px; }
+.incident__chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--color-hover); color: var(--color-text-primary); text-decoration: none; }
+.incident__chip.is-ok { opacity: .6; text-decoration: line-through; }
+.incident__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: 12.5px; }
+.incident__tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }

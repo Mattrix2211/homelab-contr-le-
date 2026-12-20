@@ -16,7 +16,9 @@ SYN_ENV=(); BACKEND_CMD=(npx tsx src/index.ts)
 if [ "${RECETTE_SYNTHETIC:-}" = "infra" ]; then
   # B3-05: realistic synthetic infrastructure; Proxmox API (3110), Docker agent (3111) and Prometheus (3109) are simulated INSIDE the backend process
   SYN_ENV=(PROMETHEUS_ENABLED=true PROMETHEUS_URL=http://127.0.0.1:3109 PROXMOX_ENABLED=true PROXMOX_URL=http://127.0.0.1:3110 PROXMOX_TOKEN_ID=synthetic@pve!recette PROXMOX_TOKEN_SECRET=synthetic
-    DOCKER_ENABLED=true DOCKER_AGENT_URL=http://127.0.0.1:3111 DOCKER_AGENT_KEY=synthetic-agent-key-synthetic RECETTE_INFRA="${RECETTE_INFRA:-}"); BACKEND_CMD=(npx tsx ../scripts/recette/backend-synthetic-infra.ts)
+    DOCKER_ENABLED=true DOCKER_AGENT_URL=http://127.0.0.1:3111 DOCKER_AGENT_KEY=synthetic-agent-key-synthetic
+    UPTIME_KUMA_ENABLED=true UPTIME_KUMA_URL=http://127.0.0.1:3112 UPTIME_KUMA_API_KEY=synthetic-kuma-key UPTIME_KUMA_LABEL="Kuma LXC" UPTIME_KUMA_VANTAGE=internal
+    UPTIME_KUMA_2_ENABLED=true UPTIME_KUMA_2_URL=http://127.0.0.1:3113 UPTIME_KUMA_2_API_KEY=synthetic-kuma-key UPTIME_KUMA_2_LABEL="Kuma HAOS" UPTIME_KUMA_2_VANTAGE=independent RECETTE_INFRA="${RECETTE_INFRA:-}"); BACKEND_CMD=(npx tsx ../scripts/recette/backend-synthetic-infra.ts)
 elif [ -n "${RECETTE_SYNTHETIC:-}" ]; then
   setsid node scripts/demo/fake-prom.mjs 3109 >"$WORK/fake-prom.log" 2>&1 & PIDS+=($!)
   SYN_ENV=(PROMETHEUS_ENABLED=true PROMETHEUS_URL=http://127.0.0.1:3109); BACKEND_CMD=(npx tsx ../scripts/recette/backend-synthetic.ts)

@@ -10,6 +10,7 @@ import { startAutomationLoop } from "./engines/automation.js";
 import { startAnomalyLoop } from "./engines/anomaly.js";
 import { dispatchAlert } from "./integrations/notifications.js";
 import { setAlertListener } from "./engines/monitoring.js";
+import { isCoveredAlertSource } from "./engines/incidents.js";
 import { ensureDefaultHousehold } from "./engines/households.js";
 import { afterRestoreHousekeeping, startBackupLoop } from "./engines/backupSchedule.js";
 import { startReminderLoop } from "./engines/reminders.js";
@@ -27,7 +28,8 @@ const app = createApp();
 const server = http.createServer(app);
 const broadcaster = createSnapshotBroadcaster(server);
 
-setAlertListener(dispatchAlert);
+// a resource covered by an open incident does not notify on its own: the incident already did, once
+setAlertListener((a) => { if (!isCoveredAlertSource(a.source)) dispatchAlert(a); });
 startMonitoringLoop(10_000, (snapshot) => broadcaster.broadcast(snapshot));
 startUpdatesLoop();
 startAutomationLoop();

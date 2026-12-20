@@ -31,6 +31,9 @@ export const COMPONENTS: Record<string, LazyExoticComponent<ComponentType<Widget
   certificates: L(() => import("./widgets/infra"), "Certificates"),
   "adguard-summary": L(() => import("./widgets/infra"), "AdguardSummary"),
   "uptime-kuma-summary": L(() => import("./widgets/infra"), "UptimeKumaSummary"),
+  "incidents-open": L(() => import("./widgets/incidents"), "IncidentsOpen"),
+  "probe-sources": L(() => import("./widgets/incidents"), "ProbeSources"),
+  "favourite-services": L(() => import("./widgets/incidents"), "FavouriteServices"),
   "host-history": L(() => import("./widgets/infra"), "HostHistory"),
   "cockpit-quick-actions": L(() => import("./widgets/homelab"), "QuickActionsWidget"),
 };

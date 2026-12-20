@@ -2,7 +2,7 @@
 // realistic Homelab. The topology is seeded in the real infra_nodes/infra_edges tables, discovery runs for real (proposals, Compose stacks),
 // the Proxmox API, the Docker agent and Prometheus are SIMULATED by local HTTP servers answering the real integrations' requests (so /infra/:id/series,
 // /containers/summary|usage|:id/detail and /proxmox/overview run their real code). Only the monitoring poll loop is replaced by buildWorld().
-// Scenario switch (no restart):  curl http://127.0.0.1:4090/scenario/<functional|degraded|hypervisor-outage|nas-down|stale|connection-errors>
+// Scenario switch (no restart):  curl http://127.0.0.1:4090/scenario/<functional|degraded|hypervisor-outage|nas-down|stale|connection-errors|probe-conflict|independent-lost>
 // RECETTE_INFRA=empty boots an EMPTY installation (no resource, nothing discovered).
 import http from "node:http";
 import { env } from "../../backend/src/config/env.js";
@@ -15,6 +15,8 @@ import { applyAllIntegrationSettings } from "../../backend/src/integrations/sett
 import { createApp } from "../../backend/src/app.js";
 import { eventsRepo } from "../../backend/src/db/repo.js";
 import { runDiscovery } from "../../backend/src/routes/infra.js";
+import { kumaMetrics } from "./synthetic-infra.js";
+import { incidentsTick } from "../../backend/src/engines/incidents.js";
 import { agentReply, buildWorld, promSeries, proxmoxReply, seedNodes, SCENARIOS, type Scenario, type World } from "./synthetic-infra.js";
 
 const empty = process.env.RECETTE_INFRA === "empty";
@@ -36,6 +38,12 @@ serve(3109, "prometheus", (p, q) => {
   return { code: 404, body: {} };
 });
 
+for (const [port, which] of [[3112, "internal"], [3113, "independent"]] as const) http.createServer((req, res) => {
+  const m = kumaMetrics(which, scenario);
+  if (m === null) { req.socket.destroy(); return; }                                    // unreachable instance: connection cut
+  res.writeHead(200, { "content-type": "text/plain" }); res.end(m);
+}).listen(port, "127.0.0.1");
+
 function seedTopology() {
   const { nodes, edges } = seedNodes();
   const ins = db.prepare(`INSERT OR IGNORE INTO infra_nodes (id, type, kind, name, role, address, source, external_ref, review, expected, parent_id, critical, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'accepted', ?, ?, ?, ?)`);
@@ -50,6 +58,7 @@ function apply(sc: Scenario) {
   db.prepare("UPDATE infra_nodes SET expected = ? WHERE id = 'nas'").run(sc === "nas-down" ? "running" : "stopped");
   db.prepare("UPDATE events SET active = 0, resolved_at = datetime('now') WHERE category = 'alert' AND active = 1").run();
   for (const a of world.alerts) raiseAlert(a.source, a.severity, a.message);
+  void incidentsTick(snap);
 }
 setAlertListener(() => {});
 if (!empty) {
@@ -61,7 +70,7 @@ if (!empty) {
 apply("functional");
 const refresh = () => { Object.assign(snap, { hosts: world.hosts, services: world.services, containers: world.containers, generatedAt: new Date().toISOString() }); return snap; };
 const app = createApp(); const server = http.createServer(app); const bc = createSnapshotBroadcaster(server);
-setInterval(() => { if (!empty) { world = buildWorld(scenario); } bc.broadcast(empty ? snap : refresh()); }, 10_000);
+setInterval(() => { if (!empty) { world = buildWorld(scenario); void incidentsTick(refresh()); } bc.broadcast(empty ? snap : refresh()); }, 10_000);
 server.on("listening", async () => {
   if (!empty) await runDiscovery().then((r) => console.log("[recette] discovery", JSON.stringify(r))).catch((e) => console.log("[recette] discovery failed", e?.message));
   setTimeout(() => bc.broadcast(snap), 500);

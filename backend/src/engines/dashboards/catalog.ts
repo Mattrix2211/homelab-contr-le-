@@ -56,6 +56,10 @@ export const CATALOG: WidgetCatalogEntry[] = [
   { type: "certificates", title: "Certificats à renouveler", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: z.object({ withinDays: z.number().int().min(7).max(90).optional() }).strict(), defaultFormat: "standard", empty: "reduce" },
   { type: "adguard-summary", title: "AdGuard Home", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "standard", empty: "reduce" },
   { type: "uptime-kuma-summary", title: "Uptime Kuma", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "standard", empty: "reduce" },
+  // Incidents (B3-05c)
+  { type: "incidents-open", title: "Incidents", category: "homelab", targets: ["home", "homelab"], needs: { tech: "alerts" }, resources: [], settings: z.object({ limit: z.number().int().min(1).max(10).optional() }).strict(), defaultFormat: "standard", empty: "reduce" },
+  { type: "probe-sources", title: "Sources de mesure", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [], settings: none, defaultFormat: "standard", empty: "reduce" },
+  { type: "favourite-services", title: "Services favoris", category: "homelab", targets: ["home", "homelab"], needs: { tech: "any" }, resources: [1, 2, 3, 4].map((n) => ({ key: `service${n}`, kind: "service" as const })), settings: z.object({ service1: rid.optional(), service2: rid.optional(), service3: rid.optional(), service4: rid.optional() }).strict(), defaultFormat: "standard", empty: "show" },
   { type: "host-history", title: "Mesure d’une machine", category: "homelab", targets: ["home", "homelab"], needs: { tech: "full" }, resources: [{ key: "hostId", kind: "host" }], settings: z.object({ hostId: rid.optional(), metric: z.enum(["cpu", "ram", "temp", "disk", "net", "availability"]).optional(), period: z.enum(["1h", "6h", "24h", "7d", "30d"]).optional() }).strict(), defaultFormat: "standard", empty: "show" },
 ];
 
