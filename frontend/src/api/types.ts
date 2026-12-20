@@ -348,6 +348,6 @@ export interface InfraNode {
   review: "proposed" | "accepted" | "hidden" | "archived"; expected: "running" | "stopped"; critical: boolean; parentId: string | null;
   contextOnly?: boolean; live: InfraLive;
   source?: "registry" | "discovered" | "manual"; groupName?: string | null; externalRef?: string | null; lastSeenAt?: string | null; firstSeenAt?: string;
-  maintenanceUntil?: string | null; maintenanceReason?: string | null; duplicateOf?: string | null; meta?: Record<string, unknown>;
+  maintenanceUntil?: string | null; maintenanceReason?: string | null; duplicateOf?: string | null; meta?: Record<string, unknown>; layout?: { x: number; y: number } | null;
 }
 export interface InfraEdge { id: string; from: string; to: string; kind: "depends_on" | "hosted_on" | "connected_to" }

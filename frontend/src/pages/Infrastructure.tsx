@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useCreateInfraNode, useInfra, useInfraDiscover, usePatchInfraNode, useProxmoxGuests } from "../api/hooks";
 import { StateBadge } from "../components/StatusBadge";
 import { ResourceDrawer, DrawerMetricRow } from "../components/ResourceDrawer";
@@ -8,7 +9,7 @@ import { ErrorState } from "../components/ErrorState";
 import { SkeletonGrid } from "../components/Skeleton";
 import { TopologyGraph } from "../components/TopologyGraph";
 import { TopologyTree } from "../components/TopologyTree";
-import { InfraNodeEditor } from "../components/InfraNodeEditor";
+import { InfraNodeActions } from "../components/InfraNodeActions";
 import { ResourceHistory } from "../components/ResourceHistory";
 import { ContainerDeep, DockerHostDeep, ProxmoxDeep } from "../components/ResourceDeep";
 import { formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
@@ -33,7 +34,7 @@ export function Infrastructure() {
   const { user } = useAuth();
   const discover = useInfraDiscover(), patch = usePatchInfraNode(), create = useCreateInfraNode();
   const { push } = useToast();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(() => ((useLocation().state as { focus?: string } | null)?.focus ?? null));
   const [view, setView] = useState<View>(() => (typeof window !== "undefined" && window.innerWidth < 760 ? "tree" : "graph"));
   const [q, setQ] = useState("");
   const [onlyProblems, setOnlyProblems] = useState(false);
@@ -89,18 +90,22 @@ export function Infrastructure() {
       )}
 
       {canManage && proposals.length > 0 && (
-        <div className="card" style={{ marginBottom: 12 }}>
-          <div className="section-title" style={{ marginBottom: 8 }}>{proposals.length} ressource{proposals.length > 1 ? "s" : ""} à valider</div>
-          <div className="row-list">
-            {proposals.slice(0, allProposals ? 30 : 3).map((p) => (
-              <div className="row" key={p.id}>
-                <span className="row__primary" style={{ overflowWrap: "anywhere" }}>{p.name} <span className="text-tertiary">{kindLabel(p)}</span></span>
-                <button className="btn btn--sm btn--primary" onClick={() => patch.mutate({ id: p.id, patch: { review: "accepted" } })}>Valider</button>
-                <button className="btn btn--sm btn--ghost" onClick={() => patch.mutate({ id: p.id, patch: { review: "hidden" } })}>Masquer</button>
-              </div>
-            ))}
-            {proposals.length > 3 && <button className="btn btn--sm btn--ghost" aria-expanded={allProposals} onClick={() => setAllProposals((v) => !v)}>{allProposals ? "Réduire" : `Tout voir (${proposals.length})`}</button>}
+        <div className="card" style={{ marginBottom: 12, padding: "8px 14px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span className="section-title" style={{ margin: 0, flex: 1 }}>{proposals.length} ressource{proposals.length > 1 ? "s" : ""} à valider</span>
+            <button className="btn btn--sm btn--ghost" aria-expanded={allProposals} onClick={() => setAllProposals((v) => !v)}>{allProposals ? "Réduire" : `Examiner (${proposals.length})`}</button>
           </div>
+          {allProposals && (
+            <div className="row-list" style={{ marginTop: 8 }}>
+              {proposals.slice(0, 30).map((p) => (
+                <div className="row" key={p.id}>
+                  <span className="row__primary" style={{ overflowWrap: "anywhere" }}>{p.name} <span className="text-tertiary">{kindLabel(p)}</span></span>
+                  <button className="btn btn--sm btn--primary" onClick={() => patch.mutate({ id: p.id, patch: { review: "accepted" } })}>Valider</button>
+                  <button className="btn btn--sm btn--ghost" onClick={() => patch.mutate({ id: p.id, patch: { review: "hidden" } })}>Masquer</button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -117,7 +122,7 @@ export function Infrastructure() {
       ) : visible && visible.size === 0 ? (
         <EmptyState title="Aucun résultat" description="Aucune ressource ne correspond à ce filtre." />
       ) : view === "graph" ? (
-        <TopologyGraph nodes={nodes} edges={edges} visible={visible} selectedId={openId} onSelect={setOpenId} />
+        <TopologyGraph nodes={nodes} edges={edges} visible={visible} selectedId={openId} onSelect={setOpenId} canManage={canManage} onMove={(id, layout) => patch.mutate({ id, patch: { layout } })} />
       ) : view === "tree" ? (
         <div className="card" style={{ padding: 0 }}><TopologyTree nodes={nodes} visible={visible} selectedId={openId} onSelect={setOpenId} /></div>
       ) : edges.length === 0 ? (
@@ -150,6 +155,9 @@ export function Infrastructure() {
 
       {open && (
         <ResourceDrawer title={open.name} subtitle={[kindLabel(open), open.role, open.address].filter(Boolean).join(" · ")} status={open.live.status} state={open.review === "proposed" ? undefined : open.live.state} onClose={() => setOpenId(null)}>
+          <div className="drawer__section">
+            <Link className="btn btn--sm btn--primary" to={`/infrastructure/${encodeURIComponent(open.id)}`}>Ouvrir la fiche complète</Link>
+          </div>
           <div className="drawer__section">
             <DrawerMetricRow label="État" value={<StateBadge state={open.live.state} status={open.live.status} />} />
             {open.live.stateReason && <DrawerMetricRow label="Détail" value={open.live.stateReason} />}
@@ -194,7 +202,7 @@ export function Infrastructure() {
           {canFull && open.review === "accepted" && (open.kind === "docker-host" || !!open.meta?.dockerHost) && <DockerHostDeep />}
           {canFull && open.review === "accepted" && open.kind === "container" && <ContainerDeep node={open} />}
           {canFull && open.review === "accepted" && <ResourceHistory key={`h-${open.id}`} nodeId={open.id} name={open.name} />}
-          {canManage && <InfraNodeEditor key={open.id} node={open} all={all} onDone={() => setOpenId(null)} />}
+          {canManage && <InfraNodeActions key={open.id} node={open} all={all} onDone={() => setOpenId(null)} />}
         </ResourceDrawer>
       )}
     </div>

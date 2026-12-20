@@ -1121,21 +1121,37 @@ input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outl
 /* ---- Topology (B3-05a): graph + hierarchy. Tokens only. ---- */
 .topo { display: flex; flex-direction: column; gap: 8px; }
 .topo__tools { display: flex; gap: 6px; flex-wrap: wrap; }
-.topo__svg { width: 100%; height: min(62vh, 640px); min-height: 320px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); touch-action: none; cursor: grab; }
-.topo__svg:active { cursor: grabbing; }
-.topo__link { fill: none; stroke: var(--color-border); stroke-width: 1.5; }
-.topo__link--depends_on, .topo__link--connected_to { stroke: var(--color-text-tertiary); stroke-dasharray: 5 4; }
-.topo__node { cursor: pointer; outline: none; }
-.topo__node rect { fill: var(--color-background); stroke: var(--color-border); stroke-width: 1.5; }
-.topo__node:hover rect, .topo__node:focus-visible rect, .topo__node.is-selected rect { stroke: var(--btn-primary-bg, var(--color-signal)); stroke-width: 2.5; }
-.topo__name { fill: var(--color-text-primary); font: 600 12px var(--font-display); }
-.topo__kind { fill: var(--color-text-tertiary); font: 400 10.5px var(--font-body); }
-.topo__node--ok .topo__dot { fill: var(--status-online); }
-.topo__node--warn .topo__dot { fill: var(--status-degraded); }
-.topo__node--crit .topo__dot { fill: var(--status-offline); }
-.topo__node--muted .topo__dot { fill: var(--status-unknown); }
-.topo__fold circle { fill: var(--color-surface); stroke: var(--color-border); }
-.topo__fold text { fill: var(--color-text-secondary); font: 600 12px var(--font-mono); }
+.topo__canvas { width: 100%; height: min(72vh, 760px); min-height: 360px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+.topo:fullscreen { background: var(--color-background); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.topo:fullscreen .topo__canvas { flex: 1; height: auto; }
+.topo__find, .topo__select { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px 10px; color: var(--color-text-primary); font: inherit; font-size: 13px; min-width: 0; }
+.topo__find { flex: 1 1 150px; max-width: 240px; }
+.topo-card { position: relative; display: flex; align-items: center; gap: 10px; width: 200px; height: 52px; padding: 0 12px; box-sizing: border-box; background: var(--color-background); border: 1.5px solid var(--color-border); border-radius: 10px; cursor: pointer; transition: opacity .15s, border-color .15s; }
+.topo-card:hover, .topo-card.is-selected { border-color: var(--btn-primary-bg, var(--color-signal)); }
+.topo-card.is-selected { border-width: 2.5px; }
+.topo-card.is-proposed { border-style: dashed; opacity: .8; }
+.topo-card.is-dim { opacity: .25; }
+.topo-card.is-root { box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-offline) 35%, transparent); }
+.topo-card.is-impacted { border-color: var(--status-degraded); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-degraded) 30%, transparent); }
+.topo-card__main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 100%; outline: none; border-radius: 10px; }
+.topo-card__main:focus-visible { box-shadow: 0 0 0 2px var(--btn-primary-bg, var(--color-signal)); }
+.topo-card__icon { flex: none; width: 22px; height: 22px; fill: var(--color-text-secondary); }
+.topo-card__icon.is-brand { fill: var(--color-text-primary); }
+.topo-card__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.topo-card__name { font: 600 12px var(--font-display); color: var(--color-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topo-card__kind { font: 400 10.5px var(--font-body); color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topo-card__metrics { font: 500 10px var(--font-mono); color: var(--color-text-secondary); white-space: nowrap; }
+.topo-card__dot { position: absolute; top: 7px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--status-unknown); }
+.topo-card--ok .topo-card__dot { background: var(--status-online); } .topo-card--warn .topo-card__dot { background: var(--status-degraded); } .topo-card--crit .topo-card__dot { background: var(--status-offline); }
+.topo-card--crit { border-color: color-mix(in srgb, var(--status-offline) 55%, var(--color-border)); }
+.topo-card__fold { position: absolute; right: -11px; top: 50%; transform: translateY(-50%); min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-secondary); font: 600 11px var(--font-mono); cursor: pointer; }
+.topo-card__h { opacity: 0; pointer-events: none; }
+.topo-edge .react-flow__edge-path, .react-flow__edge.topo-edge path { stroke: var(--color-border); stroke-width: 1.6; fill: none; }
+.react-flow__edge.topo-edge--hosted path { stroke: var(--color-text-tertiary); stroke-width: 1.8; }
+.react-flow__edge.topo-edge--depends_on path { stroke: var(--color-text-tertiary); stroke-dasharray: 6 4; }
+.react-flow__edge.topo-edge--connected_to path { stroke: var(--color-text-tertiary); stroke-dasharray: 1.5 4; stroke-linecap: round; }
+.react-flow__edge.is-hot path { stroke: var(--status-degraded); stroke-width: 2.2; }
+.react-flow__minimap { background: var(--color-surface); border: 1px solid var(--color-border); }
 .topo__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 11.5px; color: var(--color-text-secondary); }
 .topo__swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
 .topo__swatch--ok { background: var(--status-online); } .topo__swatch--warn { background: var(--status-degraded); } .topo__swatch--crit { background: var(--status-offline); } .topo__swatch--muted { background: var(--status-unknown); }

@@ -17,6 +17,7 @@ const Pets = lazy(() => import("./pages/Pets").then((m) => ({ default: m.Pets })
 const Property = lazy(() => import("./pages/Property").then((m) => ({ default: m.Property })));
 const Household = lazy(() => import("./pages/Household").then((m) => ({ default: m.Household })));
 const Infrastructure = lazy(() => import("./pages/Infrastructure").then((m) => ({ default: m.Infrastructure })));
+const ResourceSheet = lazy(() => import("./pages/ResourceSheet").then((m) => ({ default: m.ResourceSheet })));
 const Services = lazy(() => import("./pages/Services").then((m) => ({ default: m.Services })));
 const Storage = lazy(() => import("./pages/Storage").then((m) => ({ default: m.Storage })));
 const Network = lazy(() => import("./pages/Network").then((m) => ({ default: m.Network })));
@@ -58,6 +59,7 @@ export default function App() {
         <Route path="/immobilier" element={<Property />} />
         <Route path="/foyer" element={<Household />} />
         <Route path="/infrastructure" element={<TechGuard><Infrastructure /></TechGuard>} />
+        <Route path="/infrastructure/:id" element={<TechGuard><ResourceSheet /></TechGuard>} />
         <Route path="/services" element={<TechGuard><Services /></TechGuard>} />
         <Route path="/storage" element={<TechGuard><Storage /></TechGuard>} />
         <Route path="/network" element={<TechGuard><Network /></TechGuard>} />

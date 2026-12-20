@@ -134,7 +134,7 @@ export function useInfra() {
 }
 
 export type InfraPatch = Partial<{ name: string; role: string; address: string; kind: string; groupName: string | null; critical: boolean; parentId: string | null;
-  expected: "running" | "stopped"; maintenanceUntil: string | null; maintenanceReason: string | null; review: "accepted" | "hidden" | "archived" }>;
+  expected: "running" | "stopped"; maintenanceUntil: string | null; maintenanceReason: string | null; review: "accepted" | "hidden" | "archived"; layout: { x: number; y: number } | null }>;
 export function usePatchInfraNode() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: ({ id, patch }: { id: string; patch: InfraPatch }) => api.patch(`/infra/nodes/${encodeURIComponent(id)}`, patch), onSuccess: () => qc.invalidateQueries({ queryKey: ["infra"] }) });

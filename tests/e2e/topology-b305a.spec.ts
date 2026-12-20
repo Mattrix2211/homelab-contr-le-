@@ -55,7 +55,7 @@ test('graph: hierarchy is drawn, a node opens its sheet, folding hides the subtr
   await expect(dlg.getByText('Hébergé (2)')).toBeVisible();
   await expect(dlg.getByText('21,0 %').or(dlg.getByText('21 %'))).toBeVisible();
   await page.keyboard.press('Escape');
-  await graph.getByRole('button', { name: 'Replier' }).click();
+  await graph.getByRole('button', { name: 'Replier', exact: true }).click();
   await expect(graph.getByRole('button', { name: /^prometheus/ })).toHaveCount(0);
   await graph.getByRole('button', { name: 'Tout déplier' }).click();
   await page.getByLabel('Problèmes seulement').or(page.getByRole('checkbox', { name: /Problèmes seulement/ })).check();
@@ -87,9 +87,45 @@ test('an unknown or voluntarily stopped resource is never drawn as healthy', asy
   await page.setViewportSize({ width: 1440, height: 900 });
   await mount(page, { role: 'admin' });
   await page.goto('/infrastructure');
-  const nas = page.getByRole('button', { name: /^NAS-Béta/ });
-  await expect(nas).toHaveAttribute('class', /topo__node--muted/);
-  await expect(page.getByRole('button', { name: /^grafana/ })).toHaveAttribute('class', /topo__node--crit/);
+  const card = (re: RegExp) => page.locator('.topo-card', { has: page.getByRole('button', { name: re }) });
+  const nas = card(/^NAS-Béta/);
+  await expect(nas).toHaveAttribute('class', /topo-card--muted/);
+  await expect(card(/^grafana/)).toHaveAttribute('class', /topo-card--crit/);
+});
+
+test('graph: search centres on a resource, state and technology filters dim the rest, propagation shows the blast radius, a moved node is remembered', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const patches = await mount(page, { role: 'admin' });
+  await page.goto('/infrastructure');
+  const graph = page.getByRole('group', { name: 'Graphe de l’infrastructure' });
+  const card = (re: RegExp) => page.locator('.topo-card', { has: page.getByRole('button', { name: re }) });
+  // logos: a recognised technology gets its brand icon, the rest an equipment icon (never an invented brand)
+  await expect(card(/^grafana/).locator('svg.topo-card__icon.is-brand')).toHaveCount(1);
+  await expect(card(/^LXC Docker/).locator('svg.topo-card__icon')).toHaveCount(1);
+  // state filter: only the failing ones stay fully visible
+  await graph.getByRole('button', { name: 'Problèmes', exact: true }).click();
+  await expect(card(/^grafana/)).not.toHaveClass(/is-dim/); await expect(card(/^adguard/)).toHaveClass(/is-dim/);
+  await graph.getByRole('button', { name: 'Tout', exact: true }).click();
+  await expect(card(/^adguard/)).not.toHaveClass(/is-dim/);
+  // technology filter
+  await graph.getByLabel('Filtrer par technologie').selectOption('Grafana');
+  await expect(card(/^grafana/)).not.toHaveClass(/is-dim/); await expect(card(/^prometheus/)).toHaveClass(/is-dim/);
+  await graph.getByLabel('Filtrer par technologie').selectOption('');
+  // propagation: the failing root is marked, what hangs below it is highlighted
+  await graph.getByRole('button', { name: /^Propagation/ }).click();
+  await expect(card(/^monitoring/)).toHaveClass(/is-root/); await expect(card(/^prometheus/)).toHaveClass(/is-impacted/);
+  await expect(card(/^NAS-Béta/)).toHaveClass(/is-dim/);
+  await graph.getByRole('button', { name: /^Propagation/ }).click();
+  // search with centring selects the resource (and opens its sheet)
+  await graph.getByLabel('Chercher et centrer').fill('adguard'); await graph.getByLabel('Chercher et centrer').press('Enter');
+  await expect(page.getByRole('dialog', { name: 'adguard' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // drag: the position is memorised by the server for an administrator
+  const box = await card(/^proxy/).boundingBox(); expect(box).toBeTruthy();
+  await page.mouse.move(box!.x + 40, box!.y + 20); await page.mouse.down(); await page.mouse.move(box!.x + 140, box!.y + 90, { steps: 6 }); await page.mouse.up();
+  await expect.poll(() => patches.some((x: any) => x.layout && Number.isFinite(x.layout.x))).toBe(true);
+  await expect(graph.getByRole('button', { name: 'Disposition automatique' })).toBeVisible();
+  await expect(graph.getByRole('button', { name: /^Plein écran/ })).toBeVisible();
 });
 
 test('administration: a proposal is validated, a resource is renamed and put in maintenance (reason required)', async ({ page }) => {
@@ -97,19 +133,47 @@ test('administration: a proposal is validated, a resource is renamed and put in 
   const patches = await mount(page, { role: 'admin' });
   await page.goto('/infrastructure');
   await expect(page.getByText('1 ressource à valider')).toBeVisible();
+  await page.getByRole('button', { name: /^Examiner/ }).click();
   await page.getByRole('button', { name: 'Valider', exact: true }).click();
   await expect.poll(() => patches).toContainEqual({ review: 'accepted' });
   await page.getByRole('button', { name: /^adguard/ }).click();
   const dlg = page.getByRole('dialog', { name: 'adguard' });
-  await dlg.getByLabel('Nom', { exact: true }).fill('AdGuard Home');
-  await dlg.getByRole('button', { name: 'Enregistrer' }).click();
+  await dlg.getByRole('button', { name: 'Modifier', exact: true }).click();
+  const edit = page.getByRole('dialog', { name: /^Modifier adguard/ });
+  await edit.getByLabel('Nom', { exact: true }).fill('AdGuard Home');
+  await edit.getByRole('button', { name: 'Enregistrer' }).click();
   await expect.poll(() => patches).toContainEqual(expect.objectContaining({ name: 'AdGuard Home' }));
-  const plan = dlg.getByRole('button', { name: 'Planifier la maintenance' });
+  await dlg.getByRole('button', { name: 'Planifier une maintenance' }).click();
+  const mdlg = page.getByRole('dialog', { name: /^Maintenance de/ });
+  const plan = mdlg.getByRole('button', { name: 'Planifier la maintenance' });
   await expect(plan).toBeDisabled();
-  await dlg.getByLabel('Maintenance jusqu’au').fill('2099-01-01T10:00');
+  await mdlg.getByLabel('Maintenance jusqu’au').fill('2099-01-01T10:00');
   await expect(plan).toBeDisabled();
-  await dlg.getByLabel('Motif').fill('Mise à jour');
+  await mdlg.getByLabel('Motif').fill('Mise à jour');
   await expect(plan).toBeEnabled();
+  await mdlg.getByRole('button', { name: 'Annuler' }).click();
+  // the voluntary stop is a switch, not a form
+  await dlg.getByRole('switch', { name: 'Arrêt volontaire' }).click();
+  await expect.poll(() => patches).toContainEqual({ expected: 'stopped' });
+});
+
+test('full-page sheet: sections follow the nature of the resource, nothing irrelevant is shown', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, { role: 'admin' });
+  await page.goto('/infrastructure/c2');
+  await expect(page.getByRole('heading', { name: 'grafana' })).toBeVisible();
+  const tabs = page.getByRole('tablist', { name: 'Sections de la fiche' });
+  await expect(tabs.getByRole('tab', { name: 'Performances' })).toBeVisible();
+  await expect(tabs.getByRole('tab', { name: 'Dépendances' })).toBeVisible();
+  await expect(tabs.getByRole('tab', { name: 'Stockage' })).toHaveCount(0);   // a container has no storage section
+  await expect(tabs.getByRole('tab', { name: /^Hébergé/ })).toHaveCount(0);   // and hosts nothing
+  await tabs.getByRole('tab', { name: 'Dépendances' }).click();
+  await expect(page.getByText('dépend de').first()).toBeVisible();
+  await page.goto('/infrastructure/pve');
+  await expect(page.getByRole('tablist', { name: 'Sections de la fiche' }).getByRole('tab', { name: 'Stockage' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Hébergé (2)' })).toBeVisible();
+  await page.goto('/infrastructure/inconnu');
+  await expect(page.getByText('Ressource introuvable')).toBeVisible();
 });
 
 test('phone: hierarchy is the default, folds, opens the sheet, no horizontal overflow', async ({ browser }) => {
@@ -148,5 +212,18 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(page.getByRole('group', { name: 'Graphe de l’infrastructure' })).toBeVisible();
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  });
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`a11y (axe) on the full-page sheet, ${theme} theme, and no horizontal overflow on a phone`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mount(page, { role: 'admin' });
+    await page.goto('/infrastructure/pve');
+    await expect(page.getByRole('heading', { name: 'Hyperviseur-Alpha' })).toBeVisible();
+    const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   });
 }
