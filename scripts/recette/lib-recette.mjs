@@ -82,7 +82,7 @@ async function scenarioMismatch(name, sess, checkIncidents) {
   if (st.scenario !== name) return `current scenario is ${st.scenario}`;
   if (!st.consistent) return `served snapshot differs from the staged world: staged ${JSON.stringify(st.staged)} vs served ${JSON.stringify(st.served)}`;
   if (st.servedAgeMs > 20_000) return `served snapshot is ${st.servedAgeMs} ms old`;
-  const idOk = ex.protection === "unknown" ? st.identity === "unknown" : st.identity === "stack" || st.identity === "identified";
+  const idOk = ex.protection === "stack" ? (st.identity === "stack" || st.identity === "identified") : st.identity === ex.protection;
   if (!idOk) return `protection mode ${st.identity}, expected ${ex.protection}`;
   const [h, s, c] = (await Promise.all([api("GET", "/hosts", undefined, sess), api("GET", "/services", undefined, sess), api("GET", "/containers", undefined, sess)])).map((r) => r.json);
   if (h?.hosts?.length !== st.staged.hosts) return `API hosts ${h?.hosts?.length} ≠ staged ${st.staged.hosts}`;

@@ -248,11 +248,11 @@ export interface Expectation {
   incidents: [number, number];          // active incidents, min..max (the engine runs on its own 10 s clock)
   deliberateStopped: number;            // resources deliberately stopped (never counted as failures)
   kuma: { internal: boolean; independent: boolean };   // which measurement sources answer
-  protection: "stack" | "unknown";      // how Squale recognises itself
+  protection: "stack" | "unknown" | "no_inventory";      // how Squale recognises itself
 }
 export function expectationFor(sc: Scenario): Expectation {
   const incidents: Record<Scenario, [number, number]> = { functional: [0, 0], degraded: [0, 0], "hypervisor-outage": [1, 1], "nas-down": [1, 1], stale: [0, 0], "connection-errors": [0, 0], "probe-conflict": [1, 2], "independent-lost": [0, 0], "identity-unknown": [0, 0] };
-  return { incidents: incidents[sc], deliberateStopped: sc === "nas-down" ? 0 : 1, kuma: { internal: kumaMetrics("internal", sc) !== null, independent: kumaMetrics("independent", sc) !== null }, protection: sc === "identity-unknown" ? "unknown" : "stack" };
+  return { incidents: incidents[sc], deliberateStopped: sc === "nas-down" ? 0 : 1, kuma: { internal: kumaMetrics("internal", sc) !== null, independent: kumaMetrics("independent", sc) !== null }, protection: sc === "identity-unknown" ? "unknown" : sc === "hypervisor-outage" || sc === "connection-errors" ? "no_inventory" : "stack" };
 }
 /** Compact, comparable digest of a snapshot (counts and states, no timestamps): the staged world and what the app serves must be identical. */
 export function digest(x: { hosts: any[]; services: any[]; containers: any[] }) {
