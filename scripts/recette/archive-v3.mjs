@@ -58,6 +58,8 @@ writeFileSync(join(ROOT, "GUIDE-MISE-A-JOUR.md"), rv(`# Guide de mise à jour de
 writeFileSync(join(ROOT, "GUIDE-RETOUR-ARRIERE.md"), rv(`# Guide de retour arrière\n\n${section("Retour arrière")}`));
 writeFileSync(join(ROOT, "CHECKLIST-RECETTE-REELLE.md"), `# Liste de contrôle de la recette réelle (Homelab) — révision \`${SHORT}\`\n\n${section("Liste de contrôle de la recette réelle")}`);
 writeFileSync(join(ROOT, "NOTES-DE-VERSION.md"), rv(read("CHANGELOG.md").split("\n## 2.0.0-beta.3-int.1")[0]));
+mkdirSync(join(ROOT, "documentation"), { recursive: true });
+for (const f of ["LIVRAISON-INT2.md", "CAPACITE.md", "PROTECTION-DE-SQUALE.md", "INSTALL.md"]) if (existsSync(join("docs", f))) cpSync(join("docs", f), join(ROOT, "documentation", f));
 writeFileSync(join(ROOT, "reference.txt"), `version: ${VERSION}\nrevision: ${FULL}\nbranche: ${BRANCH}\nbase connue de l'installation: 20b2a94 (bêta 2)\narchive précédente: V2 (commit 6aa569f)\ngénérée: ${new Date().toISOString()}\n`);
 writeFileSync(join(ROOT, "ci.txt"), ci + "\n");
 const ovAll = [["b305", ov("b305")], ["b305-ext", ov("b305-ext")], ["b305-vide", ov("b305-vide")]];
