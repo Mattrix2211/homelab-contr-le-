@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # Stage 7 needs the beta 2 commit
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -120,6 +122,12 @@ jobs:
           (cd agent && npm ci && npm run build)
           node scripts/qualify/protection-agent-real.mjs
           bash scripts/qualify/protection-docker.sh
+
+      - name: "Stage 6b - update/rollback guard rails (checkout at beta 2, no stack)"
+        run: bash scripts/qualify/bootstrap-guards.sh
+
+      - name: "Stage 7 - REAL update from beta 2 (its own install.sh, external proxy network, agent) with the one-command bootstrap, then rollback"
+        run: bash scripts/qualify/update-from-beta2.sh
 
       - name: Logs
         if: always()
