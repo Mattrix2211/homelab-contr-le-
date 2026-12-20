@@ -369,3 +369,18 @@ export interface ProbeInstance {
 export interface ProbeDisagreement { nodeId: string; name: string; cause: string; views: { instanceId: string; label: string; vantage: "internal" | "independent"; monitor: string; status: string }[] }
 export interface ProbesReport { configured: number; independentConfigured: boolean; instances: ProbeInstance[]; disagreements: ProbeDisagreement[] }
 export interface AvailabilityReport { days: number; since: string; recordedSince: string | null; resources: { id: string; name: string; kind: string; downMs: number; outages: number; availability: number }[]; probes: { instanceId: string; monitor: string; availability: number | null }[] }
+
+// --- B3-05d administration -------------------------------------------------
+export type PermissionKey = "logs.view" | "proxmox.actions";
+export interface AdminMe { permissions: Record<PermissionKey, boolean>; proxmoxActionsEnabled: boolean }
+export interface Protection { id: string; kind: "container" | "guest"; ref: string; label: string; reason: string; mandatory: boolean }
+export interface AdminOverview {
+  permissions: { key: PermissionKey; label: string; defaults: Record<string, boolean> }[];
+  users: { id: string; name: string; role: "viewer" | "operator" | "admin"; permissions: Record<PermissionKey, boolean> }[];
+  protections: Protection[];
+  maintenance: { id: string; name: string; kind: string; until: string; reason: string | null }[];
+  voluntary: { id: string; name: string; kind: string }[];
+  settings: { proxmoxActionsEnabled: boolean };
+  containers: { id: string; name: string }[];
+}
+export interface AdminChange { id: string; at: string; by: string; action: string; target: string; result: "success" | "denied" | "error"; error: string | null }

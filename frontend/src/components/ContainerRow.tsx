@@ -2,7 +2,8 @@ import type { ContainerInfo } from "../api/types";
 import { formatMb, formatPercent, formatUptime } from "../lib/format";
 import { StatusBadge } from "./StatusBadge";
 import { ActionButton } from "./ActionButton";
-import { useContainerAction } from "../api/hooks";
+import { useContainerAction, useProtections } from "../api/hooks";
+import { useAuth } from "../store/auth";
 
 export function ContainerRow({
   container,
@@ -14,6 +15,9 @@ export function ContainerRow({
   hasUpdate?: boolean;
 }) {
   const mutation = useContainerAction();
+  const { user } = useAuth();
+  const { data: prot } = useProtections(user?.techScope !== "restricted");
+  const guard = prot?.protections.find((p) => p.kind === "container" && p.ref.toLowerCase() === container.name.toLowerCase());
   const running = container.state === "running";
 
   return (
@@ -41,7 +45,9 @@ export function ContainerRow({
         {formatUptime(container.uptimeSeconds)}
       </div>
       <div style={{ display: "flex", gap: 6 }}>
-        {running ? (
+        {guard ? (
+          <span className="status-badge status-badge--neutral" title={guard.reason}><span className="status-badge__dot" />Protégé</span>
+        ) : running ? (
           <>
             <ActionButton
               label="Redémarrer"

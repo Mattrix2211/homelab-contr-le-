@@ -1,44 +1,42 @@
-# B3-05d — Administration depuis Squale (conception + matrice de permissions)
+# B3-05d — Administration centralisée
 
-Statut : **conception pour validation du PO — rien n'est développé**. Aucun nouvel accès (ni socket Docker direct, ni élargissement des droits Proxmox) n'est introduit.
+Principe : **aucun nouveau mécanisme d’action**. Tout passe par `engines/actions.ts` (rôle, niveau de confirmation, audit, événement). Ce lot ajoute des garde-fous, des permissions dédiées et une page de pilotage.
 
-## 1. Principes (hérités de l'existant)
-- Tout passe par `engines/actions.ts::runAction` : contrôle du rôle (`minRole`), niveau de confirmation (1 immédiat, 2 confirmation, 3 destructif = **jamais câblé**, lien « Ouvrir l'interface native » seulement), **toujours** une ligne `audit_log` et une ligne `events`.
-- Docker : uniquement via l'agent signé (HMAC, nonce, ensemble fermé d'opérations, `allowedNames`, `protectedNames`). Pas de `exec`, pas de shell, pas de création, pas de suppression.
-- Proxmox : jeton lecture seule par défaut. Les actions invité (start/shutdown/reboot) existent déjà ; tout élargissement passe par un **jeton distinct**, ajouté volontairement par l'administrateur, jamais activé automatiquement.
+## Ce qui est livré
 
-## 2. Matrice des permissions
+| Besoin | Réalisation |
+|---|---|
+| Voir les métriques | Existant (fiches, Cockpit) |
+| Voir les journaux, permission dédiée | `logs.view` (table `user_permissions`). Les comptes qui pouvaient déjà lire les journaux le gardent (migration 030) ; un nouveau lecteur ne l’a pas par défaut. Journaux toujours expurgés (`logRedaction`). |
+| Démarrer / redémarrer / arrêter un conteneur | Existant, rôle opérateur, confirmation niveau 2 pour arrêt/redémarrage. **Refus 409 si la ressource est protégée.** |
+| Maintenance, arrêt volontaire | Existant sur la fiche ressource (motif obligatoire) ; le centre liste les maintenances en cours et les arrêts volontaires. |
+| Mises à jour disponibles | Lecture seule (`/updates`). Squale ne les applique jamais seul. |
+| Interfaces natives | Liens `LINK_*_URL` existants. |
+| Liste de protections | `protected_resources` (admin) + protections **obligatoires calculées** |
+| Proxmox | Actions préparées et protégées : interrupteur global **désactivé par défaut** + permission `proxmox.actions`. Le jeton Proxmox n’est jamais élargi par Squale ; s’il est en lecture seule, Proxmox refuse. |
+| Historique des changements | `/administration/changes` : audit filtré (infra, admin, conteneurs, machines, incidents), sans les paramètres libres. |
 
-Légende rôle : **L** lecteur, **O** opérateur, **A** administrateur. Périmètre : « accordé » = ressource explicitement accordée au compte (niveau *contrôle*), « complet » = périmètre technique complet. Confirmation : 1 immédiat · 2 confirmer · 3 non câblé.
+## Protections obligatoires (non contournables)
 
-| Action | Existe aujourd'hui | Rôle min. | Périmètre | Niveau | Protections |
-|---|---|---|---|---|---|
-| Voir état, fiche, historique | oui | L | accordé (historique : complet) | — | filtré serveur |
-| Lire les journaux d'un conteneur | oui (+ masquage des secrets, plafonds) | L | accordé | — | secrets masqués, 500 lignes / 200 Ko max |
-| Démarrer un conteneur | oui | O | accordé (contrôle) | 1 | `allowedNames` agent |
-| Redémarrer un conteneur | oui | O | accordé (contrôle) | 2 | `protectedNames` (Squale, agent, proxy, DNS) |
-| Arrêter un conteneur | oui | O | accordé (contrôle) | 2 | idem + refus si critique **et** dépendances actives (aperçu des dépendants) |
-| Pause / reprise | oui | O | accordé (contrôle) | 1 | `allowedNames` |
-| Démarrer / arrêter / redémarrer une pile Compose | **non** | O | complet | 2 | agit conteneur par conteneur via les mêmes garde-fous ; ordre respectant `depends_on` ; piles protégées exclues |
-| Démarrer / arrêter un invité Proxmox (LXC/VM) | oui | O | complet | 2 (arrêt) | refus sur l'invité qui héberge Squale ou le réseau/DNS/proxy ; jeton dédié |
-| Marquer arrêt volontaire / maintenance | oui | A | complet | 1 | motif + fin obligatoires pour la maintenance |
-| Ajouter / renommer / masquer / fusionner (topologie) | oui | A | complet | 1 | audit |
-| Ouvrir l'interface native (Proxmox, Portainer, Grafana, NPM, AdGuard…) | oui (liens) | L | selon lien | — | liens non secrets uniquement |
-| Voir les mises à jour disponibles | oui | O | complet | — | lecture |
-| Appliquer une mise à jour d'image | **non** | A | complet | 3 | lien natif uniquement |
-| Nettoyer images / cache / volumes | **non** | A | complet | 3 | **jamais automatique** ; estimation seule |
-| Supprimer conteneur / volume / réseau / snapshot / sauvegarde | **non** | — | — | 3 | non câblé |
-| Exécuter une commande arbitraire | **non** | — | — | — | **interdit** |
-| Actions Proxmox d'administration (snapshot, sauvegarde, migration) | **non** | A | complet | 2/3 | après autorisation spécifique : jeton dédié + case « Autoriser l'administration Proxmox » (désactivée par défaut) |
-| Actions rapides épinglées | oui | O | complet | selon action | niveau de l'action |
+Calculées à chaque appel, **sans ligne en base** : aucune API ni UI ne peut les retirer (`DELETE` → 403 `mandatory_protection`).
+- le conteneur qui exécute Squale (nom d’hôte du conteneur) et **toute sa pile Compose** (backend, agent Docker, interface, proxy d’accès) ;
+- `SQUALE_PROTECTED_CONTAINERS` (liste de noms, pour les cas atypiques) ;
+- le proxy inverse et le DNS (registre + ressources critiques dont le nom correspond) ;
+- la machine (LXC/VM) qui héberge Docker ;
+- les dépendances (`depends_on`) de ces ressources.
+Elles bloquent arrêt, redémarrage, pause, extinction, **pour tout le monde y compris administrateur et automatisations** (point d’étranglement unique : `runAction`). Le démarrage reste possible. Chaque refus est audité (`protected_resource:mandatory|custom`).
 
-## 3. Protections transverses
-1. **Services critiques** (`critical`) : arrêt/redémarrage = niveau 2 renforcé (saisie du nom de la ressource).
-2. **Auto-protection** : Squale, son agent Docker, la ressource qui l'héberge et la chaîne réseau/DNS/proxy déclarées « chaîne d'accès » dans la topologie ne sont **jamais** arrêtables depuis Squale (refus serveur, message explicite) ; un redémarrage de la chaîne d'accès exige la confirmation renforcée *et* un lien vers l'interface native en secours.
-3. **Aperçu d'impact** avant une action niveau 2 : liste des ressources dépendantes (via `depends_on` / `hosted_on`) et de celles qui se retrouveraient « arrêt inattendu ».
-4. **Idempotence et double clic** : nonce côté agent (déjà), verrou par ressource côté serveur pendant l'action.
-5. **Erreurs** : message explicite (jamais « échec » nu), état réel relu après l'action (`refreshSnapshot`), journal d'audit en cas d'échec aussi.
-6. **Aucun élargissement silencieux** : un compte restreint garde ses droits ; une action exige le niveau *contrôle* accordé ressource par ressource **et** un rôle ≥ opérateur.
+## Volontairement absent
+Suppression de volume ou de conteneur, purge automatique, terminal libre, accès supplémentaire au socket Docker, modification des droits d’un jeton externe.
 
-## 4. Points à valider par le PO
-Liste des ressources « chaîne d'accès » ; piles Compose (opération groupée) : oui/non en première version ; autorisation Proxmox d'administration : jeton dédié oui/non ; aperçu d'impact obligatoire ; durée de conservation de l'audit (proposition : illimitée en SQLite, export mensuel).
+## Compléments étudiés (§7)
+
+| Sujet | Décision |
+|---|---|
+| Centre de mises à jour | Intégré en lecture seule (existant) ; application manuelle hors Squale. |
+| Certificats, sauvegardes, AdGuard, Uptime Kuma, disque Docker | Déjà couverts par les widgets B3-05b. |
+| Disponibilité mensuelle | `/incidents/availability` (jours paramétrables) + onglet Incidents des fiches. |
+| Historique des changements de configuration | Intégré (ci-dessus). |
+| Prévision de saturation disque | Pas de nouveau service : requête Prometheus `predict_linear` (étude L1). À brancher quand la rétention réelle est connue ; à qualifier sur l’infra de l’utilisateur. |
+| Classement des plus gros consommateurs | Déjà possible via les séries CPU/RAM par conteneur ; widget dédié non fait : demande un choix de fenêtre à valider avec des données réelles. |
+| Découverte d’appareils réseau | Source existante : clients AdGuard Home. Ne rien inventer : seules les relations confirmées sont affichées. Un scan actif (nmap/ARP) demanderait un conteneur privilégié sur le réseau : **coût et risque à présenter avant** — non engagé. |

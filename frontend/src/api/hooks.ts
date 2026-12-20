@@ -2,6 +2,11 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
+  AdminChange,
+  AdminMe,
+  AdminOverview,
+  PermissionKey,
+  Protection,
   InfraEdge, InfraNode,
   Incident, IncidentOverview, IncidentTimelineEntry, ProbesReport, AvailabilityReport,
   Role,
@@ -1098,4 +1103,28 @@ export function useAvailability(days: number, enabled = true) {
 export function useAckIncident() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: ({ id, note }: { id: string; note?: string }) => api.post(`/incidents/${encodeURIComponent(id)}/ack`, { note }), onSuccess: () => qc.invalidateQueries({ queryKey: ["incidents"] }) });
+}
+
+// --- B3-05d administration ---------------------------------------------------
+export function useAdminMe() {
+  return useQuery({ queryKey: ["admin", "me"], queryFn: () => api.get<AdminMe>("/administration/me"), staleTime: 60_000 });
+}
+export function useProtections(enabled = true) {
+  return useQuery({ queryKey: ["admin", "protections"], queryFn: () => api.get<{ protections: Protection[] }>("/administration/protections"), enabled, staleTime: 30_000 });
+}
+export function useAdminOverview(enabled = true) {
+  return useQuery({ queryKey: ["admin", "overview"], queryFn: () => api.get<AdminOverview>("/administration/overview"), enabled });
+}
+export function useAdminMutations() {
+  const qc = useQueryClient();
+  const done = () => { qc.invalidateQueries({ queryKey: ["admin"] }); };
+  return {
+    setPermission: useMutation({ mutationFn: (b: { userId: string; permission: PermissionKey; granted: boolean }) => api.put("/administration/permissions", b), onSuccess: done }),
+    setSettings: useMutation({ mutationFn: (b: { proxmoxActionsEnabled: boolean }) => api.put("/administration/settings", b), onSuccess: done }),
+    addProtection: useMutation({ mutationFn: (b: { kind: "container" | "guest"; ref: string; reason: string }) => api.post("/administration/protections", b), onSuccess: done }),
+    removeProtection: useMutation({ mutationFn: (id: string) => api.delete(`/administration/protections/${encodeURIComponent(id)}`), onSuccess: done }),
+  };
+}
+export function useAdminChanges(enabled = true) {
+  return useQuery({ queryKey: ["admin", "changes"], queryFn: () => api.get<{ changes: AdminChange[] }>("/administration/changes?limit=120"), enabled, refetchInterval: 30_000 });
 }

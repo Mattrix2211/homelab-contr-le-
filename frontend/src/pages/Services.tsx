@@ -1,6 +1,6 @@
 import { PageHeader } from "../ds";
 import { useMemo, useState } from "react";
-import { useContainers, useContainerLogs, useFrigateStatus, useUpdates } from "../api/hooks";
+import { useAdminMe, useContainers, useContainerLogs, useFrigateStatus, useUpdates } from "../api/hooks";
 import { ContainerRow } from "../components/ContainerRow";
 import { ResourceDrawer } from "../components/ResourceDrawer";
 import { EmptyState, ErrorState } from "../components/EmptyState";
@@ -79,7 +79,9 @@ export function Services() {
 
   const containers = data?.containers ?? [];
   const open = containers.find((c) => c.id === openId);
-  const { data: logsData } = useContainerLogs(openId ?? undefined);
+  const { data: adminMe } = useAdminMe();
+  const canLogs = adminMe?.permissions["logs.view"] !== false;
+  const { data: logsData } = useContainerLogs(canLogs ? (openId ?? undefined) : undefined);
 
   const updatesById = useMemo(() => {
     const map = new Map<string, boolean | null>();
@@ -187,7 +189,7 @@ export function Services() {
                 whiteSpace: "pre-wrap",
               }}
             >
-              {logsData?.logs || "Aucun log disponible."}
+              {!canLogs ? "Permission « consulter les journaux » requise : demandez-la à un administrateur." : logsData?.logs || "Aucun log disponible."}
             </pre>
           </div>
           {open.name.toLowerCase().includes("frigate") && <FrigatePanel />}

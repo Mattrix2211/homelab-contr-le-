@@ -6,6 +6,7 @@ import { abnormalContainers, dockerSummary, THRESHOLDS } from "../engines/docker
 import { clampTail, redactLogs } from "../engines/logRedaction.js";
 import { shared } from "../engines/sharedCache.js";
 import { runAction } from "../engines/actions.js";
+import { hasPermission } from "../engines/permissions.js";
 import { canOperateContainer, canViewContainer, filterSnapshot, isFullTech, requireFullTech } from "../engines/authz.js";
 
 export const containersRouter = Router();
@@ -39,6 +40,7 @@ containersRouter.get("/:id/detail", async (req, res) => {
 });
 
 containersRouter.get("/:id/logs", async (req, res) => {
+  if (!hasPermission(req.auth!.user, "logs.view")) return res.status(403).json({ error: "permission_required", permission: "logs.view" });
   if (!canViewContainer(req.auth!.user, getSnapshot(), req.params.id)) return res.status(404).json({ error: "not_found" });
   try {
     const raw = await getContainerLogs(req.params.id, clampTail(req.query.tail));
@@ -86,6 +88,6 @@ containersRouter.post("/:id/actions", async (req, res) => {
     await refreshSnapshot();
     res.json({ ok: true });
   } catch (err: any) {
-    res.status(err.status ?? 502).json({ error: err.message ?? "action_failed" });
+    res.status(err.status ?? 502).json({ error: err.message ?? "action_failed", ...(err.protection ? { protection: err.protection } : {}) });
   }
 });

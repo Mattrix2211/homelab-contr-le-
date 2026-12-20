@@ -25,6 +25,7 @@ const Network = lazy(() => import("./pages/Network").then((m) => ({ default: m.N
 const HomeAssistant = lazy(() => import("./pages/HomeAssistant").then((m) => ({ default: m.HomeAssistant })));
 const Monitoring = lazy(() => import("./pages/Monitoring").then((m) => ({ default: m.Monitoring })));
 const Events = lazy(() => import("./pages/Events").then((m) => ({ default: m.Events })));
+const AdminCenter = lazy(() => import("./pages/AdminCenter").then((m) => ({ default: m.AdminCenter })));
 const Administration = lazy(() => import("./pages/Administration").then((m) => ({ default: m.Administration })));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/monitoring" element={<TechGuard><Monitoring /></TechGuard>} />
         <Route path="/events" element={<TechGuard><Events /></TechGuard>} />
         <Route path="/administration" element={<Administration />} />
+        <Route path="/administration/centre" element={<AdminCenter />} />
         <Route path="/parametres" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

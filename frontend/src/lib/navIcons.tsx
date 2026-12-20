@@ -1,10 +1,10 @@
-import { mdiHomeOutline, mdiWalletOutline, mdiFoodApple, mdiHomeLightningBoltOutline, mdiCheckboxMarkedCircleOutline, mdiCalendarMonthOutline, mdiCarOutline, mdiPawOutline, mdiDomain, mdiViewDashboardOutline, mdiServerNetwork, mdiDocker, mdiHarddisk, mdiLan, mdiHomeAutomation, mdiChartLine, mdiBellOutline, mdiAccountGroupOutline, mdiRobotOutline, mdiShieldAccountOutline, mdiCogOutline, mdiDotsHorizontal, mdiAlertDecagramOutline } from "@mdi/js";
+import { mdiHomeOutline, mdiWalletOutline, mdiFoodApple, mdiHomeLightningBoltOutline, mdiCheckboxMarkedCircleOutline, mdiCalendarMonthOutline, mdiCarOutline, mdiPawOutline, mdiDomain, mdiViewDashboardOutline, mdiServerNetwork, mdiDocker, mdiHarddisk, mdiLan, mdiHomeAutomation, mdiChartLine, mdiBellOutline, mdiAccountGroupOutline, mdiRobotOutline, mdiShieldAccountOutline, mdiCogOutline, mdiDotsHorizontal, mdiAlertDecagramOutline, mdiShieldLockOutline } from "@mdi/js";
 
 export const NAV_ICONS: Record<string, string> = {
   home: mdiHomeOutline, finance: mdiWalletOutline, food: mdiFoodApple, "home-energy": mdiHomeLightningBoltOutline,
   organization: mdiCheckboxMarkedCircleOutline, calendar: mdiCalendarMonthOutline, vehicles: mdiCarOutline, pets: mdiPawOutline, property: mdiDomain,
   homelab: mdiViewDashboardOutline, infrastructure: mdiServerNetwork, services: mdiDocker, storage: mdiHarddisk, network: mdiLan,
-  "home-assistant": mdiHomeAutomation, monitoring: mdiChartLine, events: mdiBellOutline, incidents: mdiAlertDecagramOutline, household: mdiAccountGroupOutline,
+  "home-assistant": mdiHomeAutomation, monitoring: mdiChartLine, events: mdiBellOutline, incidents: mdiAlertDecagramOutline, "admin-center": mdiShieldLockOutline, household: mdiAccountGroupOutline,
   automations: mdiRobotOutline, administration: mdiShieldAccountOutline, settings: mdiCogOutline,
 };
 export const MORE_ICON = mdiDotsHorizontal;

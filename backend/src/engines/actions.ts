@@ -6,6 +6,7 @@ import { auditRepo, eventsRepo, type Role } from "../db/repo.js";
 import { performContainerAction, type ContainerAction } from "../integrations/docker.js";
 import { performGuestAction, type GuestAction } from "../integrations/proxmox.js";
 import { callService } from "../integrations/homeassistant.js";
+import { protectionFor } from "./protection.js";
 
 export type ConfirmLevel = 1 | 2 | 3;
 
@@ -94,6 +95,13 @@ export async function runAction<T>(
       error: "insufficient_role",
     });
     throw Object.assign(new Error("insufficient_role"), { status: 403 });
+  }
+
+  // B3-05d: a protected resource is never interrupted, whoever asks (UI, API, automation, quick action) — checked here, the single choke point.
+  const guard = protectionFor(actionKey, target);
+  if (guard) {
+    auditRepo.record({ userId: ctx.userId, userDisplayName: ctx.userDisplayName, action: actionKey, target, params, result: "denied", error: `protected_resource:${guard.mandatory ? "mandatory" : "custom"}` });
+    throw Object.assign(new Error("protected_resource"), { status: 409, protection: { label: guard.label, reason: guard.reason, mandatory: guard.mandatory } });
   }
 
   const start = Date.now();

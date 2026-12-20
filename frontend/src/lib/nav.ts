@@ -33,6 +33,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "home-assistant", label: "Home Assistant", path: "/home-assistant", group: "homelab" },
   { id: "monitoring", label: "Supervision", path: "/monitoring", group: "homelab" },
   { id: "events", label: "Événements", path: "/events", group: "homelab" },
+  { id: "admin-center", label: "Administration Homelab", path: "/administration/centre", group: "homelab", admin: true },
   { id: "household", label: "Foyer", path: "/foyer", group: "system", pinned: true },
   { id: "automations", label: "Automatisations", path: "/automatisations", group: "system" },
   { id: "administration", label: "Administration", path: "/administration", group: "system", admin: true },

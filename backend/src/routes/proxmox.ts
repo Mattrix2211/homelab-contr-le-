@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { getNodeStatus, listBackups, listGuests, listStorages, listTasks, performGuestAction, proxmoxAvailable, recentTasks, snapshotCounts } from "../integrations/proxmox.js";
 import { runAction } from "../engines/actions.js";
+import { hasPermission, proxmoxActionsEnabled } from "../engines/permissions.js";
 
 export const proxmoxRouter = Router();
 
@@ -60,6 +61,9 @@ proxmoxRouter.post("/guests/:vmid/actions", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
   if (!req.auth) return res.status(401).json({ error: "unauthenticated" });
 
+  // B3-05d: prepared but OFF by default; needs the global switch AND the dedicated permission. Squale never widens the Proxmox token itself.
+  if (!proxmoxActionsEnabled()) return res.status(403).json({ error: "proxmox_actions_disabled" });
+  if (!hasPermission(req.auth.user, "proxmox.actions")) return res.status(403).json({ error: "permission_required", permission: "proxmox.actions" });
   const vmid = Number(req.params.vmid);
   if (!Number.isFinite(vmid)) return res.status(400).json({ error: "invalid_input" });
   const { type, action } = parsed.data;
@@ -74,6 +78,6 @@ proxmoxRouter.post("/guests/:vmid/actions", async (req, res) => {
     );
     res.json({ ok: true });
   } catch (err: any) {
-    res.status(err.status ?? 502).json({ error: err.message ?? "action_failed" });
+    res.status(err.status ?? 502).json({ error: err.message ?? "action_failed", ...(err.protection ? { protection: err.protection } : {}) });
   }
 });
