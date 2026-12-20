@@ -256,7 +256,8 @@ jobs:
 
       - name: Install Squale (isolated project) and attach it to the AdGuard network
         run: |
-          scripts/install.sh --project mdci-ag --port 18092 --env-file .env.ag
+          # one retry: the image build downloads a native prebuild from GitHub, which occasionally resets the connection on shared runners
+          scripts/install.sh --project mdci-ag --port 18092 --env-file .env.ag || { echo 'install failed, retrying once'; docker compose --env-file .env.ag -p mdci-ag down -v >/dev/null 2>&1 || true; rm -f .env.ag; scripts/install.sh --project mdci-ag --port 18092 --env-file .env.ag; }
           docker network connect mdag mdci-ag-backend-1
 
       - name: Complete journey through Squale (wrong/changed credentials, stats, protection toggle)
