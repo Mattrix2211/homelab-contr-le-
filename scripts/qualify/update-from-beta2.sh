@@ -20,12 +20,14 @@ docker network create "$NET" >/dev/null
 docker run -d --name mdb2-free alpine:3.20 sleep 3600 >/dev/null
 cd "$W"
 grep -q -- "--rev" scripts/update.sh && ko "the beta 2 update.sh already knows --rev: nothing to bootstrap"
-scripts/install.sh --proxy https://beta2.example.test --proxy-network "$NET" --docker-agent --agent-scope 'mdb2-*' --project "$PROJ" --port "$PORT" --env-file .env.beta
+scripts/install.sh --proxy "http://127.0.0.1:$PORT" --proxy-network "$NET" --docker-agent --agent-scope 'mdb2-*' --project "$PROJ" --port "$PORT" --env-file .env.beta
 EMAIL="$(grep ^ADMIN_EMAIL= .env.beta | cut -d= -f2-)"; PW="$(grep ^ADMIN_PASSWORD= .env.beta | cut -d= -f2-)"; URL="http://127.0.0.1:$PORT"
 ENVSUM="$(sha256sum .env.beta | cut -d' ' -f1)"; PASSSUM="$(sha256sum "secrets/backup-passphrase.$PROJ" | cut -d' ' -f1)"; B2REV="$(git rev-parse HEAD)"
 
 step "beta 2 data (fictional): a task, a cockpit layout, a second household member"
 api_login "$URL" "$EMAIL" "$PW"
+HH="$(api GET /households/me | jget 'd["households"][0]["id"]')"
+api PUT "/households/$HH/modules/organization" '{"enabled":true}' >/dev/null
 SPACE="$(api GET /org/spaces | jget '[s for s in d["spaces"] if s["kind"]=="common"][0]["spaceId"]')"
 api POST "/org/$SPACE/tasks" '{"title":"T-BETA2-DATA"}' >/dev/null
 api POST /preferences/cockpit-layout '{"layout":[{"id":"global-state","visible":true},{"id":"machines","visible":false}]}' >/dev/null
