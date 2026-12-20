@@ -2,17 +2,19 @@
 # Safe update. Order matters and every step is re-runnable:
 #   1 verify the running stack  2 ENCRYPTED backup with the app's own engine, copied out and re-verified  3 git (errors are shown)
 #   4 rebuild + restart  5 health + smoke before announcing success (with --auto-rollback a failed update is rolled back)
-#   scripts/update.sh [--env-file F] [--rev <commit>] [--no-pull] [--auto-rollback]
+#   scripts/update.sh [--env-file F] [--rev <commit>] [--no-pull] [--auto-rollback] [--skip-preflight]
 #   --rev pins the update to ONE qualified commit (fast-forward to exactly that revision, never further, even if the branch moved on).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib.sh
 . scripts/lib.sh
-PULL=1; AUTO=0; TARGET=""
+PULL=1; AUTO=0; TARGET=""; PRE=1
 while [ $# -gt 0 ]; do case "$1" in
-  --env-file) ENVF="$2"; shift 2 ;; --rev) TARGET="${2:?--rev needs a commit}"; shift 2 ;; --no-pull) PULL=0; shift ;; --auto-rollback) AUTO=1; shift ;; *) die "unknown option $1" ;; esac; done
+  --env-file) ENVF="$2"; shift 2 ;; --rev) TARGET="${2:?--rev needs a commit}"; shift 2 ;; --no-pull) PULL=0; shift ;; --auto-rollback) AUTO=1; shift ;; --skip-preflight) PRE=0; shift ;; *) die "unknown option $1" ;; esac; done
 [ -z "$TARGET" ] || [ "$PULL" = 1 ] || die "--rev and --no-pull are mutually exclusive"
-need docker; init_compose; ensure_passphrase
+need docker; init_compose
+if [ "$PRE" = 1 ]; then scripts/preflight.sh --env-file "$ENVF" || die "pre-update checks failed: nothing has been touched (fix the points above, or --skip-preflight at your own risk)"; fi
+ensure_passphrase
 umask 077; mkdir -p backups; chmod 700 backups
 MARK="backups/.update-in-progress.${PROJECT}"
 [ ! -f "$MARK" ] || echo "NOTE: a previous update did not finish (backup recorded in $MARK). Continuing is safe: nothing was destroyed." >&2
@@ -23,7 +25,8 @@ scripts/smoke.sh --env-file "$ENVF" --no-login >/dev/null || die "the current in
 echo "[2/5] Encrypted backup with the application's backup engine..."
 NAME="$(backup_cli create | tail -1)"
 case "$NAME" in md-*.mdbak) ;; *) die "backup failed: $NAME" ;; esac
-REV="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+# SQUALE_PREVIOUS_REV: set by scripts/bootstrap-update.sh, which already moved the checkout to the target: the archive must point at the revision that RUNS
+REV="${SQUALE_PREVIOUS_REV:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
 CID="$(dc ps -q backend)"
 docker cp "$CID:/data/system-backups/$NAME" "backups/$NAME.part"
 INSIDE="$(dc exec -T backend sha256sum "/data/system-backups/$NAME" | cut -d' ' -f1)"
@@ -52,6 +55,8 @@ if [ "$PULL" = 1 ]; then
 else echo "      --no-pull: rebuilding the current sources"; fi
 
 echo "[4/5] Rebuild and restart..."
+# small host: build one image at a time (a parallel frontend + backend build can exhaust 6-8 GB)
+AV="$( [ -r /proc/meminfo ] && awk '/MemAvailable/ {printf "%d", $2/1024}' /proc/meminfo || echo 99999)"; [ "$AV" -ge 4096 ] || export COMPOSE_PARALLEL_LIMIT=1
 dc up -d --build
 wait_services_healthy 100 || { echo "Services are not healthy after the update." >&2; FAILED=1; }
 
