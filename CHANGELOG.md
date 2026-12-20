@@ -1,5 +1,12 @@
 # Notes de version
 
+## 2.0.0-beta.3-int.2 — livraison INTERMÉDIAIRE STABILISÉE (avant mise à jour de l'infrastructure réelle) — n'est pas la bêta 3
+Identification : `2.0.0-beta.3-int.2` ; révision exacte à installer : rapport de livraison / `reference.txt` de l'archive V3 ; procédures : `docs/LIVRAISON-INT2.md`. Mise à jour depuis la bêta 2 (`20b2a94`) en deux commandes (`scripts/bootstrap-update.sh`).
+**Migrations** : 020 à 031, additives (aucune migration appliquée n'est modifiée). **Variables nouvelles, toutes facultatives** : `SQUALE_PROTECTED_CONTAINERS`, `SQUALE_SELF_CONTAINER`, `SQUALE_SELF_STACK`, `SQUALE_HOST_GUEST`, `UPTIME_KUMA_2_*`.
+Corrigé : Squale pouvait proposer l'arrêt de ses propres conteneurs quand son identification échouait (nom d'hôte personnalisé, pile absente des métadonnées, id changé après recréation, démarrage avant la première collecte, agent indisponible) — reconnaissance de soi par signaux indépendants, refus prudent quand elle est incertaine, garde côté agent Docker.
+Corrigé : un rafraîchissement déclenché par une action remplaçait les données servies (19/20 services, 5/5 machines au lieu de 12/12, 4/4) ; une observation ancienne ne peut plus écraser une plus récente (backend et navigateur).
+Ajouté : capacité (classements de conteneurs, disques, saturation estimée avec fourchette et confiance, seuils configurables), pré-contrôles de mise à jour (disque, mémoire, Docker/Compose, réseau proxy externe).
+
 ## 2.0.0-beta.3-int.1 — livraison INTERMÉDIAIRE (B3-00, B3-01, B3-01b) — n'est pas la bêta 3
 Identification : version `2.0.0-beta.3-int.1` (affichée en bas de la barre latérale et dans `/api/health`) ; révision précise à installer : voir `docs/LIVRAISON-INT1.md`.
 **Migrations (additives)** : `020_finance_ops.sql` (clés d'idempotence), `021_infra.sql` (topologie), `022_infra_maintenance.sql` (motif de maintenance). Aucune migration destructive.

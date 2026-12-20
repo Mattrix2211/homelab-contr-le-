@@ -59,11 +59,14 @@ Les archives sont celles du moteur de sauvegarde de l'application : **chiffrées
 trousseau. La phrase de passe est générée dans `secrets/backup-passphrase.<projet>` (mode 600, hors git, hors `backups/`) : **à copier hors de la machine**.
 ```bash
 scripts/update.sh [--no-pull] [--auto-rollback]   # contrôle de santé → sauvegarde chiffrée copiée et re-vérifiée → git pull (erreurs visibles) → build → santé + smoke
+scripts/preflight.sh --env-file .env              # pré-contrôles en lecture seule : Docker/Compose, disque, mémoire, réseau proxy, secrets
 scripts/rollback.sh backups/md-….mdbak           # vérifie l'archive, sauvegarde l'état courant (backups/pre-rollback-*), restaure, vérifie
 ```
 Rien n'est modifié avant que l'archive passe toutes les vérifications (déchiffrement, empreintes, intégrité SQLite, compatibilité de schéma). Une archive
 altérée ou issue d'une version plus récente est refusée sans toucher aux données. Le retour de révision git exige un arbre propre. `update.sh` ne
 déclare le succès qu'après santé + smoke ; avec `--auto-rollback`, un échec déclenche le retour arrière.
+
+**Depuis la bêta 2** (dont `update.sh` ignore `--rev`) : `git fetch origin && git show <REVISION>:scripts/bootstrap-update.sh | bash -s -- --env-file .env.beta --rev <REVISION>` — voir `docs/LIVRAISON-INT2.md`.
 
 ## Qualification (CI `Installation qualification`)
 Exécutée sur un runner GitHub avec un vrai démon Docker, données fictives uniquement : installation de démonstration isolée ; mise à jour puis retour

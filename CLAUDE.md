@@ -278,3 +278,9 @@ Tailwind/UI framework) built on MK Design System v2.0 tokens.
 - **Uptime Kuma** is multi-instance (`UPTIME_KUMA_*`, `UPTIME_KUMA_2..4_*`), each with a vantage point (`internal` / `independent`); never merge probes from different vantage points.
 - **Administration** (`routes/administration.ts`, `engines/protection.ts`, `engines/permissions.ts`): every interrupting action goes through `runAction`, which refuses protected resources (mandatory ones are computed, never stored, never removable). Dedicated permissions `logs.view` and `proxmox.actions`; Proxmox actions are off until an administrator enables them. No delete/purge/terminal exists and none must be added.
 - Recette: `scripts/recette/b305-extended.mjs` (synthetic infra, scenarios incl. `probe-conflict`, `independent-lost`; `RECETTE_INFRA=large`). Administration actions in recette run only on synthetic resources.
+
+## Stabilisation int.2 (2026-12-20)
+- **Reconnaissance de soi** : `engines/selfIdentity.ts` (signaux indépendants) + `engines/protection.ts` ; `unknown`/`no_inventory` ⇒ refus prudent des arrêts/redémarrages ; l'agent Docker refuse aussi (`agent/src/server.ts`). Voir `docs/PROTECTION-DE-SQUALE.md`. Ne jamais coder en dur un nom de conteneur.
+- **Instantané unique** : `monitoring.ts` ne laisse jamais une observation ancienne remplacer une plus récente (`refreshSeq`) ; le banc de recette installe UN monde (`installSnapshot`) et attend `ensureScenario`.
+- **Capacité** : `engines/capacityMath.ts` (pur) + `engines/capacity.ts` ; jamais de prévision sans historique minimum, toujours une fourchette et une confiance. `docs/CAPACITE.md`.
+- **Mise à jour** : `scripts/preflight.sh` (lecture seule), `scripts/bootstrap-update.sh` (depuis une bêta dont `update.sh` ignore `--rev`), `scripts/qualify/update-from-beta2.sh`. Les migrations 001–019 sont figées dans `tests/fixtures/beta2-migrations` : ne jamais les modifier.
