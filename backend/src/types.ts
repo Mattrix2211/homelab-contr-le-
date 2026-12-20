@@ -92,4 +92,16 @@ export interface ContainerInfo {
   stack?: string;
   networks?: string[];
   volumes?: string[];
+  /** value of the com.squale.role label (Squale's own services) — set by the agent */
+  squaleRole?: string;
+  /** true on the agent's own container */
+  self?: boolean;
+  /** why interrupting actions are not offered on this container (computed by the backend, never by the browser) */
+  guard?: ContainerGuard;
+}
+export interface ContainerGuard {
+  /** protected: this very container is protected; blocked: every interrupting action is refused for now (identity or inventory unknown) */
+  kind: "protected" | "blocked";
+  reason: string;
+  mandatory: boolean;
 }

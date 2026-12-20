@@ -7,7 +7,7 @@ import { db } from "../db/client.js";
 import { requireRole } from "../middleware/auth.js";
 import { requireFullTech } from "../engines/authz.js";
 import { PERMISSIONS, isPermissionKey, permissionsOf, proxmoxActionsEnabled, setPermission, setSetting } from "../engines/permissions.js";
-import { addCustomProtection, allProtections, removeCustomProtection } from "../engines/protection.js";
+import { addCustomProtection, allProtections, identityView, removeCustomProtection } from "../engines/protection.js";
 import { listNodes } from "../engines/infra.js";
 import { getSnapshot } from "../engines/monitoring.js";
 
@@ -23,7 +23,7 @@ administrationRouter.get("/me", (req, res) => {
 
 // Protected resources, read-only, for any full-technical account (so action buttons can explain why they are disabled).
 administrationRouter.get("/protections", requireFullTech, (_req, res) => {
-  res.json({ protections: allProtections() });
+  res.json({ protections: allProtections(), identity: identityView() });
 });
 
 administrationRouter.get("/overview", requireRole("admin"), (_req, res) => {
@@ -35,7 +35,7 @@ administrationRouter.get("/overview", requireRole("admin"), (_req, res) => {
   const voluntary = listNodes().filter((n) => n.expected === "stopped").map((n) => ({ id: n.id, name: n.name, kind: n.kind }));
   res.json({
     permissions: Object.entries(PERMISSIONS).map(([key, v]) => ({ key, label: v.label, defaults: v.defaults })),
-    users, protections: allProtections(), maintenance, voluntary,
+    users, protections: allProtections(), identity: identityView(), maintenance, voluntary,
     settings: { proxmoxActionsEnabled: proxmoxActionsEnabled() },
     containers: snap.containers.map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)),
   });

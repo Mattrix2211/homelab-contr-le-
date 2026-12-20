@@ -8,7 +8,9 @@ import http from "node:http";
 import { env } from "../../backend/src/config/env.js";
 import { runMigrations, db } from "../../backend/src/db/client.js";
 import { seedAdmin } from "../../backend/src/db/seed.js";
-import { getSnapshot, raiseAlert, setAlertListener } from "../../backend/src/engines/monitoring.js";
+import { getSnapshot, installSnapshot, raiseAlert, setAlertListener, setRefreshOverride, staleDiscardCount, type Snapshot } from "../../backend/src/engines/monitoring.js";
+import { containerGuards } from "../../backend/src/engines/protection.js";
+import { identityView } from "../../backend/src/engines/protection.js";
 import { createSnapshotBroadcaster } from "../../backend/src/ws/index.js";
 import { ensureDefaultHousehold } from "../../backend/src/engines/households.js";
 import { applyAllIntegrationSettings } from "../../backend/src/integrations/settings.js";
@@ -17,13 +19,23 @@ import { eventsRepo } from "../../backend/src/db/repo.js";
 import { runDiscovery } from "../../backend/src/routes/infra.js";
 import { kumaMetrics } from "./synthetic-infra.js";
 import { incidentsTick } from "../../backend/src/engines/incidents.js";
-import { agentReply, buildWorld, largeContainers, largeSeed, promSeries, proxmoxReply, seedNodes, SCENARIOS, type Scenario, type World } from "./synthetic-infra.js";
+import { agentReply, buildWorld, digest, expectationFor, largeContainers, largeSeed, promSeries, proxmoxReply, seedNodes, SCENARIOS, type Scenario, type World } from "./synthetic-infra.js";
 
 const empty = process.env.RECETTE_INFRA === "empty", large = process.env.RECETTE_INFRA === "large";
 const build = (sc: Scenario): World => { const w = buildWorld(sc); if (large && w.agent === "ok") w.containers.push(...largeContainers(sc)); if (large) for (let i = 1; i <= 6; i++) w.hosts.push({ id: `lxc-x${i}`, name: `Machine 0${i}`, role: "Hôte applicatif", ip: `192.0.2.${100 + i}`, kind: "standalone", status: w.agent === "ok" ? "online" : "unknown", state: w.agent === "ok" ? "operational" : "unavailable", confirmed: w.agent === "ok", timestamps: { collectedAt: new Date().toISOString(), lastSuccessAt: new Date().toISOString(), lastSampleAt: new Date().toISOString(), lastChangeAt: new Date().toISOString(), lastConfirmedUpAt: new Date().toISOString() }, ...(w.agent === "ok" ? { cpuPercent: 20 + i * 5, ramPercent: 40 + i * 6, uptimeSeconds: 900_000 } : {}) }); return w; };
 let scenario: Scenario = "functional"; let world: World = build(scenario);
 runMigrations(); applyAllIntegrationSettings(); seedAdmin(); ensureDefaultHousehold();
-const snap: any = getSnapshot();
+process.env.SQUALE_IN_CONTAINER = "true";   // the synthetic Squale runs "in a container": the conservative protection mode is exercised for real
+// ONE staged snapshot, installed as THE snapshot (getSnapshot() returns it), and refreshSnapshot() — which routes call after an action — is pointed at it.
+// Previously the harness mutated the object it had read at boot while a route-triggered refreshSnapshot() REPLACED that object with live-integration data
+// (19/20 services, 5/5 machines, NAS online instead of the staged 12/12, 4/4, deliberate stop): same variable name, two diverging objects.
+let applySeq = 0; let appliedAt = "";
+const stage = (): Snapshot => {
+  const containers = empty ? [] : world.containers; const g = containerGuards({ containers });
+  const s: Snapshot = { hosts: empty ? [] : world.hosts, services: empty ? [] : world.services, containers: containers.map((c: any) => (g.has(c.name) ? { ...c, guard: g.get(c.name) } : c)), generatedAt: new Date().toISOString() };
+  installSnapshot(s); applySeq++; appliedAt = s.generatedAt; return s;
+};
+setRefreshOverride(() => getSnapshot());
 
 const hits: Record<string, number> = { proxmox: 0, agent: 0, prometheus: 0 };
 const serve = (port: number, name: string, h: (path: string, q: URLSearchParams) => { code: number; body: unknown }) => http.createServer((req, res) => {
@@ -55,12 +67,12 @@ function seedTopology() {
 
 function apply(sc: Scenario) {
   scenario = sc; world = build(sc);
-  if (empty) { Object.assign(snap, { hosts: [], services: [], containers: [], generatedAt: new Date().toISOString() }); return; }
-  Object.assign(snap, { hosts: world.hosts, services: world.services, containers: world.containers, generatedAt: new Date().toISOString() });
+  if (empty) { stage(); return; }
+  stage();
   db.prepare("UPDATE infra_nodes SET expected = ? WHERE id = 'nas'").run(sc === "nas-down" ? "running" : "stopped");
   db.prepare("UPDATE events SET active = 0, resolved_at = datetime('now') WHERE category = 'alert' AND active = 1").run();
   for (const a of world.alerts) raiseAlert(a.source, a.severity, a.message);
-  void incidentsTick(snap);
+  void incidentsTick(getSnapshot());
 }
 setAlertListener(() => {});
 if (!empty) {
@@ -70,17 +82,23 @@ if (!empty) {
   for (const [c, s, src, m, hAgo] of hist) { eventsRepo.record({ category: c, severity: s, source: src, message: m, metadata: null } as any); db.prepare("UPDATE events SET created_at = ? WHERE message = ?").run(new Date(Date.now() - hAgo * 3_600_000).toISOString().replace("T", " ").slice(0, 19), m); }
 }
 apply("functional");
-const refresh = () => { Object.assign(snap, { hosts: world.hosts, services: world.services, containers: world.containers, generatedAt: new Date().toISOString() }); return snap; };
 const app = createApp(); const server = http.createServer(app); const bc = createSnapshotBroadcaster(server);
-setInterval(() => { if (!empty) { world = build(scenario); void incidentsTick(refresh()); } bc.broadcast(empty ? snap : refresh()); }, 10_000);
+setInterval(() => { if (!empty) world = build(scenario); const s = stage(); if (!empty) void incidentsTick(s); bc.broadcast(s); }, 10_000);
 server.on("listening", async () => {
   if (!empty) await runDiscovery().then((r) => console.log("[recette] discovery", JSON.stringify(r))).catch((e) => console.log("[recette] discovery failed", e?.message));
-  setTimeout(() => bc.broadcast(snap), 500);
+  setTimeout(() => bc.broadcast(getSnapshot()), 500);
 });
 http.createServer((req, res) => {
+  if (req.url === "/state") {
+    // Ground truth of the bench: what is staged, what the app serves right now, and whether they are the same thing.
+    const served = getSnapshot(); const ex = expectationFor(scenario);
+    const body = { scenario, applySeq, appliedAt, servedGeneratedAt: served.generatedAt, staged: digest(world), served: digest(served), consistent: JSON.stringify(digest(world)) === JSON.stringify(digest(served)), expectation: ex,
+      identity: identityView().status, staleDiscarded: staleDiscardCount(), servedAgeMs: Date.now() - Date.parse(served.generatedAt) };
+    res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(body));
+  }
   if (req.url === "/stats") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(hits)); }
   const m = (req.url ?? "").match(/^\/scenario\/([a-z-]+)$/); const sc = m?.[1] as Scenario | undefined;
   if (!sc || !SCENARIOS.includes(sc)) { res.writeHead(404); return res.end("unknown scenario"); }
-  apply(sc); bc.broadcast(snap); res.end(`ok ${sc}\n`);
+  apply(sc); bc.broadcast(getSnapshot()); res.end(`ok ${sc}\n`);
 }).listen(4090, "127.0.0.1");
 server.listen(env.port, () => console.log(`[recette] synthetic infra backend on :${env.port} (${empty ? "empty" : "realistic"}, control :4090)`));

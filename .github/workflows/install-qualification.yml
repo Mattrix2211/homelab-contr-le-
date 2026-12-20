@@ -115,6 +115,12 @@ jobs:
           if [ -n "$B" ]; then if api POST "/containers/$B/actions" '{"action":"stop"}' >/dev/null; then echo "protected backend was acted on"; exit 1; fi; fi
           docker ps --format '{{.Names}}' | grep -q mdci-agent-backend-1   # backend still running
 
+      - name: "Stage 6 - Squale protects itself (agent protocol + real installs: standard, custom host name, no labels)"
+        run: |
+          (cd agent && npm ci && npm run build)
+          node scripts/qualify/protection-agent-real.mjs
+          bash scripts/qualify/protection-docker.sh
+
       - name: Logs
         if: always()
         run: |

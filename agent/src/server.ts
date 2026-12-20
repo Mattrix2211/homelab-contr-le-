@@ -18,7 +18,17 @@ export type Action = (typeof ACTIONS)[number];
 export interface Resolved {
   id: string;
   name: string;
+  /** engine labels of the container (used only to recognise Squale's own containers) */
+  labels?: Record<string, string>;
 }
+/** What the agent knows about its own container; null = it could not be determined right now. */
+export interface SelfInfo {
+  ids: string[];
+  project?: string;
+}
+/** Label set on Squale's own services by the shipped Compose file: such a container is never interrupted through the agent. */
+export const ROLE_LABEL = "com.squale.role";
+export const PROJECT_LABEL = "com.docker.compose.project";
 export interface Ops {
   list(): Promise<unknown[]>;
   resolve(ref: string): Promise<Resolved | null>;
@@ -39,10 +49,22 @@ export interface AgentConfig {
   protectedNames: string[];
   maxSkewMs?: number;
   opTimeoutMs?: number;
+  /**
+   * Own identity (container id(s) + Compose project). When given, the agent also refuses to interrupt: itself (by id, whatever its name),
+   * any container carrying the Squale role label, and every container of its own Compose project; and when it cannot establish its own
+   * identity it refuses every interrupting action (conservative) while start/unpause stay possible.
+   */
+  self?: () => Promise<SelfInfo | null>;
 }
+export const INTERRUPTING_ACTIONS = new Set<string>(["stop", "restart", "pause"]);
 
 const REF = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/;
 const IMAGE_REF = /^[a-zA-Z0-9][a-zA-Z0-9_.:/@-]{0,255}$/;
+
+/** container ids are compared by prefix in either direction (12-char short ids vs 64-char full ids) */
+export function matchesId(ids: string[], id: string): boolean {
+  return !!id && ids.some((x) => !!x && (x.startsWith(id) || id.startsWith(x)));
+}
 
 function glob(pattern: string, value: string): boolean {
   const re = new RegExp("^" + pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$", "i");
@@ -93,7 +115,10 @@ export function createAgentServer(ops: Ops, cfg: AgentConfig): http.Server {
     if (denied) return { status: denied === "replay" ? 409 : 401, json: { error: denied } };
 
     if (method === "GET" && url.pathname === "/v1/containers") {
-      return { status: 200, json: { containers: await withTimeout(ops.list()) } };
+      const listed = (await withTimeout(ops.list())) as any[];
+      const me = cfg.self ? await withTimeout(cfg.self()).catch(() => null) : null;
+      // `self` lets the backend recognise the agent's own container whatever the hostname / metadata situation is
+      return { status: 200, json: { containers: me ? listed.map((c) => (matchesId(me.ids, String(c?.id ?? "")) ? { ...c, self: true } : c)) : listed } };
     }
 
     let m = url.pathname.match(/^\/v1\/containers\/([^/]+)\/logs$/);
@@ -120,6 +145,12 @@ export function createAgentServer(ops: Ops, cfg: AgentConfig): http.Server {
       const target = await ops.resolve(m[1]);
       if (!target) return { status: 404, json: { error: "not_found" } };
       if (cfg.protectedNames.some((p) => glob(p, target.name))) return { status: 403, json: { error: "target_protected" } };
+      if (INTERRUPTING_ACTIONS.has(action) && cfg.self) {
+        const me = await withTimeout(cfg.self()).catch(() => null);
+        if (!me) return { status: 403, json: { error: "identity_unknown" } };
+        const project = target.labels?.[PROJECT_LABEL];
+        if (matchesId(me.ids, target.id) || target.labels?.[ROLE_LABEL] || (me.project && project === me.project)) return { status: 403, json: { error: "target_protected" } };
+      }
       if (!cfg.allowedNames.some((p) => glob(p, target.name))) return { status: 403, json: { error: "target_not_allowed" } };
       await withTimeout(ops.action(target.id, action as Action));
       return { status: 200, json: { ok: true } };

@@ -2,8 +2,7 @@ import type { ContainerInfo } from "../api/types";
 import { formatMb, formatPercent, formatUptime } from "../lib/format";
 import { StatusBadge } from "./StatusBadge";
 import { ActionButton } from "./ActionButton";
-import { useContainerAction, useProtections } from "../api/hooks";
-import { useAuth } from "../store/auth";
+import { useContainerAction } from "../api/hooks";
 
 export function ContainerRow({
   container,
@@ -15,9 +14,8 @@ export function ContainerRow({
   hasUpdate?: boolean;
 }) {
   const mutation = useContainerAction();
-  const { user } = useAuth();
-  const { data: prot } = useProtections(user?.techScope !== "restricted");
-  const guard = prot?.protections.find((p) => p.kind === "container" && p.ref.toLowerCase() === container.name.toLowerCase());
+  // The server decides (snapshot.guard): protected resource, or conservative mode while Squale cannot tell what it is. Never decided in the browser.
+  const guard = container.guard;
   const running = container.state === "running";
 
   return (
@@ -31,6 +29,7 @@ export function ContainerRow({
           </span>
         )}
         <div className="row__secondary mono">{container.image}</div>
+        {guard && <div className="row__secondary" data-testid="guard-reason">{guard.kind === "protected" ? guard.reason : "Arrêt et redémarrage indisponibles : Squale n’est pas encore sûr de ne pas s’interrompre lui-même (voir Administration › Protections)."}</div>}
       </div>
       <div style={{ width: 110 }}>
         <StatusBadge status={container.status} />
@@ -45,9 +44,10 @@ export function ContainerRow({
         {formatUptime(container.uptimeSeconds)}
       </div>
       <div style={{ display: "flex", gap: 6 }}>
-        {guard ? (
-          <span className="status-badge status-badge--neutral" title={guard.reason}><span className="status-badge__dot" />Protégé</span>
-        ) : running ? (
+        {guard && (
+          <span className="status-badge status-badge--neutral" title={guard.reason} aria-label={`${guard.kind === "protected" ? "Protégé" : "Arrêt non proposé"} : ${guard.reason}`}><span className="status-badge__dot" />{guard.kind === "protected" ? "Protégé" : "Arrêt non proposé"}</span>
+        )}
+        {running ? (guard ? null : (
           <>
             <ActionButton
               label="Redémarrer"
@@ -62,7 +62,7 @@ export function ContainerRow({
               onRun={() => mutation.mutateAsync({ id: container.id, action: "stop" })}
             />
           </>
-        ) : (
+        )) : (
           <ActionButton
             label="Démarrer"
             level={1}

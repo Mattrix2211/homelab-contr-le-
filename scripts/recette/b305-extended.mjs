@@ -5,7 +5,7 @@
 //   node scripts/recette/b305-extended.mjs --out DIR
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { ADMIN, BASE, api, login, ensureUser, launch, context, settle, hideNav, overflowPx } from "./lib-recette.mjs";
+import { ADMIN, BASE, api, login, ensureUser, launch, context, settle, hideNav, overflowPx, ensureScenario } from "./lib-recette.mjs";
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const OUT = resolve(arg("--out", "recette-out/b305-ext")); const SC = join(OUT, "scenes");
 const report = { checks: [], overflow: [], missing: [] };
@@ -13,7 +13,7 @@ const check = (name, ok, detail = "") => { report.checks.push({ name, ok: !!ok, 
 const step = async (label, fn) => { try { await fn(); } catch (e) { report.missing.push({ what: label, why: String(e.message).split("\n")[0] }); console.log("MISSING", label, String(e.message).split("\n")[0]); } };
 const shot = async (page, group, name, full = false) => { mkdirSync(join(SC, group), { recursive: true }); if (full) await hideNav(page); await page.screenshot({ path: join(SC, group, `${name}.png`), fullPage: full }); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const scenario = async (name, wait = 1500) => { const r = await fetch(`http://127.0.0.1:4090/scenario/${name}`); if (!r.ok) throw new Error(`scenario ${name} ${r.status}`); await sleep(wait); };
+const scenario = async (name) => { const r = await ensureScenario(name, admin); report.scenarios = [...(report.scenarios ?? []), { name, waitedMs: r.waitedMs, applied: r.state.applySeq, staged: r.state.staged, served: r.state.served }]; };
 const WIDTHS = [["bureau", 1440, 900], ["tablette", 768, 1024], ["telephone", 390, 844]];
 const admin = await login(ADMIN);
 const mk = async (email, name, role, techScope, grants = [], alertsView = false) => {
@@ -107,7 +107,9 @@ await step("administration: confirmation d’arrêt d’un conteneur ordinaire",
   const mealie = (await J(admin, "/containers")).json.containers.find((x) => x.name === "mealie");
   const st = await api("POST", `/containers/${mealie.id}/actions`, { action: "stop" }, admin), su = await api("POST", `/containers/${mealie.id}/actions`, { action: "start" }, admin);
   check("Conteneur synthétique jetable : arrêt puis démarrage acceptés et audités", st.status === 200 && su.status === 200, `${st.status}/${su.status}`);
-  await sleep(13_000);   // an accepted action makes the backend re-read its sources (refreshSnapshot): let the synthetic world take over again before any capture
+  // an accepted action makes the backend call refreshSnapshot(): the bench must STILL serve the staged world (no live data may replace it)
+  { const st = await (await fetch("http://127.0.0.1:4090/state")).json(); check("Une action acceptée ne remplace pas le monde synthétique par des données réelles", st.scenario === "functional" && st.consistent, JSON.stringify(st.served)); }
+  await ensureScenario("functional", admin, { checkIncidents: false });
   const ch = (await J(admin, "/administration/changes")).json.changes ?? [];
   check("Historique des changements : actions et refus tracés", ch.some((c) => c.action === "container.stop" && c.result === "success") && ch.some((c) => c.result === "denied"), `${ch.length} lignes`);
 }

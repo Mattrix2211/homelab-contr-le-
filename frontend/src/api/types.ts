@@ -52,6 +52,8 @@ export interface ContainerInfo {
   stack?: string;
   networks?: string[];
   volumes?: string[];
+  /** set by the server when interrupting actions must not be offered (protected resource, or Squale cannot tell what it is yet) */
+  guard?: { kind: "protected" | "blocked"; reason: string; mandatory: boolean };
 }
 
 export interface EventRow {
@@ -376,7 +378,9 @@ export interface AvailabilityReport { days: number; since: string; recordedSince
 export type PermissionKey = "logs.view" | "proxmox.actions";
 export interface AdminMe { permissions: Record<PermissionKey, boolean>; proxmoxActionsEnabled: boolean }
 export interface Protection { id: string; kind: "container" | "guest"; ref: string; label: string; reason: string; mandatory: boolean }
+export interface SelfIdentityView { status: "identified" | "stack" | "unknown" | "no_inventory" | "not_containerised"; label: string; signals: string[]; protectedNames: string[]; stacks: string[]; advice: string | null; hostGuestKnown: boolean }
 export interface AdminOverview {
+  identity?: SelfIdentityView;
   permissions: { key: PermissionKey; label: string; defaults: Record<string, boolean> }[];
   users: { id: string; name: string; role: "viewer" | "operator" | "admin"; permissions: Record<PermissionKey, boolean> }[];
   protections: Protection[];

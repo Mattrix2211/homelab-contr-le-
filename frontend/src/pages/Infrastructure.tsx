@@ -50,7 +50,7 @@ export function Infrastructure() {
   const [showInactive, setShowInactive] = useState(false);
   const nodes = useMemo(() => all.filter((n) => n.review === "accepted" || (showInactive && (n.review === "hidden" || n.review === "archived")) || n.review === "proposed"), [all, showInactive]);
   const byId = useMemo(() => new Map(all.map((n) => [n.id, n])), [all]);
-  const visible = useMemo(() => matchingIds(nodes, q, onlyProblems), [nodes, q, onlyProblems]);
+  const visible = useMemo(() => (view === "graph" ? undefined : matchingIds(nodes, q, onlyProblems)), [nodes, q, onlyProblems, view]);
   const open = openId ? byId.get(openId) : undefined;
   const children = open ? all.filter((n) => n.parentId === open.id && n.review === "accepted") : [];
   const canGuests = canManage && open?.kind === "proxmox";
@@ -82,8 +82,9 @@ export function Infrastructure() {
 
       {all.length > 0 && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
-          <input type="search" aria-label="Rechercher une ressource" placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...inputStyle, flex: "1 1 180px", minWidth: 0 }} />
-          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} />Problèmes seulement{problems > 0 ? ` (${problems})` : ""}</label>
+          {/* The graph brings its own search ("Centrer sur…") and state filters: showing these two as well would duplicate them. */}
+          {view !== "graph" && <><input type="search" aria-label="Rechercher une ressource" placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...inputStyle, flex: "1 1 180px", minWidth: 0 }} />
+          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} />Problèmes seulement{problems > 0 ? ` (${problems})` : ""}</label></>}
           {canManage && hiddenCount > 0 && <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Masquées ({hiddenCount})</label>}
           {canManage && <><button className="btn btn--sm" onClick={runDiscover} disabled={discover.isPending}>Découvrir</button><button className="btn btn--sm" onClick={() => setAdding(true)}>Ajouter</button></>}
         </div>

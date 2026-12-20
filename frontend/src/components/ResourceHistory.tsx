@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useInfraSeries } from "../api/hooks";
-import { SeriesChart } from "./SeriesChart";
+import { SeriesCard } from "./SeriesChart";
 import { EmptyState } from "./EmptyState";
-import { PERIODS, PERIOD_LABEL, ageText, formatUnit, type Period } from "../lib/series";
+import { PERIODS, PERIOD_LABEL, type Period } from "../lib/series";
 
 /** History of one resource, from Prometheus through the server (one shared, cached call per metric and period). Full-tech accounts only. */
 export function ResourceHistory({ nodeId, name }: { nodeId: string; name: string }) {
@@ -25,19 +25,7 @@ export function ResourceHistory({ nodeId, name }: { nodeId: string; name: string
         : (
           <div className="schart-grid">
             {data.series.filter((s) => s.points.length > 0).map((s) => (
-              <div className="schart-card" key={s.key}>
-                <div className="schart-card__head">
-                  <span className="schart-card__title">{s.label}</span>
-                  <span className="mono schart-card__val">{formatUnit(s.stats?.last, s.unit)}</span>
-                </div>
-                <div className="text-tertiary" style={{ fontSize: 11.5 }}>
-                  min {formatUnit(s.stats?.min, s.unit)} · moy. {formatUnit(s.stats?.avg, s.unit)} · max {formatUnit(s.stats?.max, s.unit)}
-                </div>
-                <SeriesChart label={s.label} unit={s.unit} points={s.points} compare={s.compare} period={period} stale={s.stale} />
-                <div className={s.stale ? "schart-card__age schart-card__age--stale" : "text-tertiary schart-card__age"}>
-                  {s.stale ? `Données anciennes : dernière mesure ${ageText(s.ageSeconds)}` : `Dernière mesure ${ageText(s.ageSeconds)}`}
-                </div>
-              </div>
+              <SeriesCard key={s.key} s={s} period={period} />
             ))}
             {data.series.some((s) => s.points.length === 0) && <div className="ds-note">Sans donnée sur la période : {data.series.filter((s) => s.points.length === 0).map((s) => s.label.toLowerCase()).join(", ")}.</div>}
           </div>

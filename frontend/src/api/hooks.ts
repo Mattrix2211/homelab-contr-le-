@@ -42,10 +42,16 @@ import type {
   AnomalyInfo,
 } from "./types";
 
+/** A response that took longer than a newer WebSocket push must not put an OLDER observation back: keep whichever is more recent. */
+export function newest<T extends { generatedAt?: string }>(cur: T | undefined, next: T): T {
+  return cur?.generatedAt && next.generatedAt && Date.parse(cur.generatedAt) > Date.parse(next.generatedAt) ? cur : next;
+}
+
 export function useHosts() {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: ["hosts"],
-    queryFn: () => api.get<{ hosts: HostStatus[]; generatedAt: string }>("/hosts"),
+    queryFn: async () => newest(qc.getQueryData<{ hosts: HostStatus[]; generatedAt: string }>(["hosts"]), await api.get<{ hosts: HostStatus[]; generatedAt: string }>("/hosts")),
     refetchInterval: 15_000,
   });
 }
@@ -60,17 +66,19 @@ export function useHost(id: string | undefined) {
 }
 
 export function useServices() {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: ["services"],
-    queryFn: () => api.get<{ services: ServiceStatus[]; generatedAt: string }>("/services"),
+    queryFn: async () => newest(qc.getQueryData<{ services: ServiceStatus[]; generatedAt: string }>(["services"]), await api.get<{ services: ServiceStatus[]; generatedAt: string }>("/services")),
     refetchInterval: 15_000,
   });
 }
 
 export function useContainers() {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: ["containers"],
-    queryFn: () => api.get<{ containers: ContainerInfo[]; generatedAt: string }>("/containers"),
+    queryFn: async () => newest(qc.getQueryData<{ containers: ContainerInfo[]; generatedAt: string }>(["containers"]), await api.get<{ containers: ContainerInfo[]; generatedAt: string }>("/containers")),
     refetchInterval: 15_000,
   });
 }
@@ -683,9 +691,9 @@ export function useLiveSnapshot() {
         try {
           const msg = JSON.parse(event.data);
           if (msg.type === "snapshot") {
-            qc.setQueryData(["hosts"], { hosts: msg.data.hosts, generatedAt: msg.data.generatedAt });
-            qc.setQueryData(["services"], { services: msg.data.services, generatedAt: msg.data.generatedAt });
-            qc.setQueryData(["containers"], { containers: msg.data.containers, generatedAt: msg.data.generatedAt });
+            qc.setQueryData(["hosts"], (cur: any) => newest(cur, { hosts: msg.data.hosts, generatedAt: msg.data.generatedAt }));
+            qc.setQueryData(["services"], (cur: any) => newest(cur, { services: msg.data.services, generatedAt: msg.data.generatedAt }));
+            qc.setQueryData(["containers"], (cur: any) => newest(cur, { containers: msg.data.containers, generatedAt: msg.data.generatedAt }));
           }
         } catch {
           // ignore malformed frames

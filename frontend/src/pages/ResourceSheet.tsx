@@ -10,7 +10,8 @@ import { ErrorState } from "../components/ErrorState";
 import { SkeletonGrid } from "../components/Skeleton";
 import { InfraNodeActions } from "../components/InfraNodeActions";
 import { ResourceHistory } from "../components/ResourceHistory";
-import { SeriesChart } from "../components/SeriesChart";
+import { SeriesCard } from "../components/SeriesChart";
+import { ageText } from "../lib/series";
 import { ContainerDeep, DockerHostDeep, ProxmoxDeep } from "../components/ResourceDeep";
 import { Card, Gauge, Kpi, KpiGrid, Segmented } from "../ds";
 import { formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
@@ -101,6 +102,7 @@ export function ResourceSheet() {
               </div>
             )}
             {live.stateReason && <div className="ds-note" role="status">{live.stateReason}</div>}
+            {live.cpuPercent === undefined && live.ramPercent === undefined && canFull && accepted && <MissingLive nodeId={node.id} state={live.state ?? "unknown"} reason={live.stateReason} />}
           </Card>
           <Card title="Identité">
             <div className="rsheet__facts">
@@ -188,6 +190,16 @@ export function ResourceSheet() {
   );
 }
 
+/** Live figures absent while the history is still readable: say why they are absent and where the last known values are (never a silent dash). */
+function MissingLive({ nodeId, state, reason }: { nodeId: string; state: string; reason?: string }) {
+  const { data } = useInfraSeries(nodeId, "24h", false, true);
+  const withData = (data?.available ? data.series : []).filter((x) => x.points.length > 1);
+  if (withData.length === 0) return null;
+  const age = Math.min(...withData.map((x) => x.ageSeconds ?? Infinity));
+  const why = state === "stopped" ? "la ressource est arrêtée volontairement" : state === "stale" ? "la dernière mesure est trop ancienne pour être présentée comme actuelle" : state === "unavailable" ? "la source de mesure ne répond pas actuellement" : state === "maintenance" ? "la ressource est en maintenance" : state === "down" ? "la ressource ne répond plus" : "aucune mesure instantanée n’est remontée";
+  return <div className="ds-note" role="status" data-testid="missing-live">Valeurs instantanées absentes : {why}{reason ? "" : "."} L’historique reste consultable{Number.isFinite(age) ? ` (dernière mesure enregistrée ${ageText(age)})` : ""} dans l’onglet Performances.</div>;
+}
+
 /** The last 24 h at a glance (the two first measured series); the Performances tab has every period, comparison and the rest. Nothing is drawn without a measure. */
 function OverviewTrend({ nodeId, onMore }: { nodeId: string; onMore: () => void }) {
   const { data } = useInfraSeries(nodeId, "24h", false, true);
@@ -195,7 +207,7 @@ function OverviewTrend({ nodeId, onMore }: { nodeId: string; onMore: () => void 
   if (shown.length === 0) return null;
   return (
     <Card title="Dernières 24 h" className="rsheet__wide" actions={<button className="btn btn--sm btn--ghost" onClick={onMore}>Toutes les périodes</button>}>
-      <div className="rsheet__trend">{shown.map((x) => <SeriesChart key={x.key} label={x.label} unit={x.unit} points={x.points} period="24h" stale={x.stale} />)}</div>
+      <div className="rsheet__trend">{shown.map((x) => <SeriesCard key={x.key} s={x} period="24h" withStats={false} />)}</div>
     </Card>
   );
 }

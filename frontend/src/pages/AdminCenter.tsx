@@ -95,6 +95,12 @@ function ProtectionsSection() {
   );
   return (
     <>
+      {ov.data?.identity && (
+        <Card title="Reconnaissance de Squale" actions={<InfoButton title="Reconnaissance de Squale">Squale se reconnaît par plusieurs indices indépendants : l’identifiant de son propre conteneur, l’étiquette com.squale.role posée par le fichier Compose, la pile à laquelle appartient l’agent Docker. Si aucun ne suffit, il refuse par précaution tout arrêt ou redémarrage de conteneur.</InfoButton>}>
+          <div className="row"><span className="row__primary" data-testid="identity-status">{ov.data.identity.label}{ov.data.identity.signals.length > 0 && <div className="row__secondary">Indices : {ov.data.identity.signals.join(" · ")}</div>}{ov.data.identity.advice && <div className="row__secondary">{ov.data.identity.advice}</div>}</span>
+            <span className={`status-badge status-badge--${ov.data.identity.status === "identified" || ov.data.identity.status === "not_containerised" ? "online" : ov.data.identity.status === "stack" ? "warning" : "offline"}`}><span className="status-badge__dot" />{ov.data.identity.status === "identified" ? "Certaine" : ov.data.identity.status === "stack" ? "Partielle" : ov.data.identity.status === "not_containerised" ? "Sans objet" : "Précaution"}</span></div>
+        </Card>
+      )}
       <Card title="Protections obligatoires" actions={<InfoButton title="Protections obligatoires">Squale, son agent Docker, le proxy et le DNS nécessaires, la machine qui héberge Docker et leurs dépendances indispensables ne peuvent jamais être arrêtés depuis Squale. Elles sont calculées et ne peuvent pas être retirées ici.</InfoButton>}>
         {mandatory.length === 0 ? <div className="ds-note">Aucune ressource obligatoire n’a été identifiée : vérifiez que l’agent Docker et la topologie sont à jour.</div> : <div className="row-list">{mandatory.map(row)}</div>}
       </Card>

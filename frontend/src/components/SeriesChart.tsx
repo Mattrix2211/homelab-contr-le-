@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
-import { formatUnit, nearestIndex, xLabel, yRange, type Period, type Point, type Unit } from "../lib/series";
+import { PERIOD_LABEL, ageText, formatUnit, nearestIndex, xLabel, yRange, type Period, type Point, type Unit } from "../lib/series";
 
 const H = 150, PL = 8, PR = 8, PT = 10, PB = 22;
 
@@ -36,6 +36,25 @@ export function SeriesChart({ label, unit, points, compare, period, stale }: { l
         {cur && <g><line x1={geo.x(cur.t)} x2={geo.x(cur.t)} y1={PT} y2={H - PB} className="schart__cursor" /><circle cx={geo.x(cur.t)} cy={geo.y(cur.v)} r={4} className="schart__dot" /></g>}
       </svg>
       <div id={`${id}-r`} className="schart__read" aria-live="polite">{cur ? `${new Date(cur.t * 1000).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · ${formatUnit(cur.v, unit)}` : " "}</div>
+    </div>
+  );
+}
+
+const UNIT_TEXT: Record<Unit, string> = { percent: "en pourcentage", bytes: "en octets", bytesPerSec: "en octets par seconde", celsius: "en °C", load: "charge moyenne", cores: "en cœurs" };
+const PERIOD_TEXT: Record<Period, string> = { "1h": "la dernière heure", "6h": "les 6 dernières heures", "24h": "les 24 dernières heures", "7d": "les 7 derniers jours", "30d": "les 30 derniers jours" };
+export interface SeriesCardData { key: string; label: string; unit: Unit; points: Point[]; compare?: Point[]; stale?: boolean; ageSeconds?: number | null; stats?: { last?: number; min?: number; avg?: number; max?: number } | null }
+/** A chart that always says WHAT it shows (explicit title), in which unit, over which period, and how fresh the last sample is. */
+export function SeriesCard({ s, period, withStats = true }: { s: SeriesCardData; period: Period; withStats?: boolean }) {
+  return (
+    <div className="schart-card" role="group" aria-label={`${s.label}, ${UNIT_TEXT[s.unit]}, ${PERIOD_LABEL[period]}`}>
+      <div className="schart-card__head">
+        <span className="schart-card__title">{s.label}</span>
+        <span className="mono schart-card__val" title="Dernière valeur mesurée">{formatUnit(s.stats?.last ?? s.points[s.points.length - 1]?.v, s.unit)}</span>
+      </div>
+      <div className="text-tertiary" style={{ fontSize: 11.5 }}>{`${UNIT_TEXT[s.unit][0].toUpperCase()}${UNIT_TEXT[s.unit].slice(1)} · sur ${PERIOD_TEXT[period]}`}</div>
+      {withStats && s.stats && <div className="text-tertiary" style={{ fontSize: 11.5 }}>min {formatUnit(s.stats.min, s.unit)} · moy. {formatUnit(s.stats.avg, s.unit)} · max {formatUnit(s.stats.max, s.unit)}</div>}
+      <SeriesChart label={s.label} unit={s.unit} points={s.points} compare={s.compare} period={period} stale={s.stale} />
+      {s.ageSeconds != null && <div className={s.stale ? "schart-card__age schart-card__age--stale" : "text-tertiary schart-card__age"}>{s.stale ? `Données anciennes : dernière mesure ${ageText(s.ageSeconds)}` : `Dernière mesure ${ageText(s.ageSeconds)}`}</div>}
     </div>
   );
 }

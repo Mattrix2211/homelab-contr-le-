@@ -8,6 +8,9 @@ services:
       dockerfile: backend/Dockerfile
     image: squale-backend:local
     restart: unless-stopped
+    # Squale's own services carry this label: they are never offered for stop/restart, whatever the container or host name.
+    labels:
+      com.squale.role: core
     environment:
       NODE_ENV: production
       PORT: 4000
@@ -56,6 +59,10 @@ services:
       UPTIME_KUMA_2_LABEL: ${UPTIME_KUMA_2_LABEL:-Uptime Kuma 2}
       UPTIME_KUMA_2_VANTAGE: ${UPTIME_KUMA_2_VANTAGE:-independent}
       SQUALE_PROTECTED_CONTAINERS: ${SQUALE_PROTECTED_CONTAINERS:-}
+      # Optional overrides of Squale's self-recognition (see docs/PROTECTION-DE-SQUALE.md): own container, own Compose project, hosting LXC/VM.
+      SQUALE_SELF_CONTAINER: ${SQUALE_SELF_CONTAINER:-}
+      SQUALE_SELF_STACK: ${SQUALE_SELF_STACK:-}
+      SQUALE_HOST_GUEST: ${SQUALE_HOST_GUEST:-}
 
       ADGUARD_ENABLED: ${ADGUARD_ENABLED:-false}
       ADGUARD_URL: ${ADGUARD_URL:-}
@@ -111,6 +118,8 @@ services:
       context: ./agent
     image: squale-docker-agent:local
     restart: unless-stopped
+    labels:
+      com.squale.role: core
     environment:
       AGENT_KEY: ${AGENT_KEY:-}
       AGENT_ALLOWED_ACTIONS: ${AGENT_ALLOWED_ACTIONS:-start,stop,restart,pause,unpause}
@@ -129,6 +138,8 @@ services:
       context: ./frontend
     image: squale-frontend:local
     restart: unless-stopped
+    labels:
+      com.squale.role: core
     ports:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"
     depends_on:
@@ -149,6 +160,8 @@ services:
     image: caddy:2.8.4-alpine
     profiles: ["https"]
     restart: unless-stopped
+    labels:
+      com.squale.role: core
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"

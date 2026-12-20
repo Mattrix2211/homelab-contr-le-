@@ -1,3 +1,4 @@
+import { protectionFor } from "../engines/protection.js";
 import { Router } from "express";
 import { z } from "zod";
 import { backupsRepo, quickActionsRepo } from "../db/repo.js";
@@ -32,6 +33,8 @@ quickActionsRouter.post("/", requireRole("admin"), (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "invalid_input" });
   if (!ACTIONS[parsed.data.actionKey]) return res.status(400).json({ error: "unknown_action" });
   const { label, actionKey, target } = parsed.data;
+  const guard = protectionFor(actionKey, target);
+  if (guard) return res.status(409).json({ error: "protected_resource", protection: { label: guard.label, reason: guard.reason, mandatory: guard.mandatory } });
   const id = quickActionsRepo.add(label, actionKey, target, req.auth.user.id);
   res.status(201).json({ id });
 });

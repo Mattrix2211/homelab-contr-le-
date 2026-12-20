@@ -5,14 +5,14 @@
 // Output: <out>/scenes/<group>/<name>.png, <out>/overflow.json and <out>/b305-report.json (automatic checks).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { ADMIN, BASE, api, login, ensureUser, launch, context, settle, hideNav, overflowPx } from "./lib-recette.mjs";
+import { ADMIN, BASE, api, login, ensureUser, launch, context, settle, hideNav, overflowPx, ensureScenario } from "./lib-recette.mjs";
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const OUT = resolve(arg("--out", "recette-out/b305")); const SC = join(OUT, "scenes"); const EMPTY = arg("--mode", "") === "empty";
 const report = { checks: [], overflow: [], missing: [], scenarios: [] };
 const check = (name, ok, detail = "") => { report.checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? "PASS" : "FAIL"} ${name} ${detail}`); };
 const step = async (label, fn) => { try { await fn(); } catch (e) { report.missing.push({ what: label, why: String(e.message).split("\n")[0] }); console.log("MISSING", label, String(e.message).split("\n")[0]); } };
 const shot = async (page, group, name, full = false) => { mkdirSync(join(SC, group), { recursive: true }); if (full) await hideNav(page); await page.screenshot({ path: join(SC, group, `${name}.png`), fullPage: full }); };
-const scenario = async (name) => { const r = await fetch(`http://127.0.0.1:4090/scenario/${name}`); if (!r.ok) throw new Error(`scenario ${name} ${r.status}`); await new Promise((res) => setTimeout(res, 1500)); };
+const scenario = async (name) => { await ensureScenario(name, admin); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const WIDTHS = [["bureau", 1440, 900], ["tablette", 768, 1024], ["telephone", 390, 844]];
 

@@ -1,8 +1,8 @@
 // SYNTHETIC realistic Homelab for the B3-05 recette: volumes close to a real home lab (one hypervisor, one LXC running Docker with ~24 containers in
 // Compose stacks, a home-automation box, a gaming PC, a NAS that is voluntarily stopped). Every name and address is fictitious (192.0.2.0/24 is the
 // documentation range). Nothing here is a measurement. The data is served through the REAL routes and permission filtering by backend-synthetic-infra.ts.
-export type Scenario = "functional" | "degraded" | "hypervisor-outage" | "nas-down" | "stale" | "connection-errors" | "probe-conflict" | "independent-lost";
-export const SCENARIOS: Scenario[] = ["functional", "degraded", "hypervisor-outage", "nas-down", "stale", "connection-errors", "probe-conflict", "independent-lost"];
+export type Scenario = "functional" | "degraded" | "hypervisor-outage" | "nas-down" | "stale" | "connection-errors" | "probe-conflict" | "independent-lost" | "identity-unknown";
+export const SCENARIOS: Scenario[] = ["functional", "degraded", "hypervisor-outage", "nas-down", "stale", "connection-errors", "probe-conflict", "independent-lost", "identity-unknown"];
 
 const iso = (ago = 0) => new Date(Date.now() - ago).toISOString();
 const H = 3_600_000;
@@ -95,6 +95,11 @@ export function buildWorld(sc: Scenario): World {
       services.push({ id: `svc-${slug(svc)}`, name: svc, category: stack, hostId: "lxc-docker", status: "unknown", state: "unavailable", critical: ["Proxy inverse", "DNS filtrant", "Caméras", "Prometheus"].includes(svc), confirmed: false, timestamps: ts(3 * H), lastSeenAt: iso(3 * H), stateReason: pveDown ? "Hôte Docker injoignable (hyperviseur hors ligne)" : "Agent Docker injoignable" });
   }
   services.push({ id: "svc-ha", name: "Home Assistant", category: "home", hostId: "ha", status: stale ? "unknown" : conn ? "unknown" : "online", state: stale ? "stale" : conn ? "unavailable" : "operational", critical: true, confirmed: !stale && !conn, timestamps: ts(age), lastSeenAt: iso(age), uptimeSeconds: 900_000, ramMb: 710 });
+  // What the REAL agent reports for Squale's own services: the Compose role label and, on the agent's own container, `self`.
+  // Scenario "identity-unknown" removes those markers AND the stack (an old Compose file, custom host name): Squale must then refuse every interruption.
+  for (const c of containers) if (/^squale-(backend|frontend|agent)$/.test(c.name)) {
+    if (sc === "identity-unknown") delete c.stack; else { c.squaleRole = "core"; if (c.name === "squale-agent") c.self = true; }
+  }
   const alerts: World["alerts"] = [];
   if (sc === "degraded") alerts.push({ source: "svc-cameras", severity: "warning", message: "Caméras : santé Docker « unhealthy », CPU à 92 %" }, { source: "lxc-docker", severity: "warning", message: "Docker (LXC 100) : mémoire élevée (88 %)" }, { source: "ct:cadvisor", severity: "warning", message: "cadvisor : CPU à 97 % d’un cœur" });
   if (pveDown) alerts.push({ source: "host:pve", severity: "critical", message: "Hyperviseur est hors ligne — 4 service(s) dépendant(s) touché(s) : DNS filtrant, Proxy inverse, Caméras, Prometheus" });
@@ -236,4 +241,21 @@ export function largeContainers(sc: Scenario): any[] {
       uptimeSeconds: stopped ? 0 : 300_000 + Math.round(r * 900_000), cpuPercent: stopped ? 0 : Math.round((0.4 + r * 14) * 10) / 10, ramMb: stopped ? 0 : Math.round(60 + r * 700), ports: [], createdAt: iso(9 * 24 * H), stack: `pile-${tag}` });
   }
   return out;
+}
+
+// ---- what each scenario MUST look like: the recette bench refuses to take a capture unless the app serves exactly this ----
+export interface Expectation {
+  incidents: [number, number];          // active incidents, min..max (the engine runs on its own 10 s clock)
+  deliberateStopped: number;            // resources deliberately stopped (never counted as failures)
+  kuma: { internal: boolean; independent: boolean };   // which measurement sources answer
+  protection: "stack" | "unknown";      // how Squale recognises itself
+}
+export function expectationFor(sc: Scenario): Expectation {
+  const incidents: Record<Scenario, [number, number]> = { functional: [0, 0], degraded: [0, 0], "hypervisor-outage": [1, 1], "nas-down": [1, 1], stale: [0, 0], "connection-errors": [0, 0], "probe-conflict": [1, 2], "independent-lost": [0, 0], "identity-unknown": [0, 0] };
+  return { incidents: incidents[sc], deliberateStopped: sc === "nas-down" ? 0 : 1, kuma: { internal: kumaMetrics("internal", sc) !== null, independent: kumaMetrics("independent", sc) !== null }, protection: sc === "identity-unknown" ? "unknown" : "stack" };
+}
+/** Compact, comparable digest of a snapshot (counts and states, no timestamps): the staged world and what the app serves must be identical. */
+export function digest(x: { hosts: any[]; services: any[]; containers: any[] }) {
+  const tally = (a: any[], f: (v: any) => string) => { const m: Record<string, number> = {}; for (const v of a) m[f(v)] = (m[f(v)] ?? 0) + 1; return Object.fromEntries(Object.entries(m).sort()); };
+  return { hosts: x.hosts.length, services: x.services.length, containers: x.containers.length, hostStates: tally(x.hosts, (h) => h.state ?? h.status), serviceStates: tally(x.services, (v) => v.state ?? v.status), containerStates: tally(x.containers, (c) => c.state) };
 }

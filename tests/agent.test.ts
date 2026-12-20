@@ -97,3 +97,35 @@ describe('docker agent protocol', () => {
     server.close();
   });
 });
+
+describe('agent self-protection (stabilisation P0)', () => {
+  const rich = [
+    { id: 'aaaaaaaaaaaa', name: 'x-bridge', labels: { 'com.docker.compose.project': 'alpha' } },      // the agent itself (custom name)
+    { id: 'bbbbbbbbbbbb', name: 'x-core', labels: { 'com.docker.compose.project': 'alpha' } },        // same stack
+    { id: 'cccccccccccc', name: 'x-labelled', labels: { 'com.squale.role': 'core' } },                // role label, other stack
+    { id: 'dddddddddddd', name: 'x-free', labels: { 'com.docker.compose.project': 'other' } },
+  ];
+  const richOps = { ...ops, list: vi.fn(async () => rich), resolve: vi.fn(async (ref: string) => rich.find((c) => c.id === ref || c.id.startsWith(ref) || c.name === ref) ?? null) };
+  const startRich = async (self: () => Promise<any>) => {
+    const server = createAgentServer(richOps as any, { key: KEY, allowedActions: new Set(['start', 'stop', 'restart', 'pause', 'unpause']), allowedNames: ['x-*'], protectedNames: [], self });
+    server.listen(0, '127.0.0.1'); await once(server, 'listening'); return { server, port: (server.address() as AddressInfo).port };
+  };
+  it('refuses to interrupt itself (even by 64-char id), its Compose project and any role-labelled container; leaves others and start alone', async () => {
+    const { server, port } = await startRich(async () => ({ ids: ['aaaaaaaaaaaa'], project: 'alpha' }));
+    for (const t of ['x-bridge', 'aaaaaaaaaaaa', 'x-core', 'x-labelled']) for (const a of ['stop', 'restart', 'pause']) expect((await call(port, 'POST', `/v1/containers/${t}/actions`, { action: a })).json.error).toBe('target_protected');
+    expect((await call(port, 'POST', '/v1/containers/x-core/actions', { action: 'start' })).status).toBe(200);
+    expect((await call(port, 'POST', '/v1/containers/x-free/actions', { action: 'restart' })).status).toBe(200);
+    server.close();
+  });
+  it('marks its own container in the inventory so the backend can recognise it', async () => {
+    const { server, port } = await startRich(async () => ({ ids: ['aaaaaaaaaaaa'], project: 'alpha' }));
+    const l = (await call(port, 'GET', '/v1/containers')).json.containers; expect(l.find((c: any) => c.name === 'x-bridge').self).toBe(true); expect(l.find((c: any) => c.name === 'x-free').self).toBeUndefined();
+    server.close();
+  });
+  it('cannot establish its own identity ⇒ refuses every interrupting action (conservative) but still starts', async () => {
+    const { server, port } = await startRich(async () => null);
+    expect((await call(port, 'POST', '/v1/containers/x-free/actions', { action: 'stop' })).json.error).toBe('identity_unknown');
+    expect((await call(port, 'POST', '/v1/containers/x-free/actions', { action: 'start' })).status).toBe(200);
+    server.close();
+  });
+});

@@ -9,6 +9,7 @@ import { truenasAvailable, truenasLastError, listPools } from "../integrations/t
 import { getStatus as getHaStatus, homeAssistantAvailable, homeAssistantLastError } from "../integrations/homeassistant.js";
 import { eventsRepo } from "../db/repo.js";
 import { incidentsTick } from "./incidents.js";
+import { containerGuards } from "./protection.js";
 import type { ContainerInfo, HostStatus, ResourceTimestamps, ServiceStatus, Status } from "../types.js";
 
 export interface Snapshot {
@@ -356,7 +357,28 @@ function logSuppressed(source: string, name: string, state: string, reason: stri
   eventsRepo.record({ category: "system", severity: "info", source: `suppressed:${source}`, message, metadata: { state, reason } });
 }
 
+/**
+ * Several callers refresh concurrently (the 10 s loop, a container action that wants the post-action state, a manual refresh). Each call takes a
+ * sequence number when it STARTS; whatever it fetched is applied only if no call that started later has already been applied. A slow, older
+ * observation therefore never replaces a more recent one (it is discarded, and the caller simply gets the current snapshot).
+ */
+let refreshSeq = 0;
+let appliedSeq = 0;
+let discardedStale = 0;
+/** how many outdated observations were discarded (diagnostic, exposed in the recette state and tests) */
+export function staleDiscardCount(): number { return discardedStale; }
+/**
+ * Recette/test seam: when set, refreshSnapshot() returns what this provider returns (a SYNTHETIC world) instead of polling the integrations.
+ * Production never sets it. It exists so that a route that triggers a refresh cannot silently swap a staged scenario for live data.
+ */
+let refreshOverride: (() => Snapshot | Promise<Snapshot>) | null = null;
+export function setRefreshOverride(fn: (() => Snapshot | Promise<Snapshot>) | null) { refreshOverride = fn; }
+/** Recette/test seam: install a staged snapshot as THE snapshot (same variable getSnapshot() returns). */
+export function installSnapshot(s: Snapshot) { snapshot = s; appliedSeq = ++refreshSeq; }
+
 export async function refreshSnapshot(): Promise<Snapshot> {
+  if (refreshOverride) return refreshOverride();
+  const mine = ++refreshSeq;
   // listContainers() never throws - a failed fetch is signaled via
   // dockerLastError(), not an exception - so a failed tick is detected
   // that way rather than with try/catch, and holds the last-known-good
@@ -364,7 +386,7 @@ export async function refreshSnapshot(): Promise<Snapshot> {
   const fetched = await listContainers();
   const fetchFailed = dockerAvailable() && !!dockerLastError();
   const containers = fetchFailed ? lastGoodContainers : fetched;
-  if (!fetchFailed) {
+  if (!fetchFailed && mine > appliedSeq) {
     lastGoodContainers = fetched;
     lastGoodContainersAt = Date.now();
     // New containers become PROPOSALS in the topology (validated by an administrator); a container that disappears is never deleted.
@@ -379,16 +401,28 @@ export async function refreshSnapshot(): Promise<Snapshot> {
   const hostState = new Map(hosts.map((h) => [h.id, h.state as string]));
   const services = applyStates(inheritHostState(activeServiceDefs().map((s) => buildServiceStatus(s, containers)), rawHosts), { hostOf: (x) => (x as ServiceStatus).hostId, hostState });
 
+  // A refresh that started later may have been applied while this one was waiting on slow integrations: drop this (older) observation.
+  if (mine < appliedSeq) { discardedStale++; return snapshot; }
   // Incidents first: one grouped incident (and one notification) for a failure that took several resources down; the per-resource alerts below
   // are still recorded but no longer notify for what an incident already covers. Bounded in time: monitoring never waits on it.
   await Promise.race([incidentsTick({ hosts, services, containers }), new Promise<void>((r) => setTimeout(r, 8000))]);
+  // incidentsTick awaited: re-check, a newer observation may have been applied meanwhile
+  if (mine < appliedSeq) { discardedStale++; return snapshot; }
   // A voluntarily stopped resource (or one in maintenance) is not an incident: no alert, no automation.
   reconcileAlerts(hosts, services);
 
+  // Which containers may be interrupted is decided HERE, server-side, once per snapshot: the browser only displays it.
+  let guarded = containers;
+  try {
+    const g = containerGuards({ containers });
+    guarded = containers.map((c) => { const { guard: _drop, ...rest } = c; return g.has(c.name) ? { ...rest, guard: g.get(c.name)! } : rest; });
+  } catch { /* a guard failure must never break monitoring: the action path (runAction) still enforces */ }
+
+  appliedSeq = mine;
   snapshot = {
     hosts,
     services,
-    containers,
+    containers: guarded,
     generatedAt: new Date().toISOString(),
   };
   return snapshot;

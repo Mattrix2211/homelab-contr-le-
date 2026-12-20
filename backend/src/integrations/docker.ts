@@ -128,8 +128,14 @@ export async function getDockerUsage(): Promise<DockerUsage | null> {
 
 export type ContainerAction = "start" | "stop" | "restart" | "pause" | "unpause";
 
+/** Registered by engines/actions.ts: a last check on the real call, independent of the route/automation/quick-action that got here. */
+let containerGuard: ((id: string, action: ContainerAction) => string | null) | null = null;
+export function setContainerActionGuard(fn: typeof containerGuard) { containerGuard = fn; }
+
 export async function performContainerAction(id: string, action: ContainerAction): Promise<void> {
   if (!dockerAvailable()) throw new Error("docker_unavailable");
+  const refused = containerGuard?.(id, action);
+  if (refused) throw Object.assign(new Error("protected_resource"), { status: 409 });
   await agent("POST", `/v1/containers/${encodeURIComponent(id)}/actions`, { action });
 }
 

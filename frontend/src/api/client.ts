@@ -93,7 +93,29 @@ const ERROR_MESSAGES: Record<string, string> = {
   account_changed: "Le compte a changé depuis la revue : rouvrez la revue avant de supprimer",
   confirmation_mismatch: "Le nom saisi ne correspond pas",
   invalid_transfer_required: "Ce compte a un solde : choisissez le compte qui le reçoit",
+  // Docker agent / engine refusals relayed by the backend
+  agent_target_protected: "Cette cible est protégée par l’agent Docker : elle ne peut être ni arrêtée ni redémarrée",
+  agent_identity_unknown: "L’agent Docker ne sait pas encore lequel de ces conteneurs il est : par précaution, aucun arrêt ni redémarrage",
+  agent_target_not_allowed: "Ce conteneur est hors du périmètre autorisé pour l’agent Docker",
+  agent_action_not_allowed: "Cette action n’est pas autorisée par l’agent Docker",
+  agent_not_found: "Conteneur introuvable : actualisez la liste",
+  agent_timeout: "L’agent Docker met trop de temps à répondre",
+  agent_unauthorized: "L’agent Docker refuse la demande (clé ou horloge incorrecte)",
+  agent_stale_request: "L’heure du serveur et celle de l’agent Docker sont trop différentes",
+  agent_invalid_target: "Référence de conteneur invalide",
+  not_supported: "Cette fonction n’est pas prise en charge par la version de l’agent Docker installée",
+  logs_unavailable: "Journaux indisponibles pour le moment",
+  unauthorized: "Accès refusé",
+  stale_request: "Demande trop ancienne, réessayez",
 };
+/** A raw machine code (snake_case, agent_http_502, ECONNREFUSED…) must never reach a person: say what happened in French and keep the code as a discreet detail. */
+export function humanMessage(code: string): string {
+  if (ERROR_MESSAGES[code]) return ERROR_MESSAGES[code];
+  const http = code.match(/^agent_http_(\d{3})$/); if (http) return `L’agent Docker a répondu avec une erreur (${http[1]})`;
+  if (/^[a-z0-9_.:-]+$/i.test(code) && !code.includes(" ")) return `Opération impossible pour le moment (détail technique : ${code})`;
+  if (/fetch failed|ECONNREFUSED|ENOTFOUND|network|timeout/i.test(code)) return "Service injoignable pour le moment";
+  return code;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -124,7 +146,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     let message = res.statusText;
     try {
       const body = await res.json();
-      message = ERROR_MESSAGES[body.error] ?? body.error ?? message;
+      message = body.error ? humanMessage(String(body.error)) : message;
     } catch {
       // ignore parse failure
     }

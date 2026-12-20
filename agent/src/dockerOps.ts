@@ -48,6 +48,8 @@ export function createDockerOps(socketPath: string): Ops {
             createdAt: new Date(c.Created * 1000).toISOString(),
             // read-only identity facts from the engine's own labels / settings (no host path is exposed)
             stack: (c.Labels?.["com.docker.compose.project"] as string | undefined) || undefined,
+            // set by the shipped Compose file on Squale's own services; the backend never offers to interrupt them
+            squaleRole: (c.Labels?.["com.squale.role"] as string | undefined) || undefined,
             networks: Object.keys(c.NetworkSettings?.Networks ?? {}),
             volumes: (c.Mounts ?? []).map((m: any) => m.Name ?? m.Destination).filter(Boolean),
           };
@@ -57,7 +59,7 @@ export function createDockerOps(socketPath: string): Ops {
     async resolve(ref): Promise<Resolved | null> {
       try {
         const info = await docker.getContainer(ref).inspect();
-        return { id: info.Id, name: info.Name.replace(/^\//, "") };
+        return { id: info.Id, name: info.Name.replace(/^\//, ""), labels: (info.Config?.Labels ?? {}) as Record<string, string> };
       } catch {
         return null;
       }

@@ -3,7 +3,7 @@
 // logging and event recording (sections 21, 28, 29).
 
 import { auditRepo, eventsRepo, type Role } from "../db/repo.js";
-import { performContainerAction, type ContainerAction } from "../integrations/docker.js";
+import { performContainerAction, setContainerActionGuard, type ContainerAction } from "../integrations/docker.js";
 import { performGuestAction, type GuestAction } from "../integrations/proxmox.js";
 import { callService } from "../integrations/homeassistant.js";
 import { protectionFor } from "./protection.js";
@@ -64,6 +64,9 @@ export async function dispatchAction(actionKey: string, target: string): Promise
     throw new Error(`unsupported_action_for_dispatch:${actionKey}`);
   }
 }
+
+// Defence in depth: even a call that skipped runAction (a future route, a script) is refused at the integration boundary.
+try { setContainerActionGuard((id, action) => protectionFor(`container.${action}`, id)?.reason ?? null); } catch { /* an integration replaced wholesale by a test double has no guard hook */ }
 
 export interface RunActionContext {
   // null identifies a system-triggered run (e.g. an automation rule)
