@@ -40,6 +40,8 @@ import type {
   NotificationKind,
   UptimeKumaMonitor,
   AnomalyInfo,
+  CapacityThresholds,
+  CapacityView,
 } from "./types";
 
 /** A response that took longer than a newer WebSocket push must not put an OLDER observation back: keep whichever is more recent. */
@@ -1135,4 +1137,16 @@ export function useAdminMutations() {
 }
 export function useAdminChanges(enabled = true) {
   return useQuery({ queryKey: ["admin", "changes"], queryFn: () => api.get<{ changes: AdminChange[] }>("/administration/changes?limit=120"), enabled, refetchInterval: 30_000 });
+}
+
+// --- Capacity: rankings, disk trend and honest saturation forecast (existing collectors only) ---
+export function useCapacity(enabled = true) {
+  return useQuery({ queryKey: ["capacity"], queryFn: () => api.get<CapacityView>("/capacity"), refetchInterval: 5 * 60_000, enabled });
+}
+export function useSetCapacityThresholds() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (t: Partial<CapacityThresholds>) => api.put<{ view: CapacityView }>("/capacity/thresholds", t),
+    onSuccess: (r) => qc.setQueryData(["capacity"], r.view),
+  });
 }

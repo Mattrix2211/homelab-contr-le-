@@ -46,6 +46,16 @@ serve(3110, "proxmox", (p) => proxmoxReply(p, world));
 serve(3111, "agent", (p) => agentReply(p, world));
 serve(3109, "prometheus", (p, q) => {
   if (world.prom === "down") return { code: 503, body: { status: "error" } };
+  const qs = q.get("query") ?? "";
+  if (p === "/api/v1/query_range" && /node_filesystem/.test(qs)) {   // SYNTHETIC disks: "/" slowly filling (regular), "/mnt/data" flat
+    const a = Number(q.get("start")), b = Number(q.get("end")), st = Number(q.get("step")); const grow: [number, string][] = [], flat: [number, string][] = [];
+    for (let t = a; t <= b; t += st) { const d = (t - a) / 86400; grow.push([t, (52 + 0.9 * d + Math.sin(t / 5000) * 0.3).toFixed(2)]); flat.push([t, (41 + Math.sin(t / 9000) * 0.2).toFixed(2)]); }
+    return { code: 200, body: { status: "success", data: { resultType: "matrix", result: [{ metric: { mountpoint: "/" }, values: grow }, { metric: { mountpoint: "/mnt/data" }, values: flat }] } } };
+  }
+  if (p === "/api/v1/query" && /topk/.test(qs)) {
+    const cpu = /cpu/.test(qs); const rows = cpu ? [["frigate", 38.5], ["prometheus", 6.2], ["grafana", 3.1], ["mealie", 1.4]] : [["frigate", 1900 * 1048576], ["prometheus", 520 * 1048576], ["mealie", 280 * 1048576], ["grafana", 210 * 1048576]];
+    return { code: 200, body: { status: "success", data: { resultType: "vector", result: rows.map(([name, v]) => ({ metric: { name }, value: [Math.floor(Date.now() / 1000), String(v)] })) } } };
+  }
   if (p === "/api/v1/query_range") return { code: 200, body: { status: "success", data: { resultType: "matrix", result: [{ metric: {}, values: promSeries(q.get("query") ?? "", Number(q.get("start")), Number(q.get("end")), Number(q.get("step")), world) }] } } };
   if (p === "/api/v1/query") return { code: 200, body: { status: "success", data: { resultType: "vector", result: [{ metric: {}, value: [Math.floor(Date.now() / 1000), "30"] }] } } };
   return { code: 404, body: {} };

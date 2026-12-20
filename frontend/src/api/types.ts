@@ -390,3 +390,20 @@ export interface AdminOverview {
   containers: { id: string; name: string }[];
 }
 export interface AdminChange { id: string; at: string; by: string; action: string; target: string; result: "success" | "denied" | "error"; error: string | null }
+
+// --- Capacity (mirrors backend/src/engines/capacity.ts + capacityMath.ts) ---
+export interface CapacityThresholds { diskWarnPercent: number; diskCritPercent: number; forecastWarnDays: number; minHistoryDays: number }
+export interface CapacityForecast {
+  kind: "insufficient_history" | "stable" | "shrinking" | "growing" | "unreliable";
+  historyDays: number; points: number; slopePerDay: number | null; daysToFull: number | null;
+  daysToFullRange: [number | null, number | null] | null; confidence: "faible" | "moyenne" | "correcte" | null; r2: number | null; note: string;
+}
+export interface CapacityTrend { recentAvg: number; priorAvg: number; delta: number; abnormal: boolean }
+export interface CapacityView {
+  checkedAt: string; thresholds: CapacityThresholds; available: boolean; reason: string | null;
+  disks: { hostId: string; hostName: string; mountpoint: string; usedPercent: number | null; forecast: CapacityForecast; trend: CapacityTrend | null; level: "ok" | "warning" | "critical" }[];
+  hostTrends: { hostId: string; hostName: string; metric: "cpu" | "ram"; trend: CapacityTrend }[];
+  topCpu: { source: "cadvisor" | "agent" | "none"; items: { name: string; value: number }[] };
+  topRam: { source: "cadvisor" | "agent" | "none"; items: { name: string; value: number }[] };
+  topStorage: { measurable: false; reason: string };
+}

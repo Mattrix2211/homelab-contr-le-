@@ -128,6 +128,14 @@ const body = async (sess) => { const { ctx, page } = await pageAt(sess, 1440, 90
   check("Cockpit: les ressources volontairement arrêtées sont séparées (« arrêt volontaire »), jamais comptées en panne", /arrêt volontaire/i.test(t) && !/0\s*\/\s*12/.test(t), (t.match(/\d+\s*\/\s*\d+[^\n]{0,40}/g) ?? []).slice(0, 4).join(" | "));
 }
 
+// Capacity (S4): rankings, disk occupation, honest forecast with a range + confidence; storage ranking stated as not measurable
+for (const [dev, w, h] of [WIDTHS[0], WIDTHS[2]]) await step(`supervision capacité ${dev}`, async () => {
+  const { ctx, page } = await pageAt(admin, w, h, "dark"); await go(page, "/monitoring", 3500);
+  const t = await page.locator('[data-testid="capacity-panel"]').innerText().catch(() => "");
+  if (dev === WIDTHS[0][0]) check("Capacité : classements CPU/mémoire, disques, fourchette de saturation avec confiance, stockage « non mesurable »", /frigate/.test(t) && /cAdvisor/.test(t) && /confiance/.test(t) && /\d+ j à \d+ j/.test(t) && /Stable/.test(t) && /non mesurable/.test(t), t.replace(/\s+/g, " ").slice(0, 160));
+  await page.locator('[data-testid="capacity-panel"]').scrollIntoViewIfNeeded().catch(() => {}); await shot(page, "capacite", `supervision-${dev}`, true); await overflow(page, `capacité ${dev}`, w); await ctx.close();
+});
+
 // =============== B. degraded cockpit ===============
 await scenario("degraded", 3000);
 for (const [dev, w, h] of WIDTHS) for (const theme of ["dark", "light"]) await step(`cockpit dégradé ${dev} ${theme}`, async () => {

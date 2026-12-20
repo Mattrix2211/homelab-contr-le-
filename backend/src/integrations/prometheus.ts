@@ -86,3 +86,31 @@ export const promMetrics = {
   // 1 = scrape target reachable, 0 = down, null = no such target / Prometheus unreachable
   up: (instance: string) => query(`up{instance="${instance}"}`),
 };
+
+export interface LabelledSeries { metric: Record<string, string>; samples: RangeSample[] }
+
+/** All series of a range query (queryRange keeps only the first). Never throws: failures return []. */
+export async function queryRangeSeries(promql: string, startSec: number, endSec: number, stepSec: number): Promise<LabelledSeries[]> {
+  if (!prometheusAvailable()) return [];
+  try {
+    const url = new URL("/api/v1/query_range", env.prometheus.baseUrl);
+    url.searchParams.set("query", promql); url.searchParams.set("start", String(startSec)); url.searchParams.set("end", String(endSec)); url.searchParams.set("step", String(stepSec));
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(`prometheus http ${res.status}`);
+    const body = (await res.json()) as any;
+    lastError = null;
+    return ((body?.data?.result ?? []) as any[]).map((r) => ({ metric: r.metric ?? {}, samples: (r.values as [number, string][]).map(([t, v]) => ({ t, v: Number(v) })).filter((s) => Number.isFinite(s.v)) }));
+  } catch (err) { lastError = err instanceof Error ? err.message : String(err); return []; }
+}
+
+/** Instant vector with labels (topk rankings). Never throws. */
+export async function queryVector(promql: string): Promise<{ metric: Record<string, string>; value: number }[]> {
+  if (!prometheusAvailable()) return [];
+  try {
+    const url = new URL("/api/v1/query", env.prometheus.baseUrl); url.searchParams.set("query", promql);
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) throw new Error(`prometheus http ${res.status}`);
+    const body = (await res.json()) as any; lastError = null;
+    return ((body?.data?.result ?? []) as any[]).map((r) => ({ metric: r.metric ?? {}, value: Number(r.value?.[1]) })).filter((r) => Number.isFinite(r.value));
+  } catch (err) { lastError = err instanceof Error ? err.message : String(err); return []; }
+}

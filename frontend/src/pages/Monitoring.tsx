@@ -5,6 +5,7 @@ import { MetricChart } from "../components/MetricChart";
 import { OpenLinkButton } from "../components/OpenLinkButton";
 import { EmptyState } from "../components/EmptyState";
 import { StatusBadge } from "../components/StatusBadge";
+import { CapacityPanel } from "../components/CapacityPanel";
 import { formatRelativeTime } from "../lib/format";
 
 function AnomaliesPanel() {
@@ -148,6 +149,7 @@ export function Monitoring() {
         </>
       )}
 
+      <CapacityPanel />
       <AnomaliesPanel />
       <UptimeKumaPanel />
     </div>

@@ -35,6 +35,7 @@ import { uptimeKumaRouter } from "./routes/uptimeKuma.js";
 import { incidentsRouter } from "./routes/incidents.js";
 import { administrationRouter } from "./routes/administration.js";
 import { anomaliesRouter } from "./routes/anomalies.js";
+import { capacityRouter } from "./routes/capacity.js";
 import { householdsRouter } from "./routes/households.js";
 import { setupRouter } from "./routes/setup.js";
 import { financeRouter } from "./routes/finance.js";
@@ -110,6 +111,7 @@ app.use("/api/flows", requireAuth, flowsRouter);
 app.use("/api/assets", requireAuth, assetsRouter);
 app.use("/api/home", requireAuth, homeRouter);
 app.use("/api/anomalies", requireAuth, requireFullTech, anomaliesRouter);
+app.use("/api/capacity", requireAuth, requireFullTech, capacityRouter);
 
 app.use("/api", notFoundHandler);
 app.use(errorHandler);

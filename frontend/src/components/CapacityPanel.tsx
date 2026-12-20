@@ -1,0 +1,93 @@
+import { useState } from "react";
+import { useCapacity, useSetCapacityThresholds } from "../api/hooks";
+import { useAuth } from "../store/auth";
+import { InfoButton } from "./InfoButton";
+import { StatusBadge } from "./StatusBadge";
+import type { CapacityForecast, CapacityView } from "../api/types";
+
+const SRC = { cadvisor: "cAdvisor", agent: "agent Docker", none: "" } as const;
+const fmtDays = (d: number | null) => (d === null ? "—" : d >= 365 ? "plus d’un an" : `${Math.round(d)} j`);
+
+function Forecast({ f }: { f: CapacityForecast }) {
+  if (f.kind === "growing" && f.daysToFullRange) {
+    const [lo, hi] = f.daysToFullRange;
+    return <span><strong className="mono">{fmtDays(lo)} à {fmtDays(hi)}</strong> <span className="text-tertiary">· confiance {f.confidence} · {f.historyDays} j d’historique</span></span>;
+  }
+  return <span className="text-tertiary">{f.kind === "insufficient_history" ? "Prévision impossible : historique trop court" : f.kind === "stable" ? "Stable" : f.kind === "shrinking" ? "En baisse" : "Tendance trop irrégulière pour une date"}</span>;
+}
+
+function Ranking({ title, unit, r }: { title: string; unit: string; r: CapacityView["topCpu"] }) {
+  const max = Math.max(1, ...r.items.map((i) => i.value));
+  return (
+    <div>
+      <div className="text-tertiary" style={{ fontSize: 12.5, marginBottom: 6 }}>{title}{r.source !== "none" && ` · source ${SRC[r.source]}`}</div>
+      {r.items.length === 0 ? <div className="text-tertiary" style={{ fontSize: 13 }}>Aucune mesure disponible.</div> : r.items.map((i) => (
+        <div key={i.name} style={{ display: "grid", gridTemplateColumns: "minmax(80px,1fr) 2fr auto", gap: 8, alignItems: "center", padding: "3px 0" }}>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.name}</span>
+          <span style={{ background: "var(--color-surface-2, rgba(255,255,255,.06))", borderRadius: 4, height: 6 }}><span style={{ display: "block", width: `${(i.value / max) * 100}%`, height: 6, borderRadius: 4, background: "var(--color-accent, #22b8cf)" }} /></span>
+          <span className="mono">{i.value.toLocaleString("fr-FR")} {unit}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function CapacityPanel() {
+  const { user } = useAuth();
+  const { data, isLoading, isError } = useCapacity();
+  const save = useSetCapacityThresholds();
+  const [edit, setEdit] = useState(false);
+  const [form, setForm] = useState<Record<string, string>>({});
+  if (isLoading) return <div className="card" data-testid="capacity-loading"><div className="section-title">Capacité</div><div className="text-tertiary">Chargement…</div></div>;
+  if (isError || !data) return <div className="card" data-testid="capacity-error"><div className="section-title">Capacité</div><div className="text-tertiary">Indicateurs de capacité indisponibles pour le moment.</div></div>;
+  const t = data.thresholds;
+  return (
+    <div className="card" data-testid="capacity-panel" style={{ display: "grid", gap: 16 }}>
+      <div className="page__header" style={{ marginBottom: 0 }}>
+        <div className="section-title">Capacité <InfoButton title="Comment lire ces chiffres">
+          <p>Les classements viennent de cAdvisor (via Prometheus) ou, à défaut, de l’agent Docker. Les prévisions sont une extrapolation linéaire de l’historique Prometheus : elles exigent au moins {t.minHistoryDays} jours de mesures, donnent une fourchette et un niveau de confiance, et ne sont jamais une certitude.</p>
+        </InfoButton></div>
+        {user?.role === "admin" && <button className="btn btn--sm btn--ghost" onClick={() => { setEdit(!edit); setForm({ diskWarnPercent: String(t.diskWarnPercent), diskCritPercent: String(t.diskCritPercent), forecastWarnDays: String(t.forecastWarnDays), minHistoryDays: String(t.minHistoryDays) }); }}>Seuils d’alerte</button>}
+      </div>
+      {edit && (
+        <form style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end" }} onSubmit={(e) => { e.preventDefault(); save.mutate(Object.fromEntries(Object.entries(form).map(([k, v]) => [k, Number(v)])), { onSuccess: () => setEdit(false) }); }}>
+          {([["diskWarnPercent", "Avertissement disque (%)"], ["diskCritPercent", "Critique disque (%)"], ["forecastWarnDays", "Alerte si saturation sous (jours)"], ["minHistoryDays", "Historique minimum (jours)"]] as const).map(([k, l]) => (
+            <label key={k} style={{ display: "grid", gap: 4, fontSize: 12.5 }}>{l}<input className="input mono" style={{ width: 90 }} inputMode="numeric" value={form[k] ?? ""} onChange={(e) => setForm({ ...form, [k]: e.target.value })} /></label>
+          ))}
+          <button className="btn btn--sm btn--primary" disabled={save.isPending}>Enregistrer</button>
+          {save.isError && <span role="alert" style={{ color: "var(--color-danger, #f87171)" }}>Seuils incohérents : l’avertissement doit rester sous le seuil critique.</span>}
+        </form>
+      )}
+      {data.reason && <div className="text-tertiary" data-testid="capacity-reason">{data.reason}</div>}
+      <div>
+        <div className="text-tertiary" style={{ fontSize: 12.5, marginBottom: 6 }}>Occupation des disques et saturation estimée</div>
+        {data.disks.length === 0 ? <div className="text-tertiary" style={{ fontSize: 13 }}>Aucune mesure d’occupation disque.</div> : (
+          <div className="row-list">
+            {data.disks.map((d) => (
+              <div className="row" key={`${d.hostId}:${d.mountpoint}`} data-testid="capacity-disk">
+                <span className="row__primary">{d.hostName} · <span className="mono">{d.mountpoint}</span></span>
+                <span className="mono" style={{ width: 70 }}>{d.usedPercent === null ? "—" : `${d.usedPercent} %`}</span>
+                <span style={{ flex: 1, minWidth: 220 }}><Forecast f={d.forecast} /></span>
+                {d.trend && <span className="mono text-tertiary" title="Moyenne des 7 derniers jours contre les 7 jours précédents">{d.trend.delta > 0 ? "+" : ""}{d.trend.delta} pt/7 j</span>}
+                <StatusBadge status={d.level === "critical" ? "offline" : d.level === "warning" ? "warning" : "online"} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      {data.hostTrends.some((h) => h.trend.abnormal) && (
+        <div data-testid="capacity-abnormal">
+          <div className="text-tertiary" style={{ fontSize: 12.5, marginBottom: 6 }}>Évolutions de consommation inhabituelles</div>
+          {data.hostTrends.filter((h) => h.trend.abnormal).map((h) => (
+            <div key={`${h.hostId}${h.metric}`}>{h.hostName} · {h.metric === "cpu" ? "CPU" : "RAM"} : <span className="mono">{h.trend.priorAvg} % → {h.trend.recentAvg} %</span> <span className="text-tertiary">(moyenne 7 j contre les 7 j précédents)</span></div>
+          ))}
+        </div>
+      )}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 20 }}>
+        <Ranking title="Conteneurs · CPU" unit="%" r={data.topCpu} />
+        <Ranking title="Conteneurs · mémoire" unit="Mio" r={data.topRam} />
+      </div>
+      <div className="text-tertiary" style={{ fontSize: 12.5 }} data-testid="capacity-storage-note">Plus gros consommateurs de stockage : non mesurable aujourd’hui. {data.topStorage.reason}</div>
+    </div>
+  );
+}
