@@ -43,4 +43,6 @@ printf 'JWT_SECRET=\nADMIN_PASSWORD=x\nPROXY_NETWORK=npm_proxy_absent_for_test\n
 OUT="$(SQUALE_ROOT="$PWD" bash "$W/pf.sh" --env-file .env.bad 2>&1 || true)"
 echo "$OUT" | grep -q "JWT_SECRET is empty" && ok "empty secret reported" || ko "empty JWT_SECRET not reported"
 echo "$OUT" | grep -q "external network 'npm_proxy_absent_for_test' not found" && ok "missing external proxy network blocks" || ko "network check missing"
+# regression (found by the real beta 2 update): with the Docker agent enabled, update.sh must expect the agent at the FIRST smoke check too
+[ "$(grep -c -- "--expect-agent" "$SRC/scripts/update.sh")" -ge 2 ] && ok "update.sh expects the agent in both smoke checks" || ko "update.sh does not pass --expect-agent to the initial smoke check"
 echo "== $P passed, $F failed"; [ "$F" = 0 ]

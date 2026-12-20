@@ -20,7 +20,7 @@ MARK="backups/.update-in-progress.${PROJECT}"
 [ ! -f "$MARK" ] || echo "NOTE: a previous update did not finish (backup recorded in $MARK). Continuing is safe: nothing was destroyed." >&2
 
 echo "[1/5] Checking the running installation..."
-scripts/smoke.sh --env-file "$ENVF" --no-login >/dev/null || die "the current installation is not healthy: fix it first (scripts/smoke.sh --env-file $ENVF)"
+scripts/smoke.sh --env-file "$ENVF" --no-login $( [ "$(envget DOCKER_ENABLED)" = true ] && echo --expect-agent ) >/dev/null || die "the current installation is not healthy: fix it first (scripts/smoke.sh --env-file $ENVF)"
 
 echo "[2/5] Encrypted backup with the application's backup engine..."
 NAME="$(backup_cli create | tail -1)"
