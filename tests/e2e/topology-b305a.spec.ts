@@ -58,9 +58,11 @@ test('graph: hierarchy is drawn, a node opens its sheet, folding hides the subtr
   await graph.getByRole('button', { name: 'Replier', exact: true }).click();
   await expect(graph.getByRole('button', { name: /^prometheus/ })).toHaveCount(0);
   await graph.getByRole('button', { name: 'Tout déplier' }).click();
-  await page.getByLabel('Problèmes seulement').or(page.getByRole('checkbox', { name: /Problèmes seulement/ })).check();
+  await expect(page.getByLabel('Problèmes seulement')).toHaveCount(0);   // the graph has its own state filter: no duplicate checkbox
+  await expect(page.getByRole('searchbox', { name: 'Rechercher une ressource' })).toHaveCount(0);
+  await graph.getByRole('group', { name: 'Filtrer par état' }).getByRole('button', { name: 'Problèmes' }).click();
   await expect(graph.getByRole('button', { name: /^grafana/ })).toBeVisible();
-  await expect(graph.getByRole('button', { name: /^adguard/ })).toHaveCount(0);
+  await expect(graph.locator('.topo-card', { has: page.getByRole('button', { name: /^adguard/ }) })).toHaveClass(/is-dim/);   // healthy nodes fade instead of disappearing: the layout stays put
   await expect(graph.getByRole('button', { name: /^LXC Docker/ })).toBeVisible();   // ancestors of a problem stay reachable
 });
 

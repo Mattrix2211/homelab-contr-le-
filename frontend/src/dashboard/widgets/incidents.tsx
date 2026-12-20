@@ -11,11 +11,14 @@ import { num, str, type WidgetProps } from "./types";
 
 export function IncidentsOpen({ settings, format }: WidgetProps) {
   const { data: ov } = useIncidentOverview();
-  const { data } = useIncidents("open", 20);
+  const { data, isError, dataUpdatedAt } = useIncidents("open", 20);
   const list = data?.incidents ?? [];
-  useReportEmpty(!!data && list.length === 0, "Aucun incident en cours");
-  if (!data) return <div className="ds-skel" aria-hidden="true"><i /><i /></div>;
-  if (list.length === 0) return <div className="ds-calm"><span aria-hidden="true">✓</span>Aucun incident en cours{ov?.lastResolved ? ` · dernier rétabli ${formatRelativeTime(ov.lastResolved.resolvedAt)}` : ""}</div>;
+  useReportEmpty(!!data && !isError && list.length === 0, "Aucun incident en cours");
+  // Never confuse "not loaded yet" or "could not be checked" with "no incident": only a successful answer may say all is calm.
+  if (!data) return isError ? <div className="ds-note" role="alert">Incidents indisponibles : l’état n’a pas pu être vérifié. Ce n’est pas une absence d’incident.</div> : <div className="ds-skel" aria-hidden="true" aria-label="Chargement des incidents"><i /><i /></div>;
+  if (list.length === 0) return isError
+    ? <div className="ds-note" role="status">Aucun incident à la dernière vérification ({formatRelativeTime(new Date(dataUpdatedAt).toISOString())}), mais l’état actuel n’a pas pu être confirmé.</div>
+    : <div className="ds-calm"><span aria-hidden="true">✓</span>Aucun incident en cours{ov?.lastResolved ? ` · dernier rétabli ${formatRelativeTime(ov.lastResolved.resolvedAt)}` : ""}</div>;
   const shown = list.slice(0, format === "compact" ? 1 : num(settings.limit, format === "detail" ? 6 : 3));
   return (
     <>
@@ -37,9 +40,10 @@ export function IncidentsOpen({ settings, format }: WidgetProps) {
 }
 
 export function ProbeSources({ format }: WidgetProps) {
-  const { data, isLoading } = useProbes();
-  useReportEmpty(!isLoading && (data?.configured ?? 0) === 0, "Aucune sonde configurée");
+  const { data, isLoading, isError } = useProbes();
+  useReportEmpty(!isLoading && !isError && (data?.configured ?? 0) === 0, "Aucune sonde configurée");
   if (isLoading) return <div className="ds-skel" aria-hidden="true"><i /><i /></div>;
+  if (!data && isError) return <div className="ds-note" role="alert">Sources de mesure indisponibles : impossible de les interroger pour le moment.</div>;
   if (!data || data.configured === 0) return <div className="ds-note">Aucune instance Uptime Kuma n’est configurée.</div>;
   return (
     <>
@@ -59,10 +63,12 @@ export function ProbeSources({ format }: WidgetProps) {
 
 /** Up to four services chosen in the settings. Each one keeps its own state; a service that is gone or not granted says so instead of vanishing. */
 export function FavouriteServices({ settings }: WidgetProps) {
-  const { data } = useServices();
+  const { data, isLoading, isError } = useServices();
   const ids = [1, 2, 3, 4].map((n) => str(settings[`service${n}`])).filter((x): x is string => !!x);
   useReportEmpty(ids.length === 0, "Aucun service choisi");
   if (ids.length === 0) return <div className="ds-note">Choisissez des services dans les réglages du widget.</div>;
+  if (isLoading && !data) return <div className="ds-skel" aria-hidden="true" aria-label="Chargement des services"><i /><i /></div>;
+  if (!data && isError) return <div className="ds-note" role="alert">États des services indisponibles pour le moment.</div>;
   const all = data?.services ?? [];
   return (
     <div className="ds-list">

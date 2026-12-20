@@ -30,8 +30,8 @@ function IncidentCard({ i, canAck, onAck, onOpen }: { i: Incident; canAck: boole
         {(i.status === "resolved" ? i.members : live).length > 8 && <span className="text-tertiary">{moreText((i.status === "resolved" ? i.members : live).length - 8)}</span>}
       </div>
       {i.status !== "resolved" && (i.impacted?.length ?? 0) > 0 && (
-        <div className="incident__impacted" aria-label="Ressources impactées, état non mesurable">
-          <span className="text-tertiary">Impactées, état non mesurable ({i.impacted!.length}) :</span>{" "}
+        <div className="incident__impacted" aria-label="Ressources touchées par ricochet, état non mesurable">
+          <span className="text-tertiary">{i.impacted!.length === 1 ? "1 ressource touchée par ricochet" : `${i.impacted!.length} ressources touchées par ricochet`} (elles ne répondent plus ou ne sont plus mesurées, sans être forcément en panne) :</span>{" "}
           {i.impacted!.slice(0, 6).map((m, k) => <span key={m.id}>{k > 0 ? ", " : ""}<Link to={`/infrastructure/${encodeURIComponent(m.id)}`}>{m.name}</Link></span>)}
           {i.impacted!.length > 6 && <span className="text-tertiary"> {moreText(i.impacted!.length - 6)}</span>}
         </div>
@@ -97,7 +97,7 @@ export function Incidents() {
 
       <div className="rsheet__grid" style={{ marginTop: 16 }}>
         <Card title="Sources de mesure">
-          {!probes.data ? <div className="ds-skel" aria-hidden="true"><i /></div> : probes.data.configured === 0 ? <div className="ds-note">Aucune instance Uptime Kuma n’est configurée.</div> : (
+          {!probes.data ? (probes.isError ? <div className="ds-note" role="alert">Sources de mesure indisponibles : impossible de les interroger pour le moment.</div> : <div className="ds-skel" aria-hidden="true"><i /></div>) : probes.data.configured === 0 ? <div className="ds-note">Aucune instance Uptime Kuma n’est configurée.</div> : (
             <div className="row-list">
               {probes.data.instances.map((p) => (
                 <div className="row" key={p.id}>
