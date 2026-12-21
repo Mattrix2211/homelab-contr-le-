@@ -42,12 +42,14 @@ export function CapacityPanel() {
   const [form, setForm] = useState<Record<string, string>>({});
   if (isLoading) return <div className="card" data-testid="capacity-loading"><div className="section-title">Capacité</div><div className="text-tertiary">Chargement…</div></div>;
   if (isError || !data) return <div className="card" data-testid="capacity-error"><div className="section-title">Capacité</div><div className="text-tertiary">Indicateurs de capacité indisponibles pour le moment.</div></div>;
+  if (!data.thresholds) return null;   // an unusable answer is a missing panel, never a broken page
   const t = data.thresholds;
   return (
     <div className="card" data-testid="capacity-panel" style={{ display: "grid", gap: 16 }}>
       <div className="page__header" style={{ marginBottom: 0 }}>
         <div className="section-title">Capacité <InfoButton title="Comment lire ces chiffres">
           <p>Les classements viennent de cAdvisor (via Prometheus) ou, à défaut, de l’agent Docker. Les prévisions sont une extrapolation linéaire de l’historique Prometheus : elles exigent au moins {t.minHistoryDays} jours de mesures, donnent une fourchette et un niveau de confiance, et ne sont jamais une certitude.</p>
+          <p><strong>Trois couches différentes.</strong> Le <em>disque physique</em> est le matériel (état SMART, vu par TrueNAS ou Proxmox) ; le <em>volume logique</em> (LVM, pool ZFS) découpe ou regroupe des disques ; le <em>système de fichiers</em> est ce que l’on remplit. Cette page mesure le dernier niveau, le seul que voient les mesures de la machine : l’indication à côté du point de montage dit sur quoi il repose quand l’information est connue. Un même support monté à plusieurs endroits n’est compté qu’une fois.</p>
         </InfoButton></div>
         {user?.role === "admin" && <button className="btn btn--sm btn--ghost" onClick={() => { setEdit(!edit); setForm({ diskWarnPercent: String(t.diskWarnPercent), diskCritPercent: String(t.diskCritPercent), forecastWarnDays: String(t.forecastWarnDays), minHistoryDays: String(t.minHistoryDays) }); }}>Seuils d’alerte</button>}
       </div>
@@ -67,7 +69,7 @@ export function CapacityPanel() {
           <div className="row-list">
             {data.disks.map((d) => (
               <div className="row" key={`${d.hostId}:${d.mountpoint}`} data-testid="capacity-disk">
-                <span className="row__primary">{d.hostName} · <span className="mono">{d.mountpoint}</span>{d.freshness === "historical" && <span className="text-tertiary" style={{ fontSize: 12.5 }}> · {d.voluntaryStop ? "arrêt volontaire" : "mesure ancienne"}, dernière valeur le {d.lastSampleAt ? new Date(d.lastSampleAt).toLocaleDateString("fr-FR") : "date inconnue"}</span>}</span>
+                <span className="row__primary">{d.hostName} · <span className="mono">{d.mountpoint}</span>{d.layer && d.layer.kind !== "unknown" && <span className="text-tertiary" style={{ fontSize: 12.5 }} data-testid="capacity-layer" title={`Système de fichiers ${d.layer.fstype || "?"} sur ${d.layer.device || "support inconnu"}${d.alsoMountedAt?.length ? ` — aussi monté sur ${d.alsoMountedAt.join(", ")}` : ""}`}> · {d.layer.label.toLowerCase()}</span>}{d.freshness === "historical" && <span className="text-tertiary" style={{ fontSize: 12.5 }}> · {d.voluntaryStop ? "arrêt volontaire" : "mesure ancienne"}, dernière valeur le {d.lastSampleAt ? new Date(d.lastSampleAt).toLocaleDateString("fr-FR") : "date inconnue"}</span>}</span>
                 <span className="mono" style={{ width: 70 }}>{d.usedPercent === null ? "—" : `${d.usedPercent} %`}</span>
                 <span style={{ flex: 1, minWidth: 220 }}><Forecast f={d.forecast} /></span>
                 {d.trend && <span className="mono text-tertiary" title="Moyenne des 7 derniers jours contre les 7 jours précédents">{d.trend.delta > 0 ? "+" : ""}{d.trend.delta} pt/7 j</span>}

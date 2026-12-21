@@ -26,8 +26,15 @@ d('perf B3-05e', () => {
     const host = createManualNode({ type: 'device', kind: 'docker-host', name: `h${n}`, meta: { dockerHost: true } });
     for (let i = 0; i < n; i++) createManualNode({ type: 'service', kind: 'container', name: `c${n}-${i}`, parentId: host, meta: { containerNames: [`c${n}-${i}`] } });
     for (const k of Object.keys(calls)) delete calls[k];
-    (globalThis as any).gc?.(); const m0 = process.memoryUsage().heapUsed; const times: number[] = []; let bytes = 0;
+    (globalThis as any).gc?.(); const m0 = process.memoryUsage().heapUsed; const cpu0 = process.cpuUsage(); const times: number[] = []; let bytes = 0;
     for (let i = 0; i < 12; i++) { const t = performance.now(); const r = await request(app).get('/api/infra').set('Cookie', cookie); times.push(performance.now() - t); bytes = JSON.stringify(r.body).length; }
-    (await import('node:fs')).appendFileSync(process.env.PERF_OUT ?? 'perf-out.jsonl', JSON.stringify({ resources: n, infraMedianMs: Math.round(med(times) * 10) / 10, infraP95Ms: Math.round([...times].sort((a, b) => a - b)[11] * 10) / 10, payloadKB: Math.round(bytes / 102.4) / 10, heapDeltaMB: Math.round((process.memoryUsage().heapUsed - m0) / 1048576 * 10) / 10, outboundCallsFor12Requests: { ...calls } }) + '\n');
+    (await import('node:fs')).appendFileSync(process.env.PERF_OUT ?? 'perf-out.jsonl', JSON.stringify({ resources: n, infraMedianMs: Math.round(med(times) * 10) / 10, infraP95Ms: Math.round([...times].sort((a, b) => a - b)[11] * 10) / 10, payloadKB: Math.round(bytes / 102.4) / 10, cpuMsFor12Requests: Math.round((([c]) => (c.user + c.system) / 1000)([process.cpuUsage(cpu0)])), rssMB: Math.round(process.memoryUsage().rss / 1048576), heapDeltaMB: Math.round((process.memoryUsage().heapUsed - m0) / 1048576 * 10) / 10, outboundCallsFor12Requests: { ...calls } }) + '\n');
+  }, 120000);
+  // every integration down: the answer must stay fast and complete (no waiting on a dead Prometheus on each request)
+  it("integrations unreachable (600 resources)", async () => {
+    vi.stubGlobal("fetch", async (input: URL | string) => { const u = new URL(String(input)); calls["down:" + u.hostname] = (calls["down:" + u.hostname] ?? 0) + 1; throw new Error("ECONNREFUSED"); });
+    const times: number[] = []; let status = 0; const cpu0 = process.cpuUsage();
+    for (let i = 0; i < 12; i++) { const t = performance.now(); const r = await request(app).get("/api/infra").set("Cookie", cookie); times.push(performance.now() - t); status = r.status; }
+    (await import("node:fs")).appendFileSync(process.env.PERF_OUT ?? "perf-out.jsonl", JSON.stringify({ scenario: "integrations-unreachable", status, infraMedianMs: Math.round(med(times) * 10) / 10, infraP95Ms: Math.round([...times].sort((a, b) => a - b)[11] * 10) / 10, cpuMsFor12Requests: Math.round(((c) => (c.user + c.system) / 1000)(process.cpuUsage(cpu0))), outboundAttempts: { ...calls } }) + "\n");
   }, 120000);
 });

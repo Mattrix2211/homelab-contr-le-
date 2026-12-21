@@ -8,6 +8,7 @@ import { eventsRepo } from "../db/repo.js";
 import { db } from "../db/client.js";
 import { consumptionTrend, forecastDisk, unavailableForecast, type Forecast } from "./capacityMath.js";
 import { listNodes } from "./infra.js";
+import { classifyFs, dedupeByDevice, type StorageLayer } from "./storageLayers.js";
 import { targetStateOf, resolutionStatusOf, associationEpoch } from "./promResolver.js";
 
 export interface CapacityThresholds { diskWarnPercent: number; diskCritPercent: number; forecastWarnDays: number; minHistoryDays: number }
@@ -29,7 +30,7 @@ export function setCapacityThresholds(t: Partial<CapacityThresholds>, by: string
 }
 
 /** A disk measure is LIVE (fresh sample) or HISTORICAL (last sample older than the freshness window, or machine voluntarily stopped): a historical figure is dated, never alerts, never forecasts. */
-export interface DiskCapacity { hostId: string; hostName: string; mountpoint: string; usedPercent: number | null; forecast: Forecast; trend: ReturnType<typeof consumptionTrend>; level: "ok" | "warning" | "critical";
+export interface DiskCapacity { hostId: string; hostName: string; mountpoint: string; /** file system → device → what the device is (physical partition, logical volume, pool, share…) */ layer: StorageLayer; alsoMountedAt: string[]; usedPercent: number | null; forecast: Forecast; trend: ReturnType<typeof consumptionTrend>; level: "ok" | "warning" | "critical";
   freshness: "live" | "historical"; lastSampleAt: string | null; voluntaryStop: boolean }
 /** A machine for which no capacity can be shown, and why (no Prometheus target, voluntary stop, unreadable source…) — never a blank, never zero. */
 export interface Unmeasured { hostId: string; hostName: string; reason: string; code: "no_target" | "voluntary_stop" | "no_series" | "unreadable" | "stale" }
@@ -106,12 +107,13 @@ async function compute(): Promise<CapacityView> {
     if (fs.length === 0 && (stopped || ts === "down" || ts === "stale" || ts === "voluntary_stop")) {
       const old = await queryRangeSeries(`100 * (1 - node_filesystem_avail_bytes{instance="${inst}",${FS}} / node_filesystem_size_bytes{instance="${inst}",${FS}})`, end - 365 * 86400, end, 86400);
       for (const s of old.slice(0, 6)) { const last = s.samples.at(-1); if (!last) continue;
-        base.disks.push({ hostId: h.id, hostName: h.name, mountpoint: s.metric.mountpoint ?? "?", usedPercent: Math.round(last.v * 10) / 10, forecast: unavailableForecast(stopped ? "Machine arrêtée volontairement : aucune prévision, dernière mesure connue seulement." : "Aucune mesure récente : aucune prévision, dernière mesure connue seulement."), trend: null, level: "ok", freshness: "historical", lastSampleAt: new Date(last.t * 1000).toISOString(), voluntaryStop: stopped }); }
+        base.disks.push({ hostId: h.id, hostName: h.name, layer: classifyFs(s.metric), alsoMountedAt: [], mountpoint: s.metric.mountpoint ?? "?", usedPercent: Math.round(last.v * 10) / 10, forecast: unavailableForecast(stopped ? "Machine arrêtée volontairement : aucune prévision, dernière mesure connue seulement." : "Aucune mesure récente : aucune prévision, dernière mesure connue seulement."), trend: null, level: "ok", freshness: "historical", lastSampleAt: new Date(last.t * 1000).toISOString(), voluntaryStop: stopped }); }
       if (old.some((s) => s.samples.length)) return;
     }
     if (fs.length === 0) { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: stopped ? "voluntary_stop" : "no_series", reason: stopped ? "Arrêt volontaire : aucune mesure sur la période." : "La cible répond mais ne fournit aucune mesure de disque (node_filesystem_*)." }); return; }
     const now = Date.now() / 1000;
-    for (const s of fs.slice(0, 6)) {
+    for (const { series: s, alsoMountedAt } of dedupeByDevice(fs).slice(0, 6)) {
+      const layer = classifyFs(s.metric);
       const lastT = s.samples.at(-1)?.t ?? null, last = s.samples.at(-1)?.v ?? null;
       const historical = stopped || lastT === null || now - lastT > FRESH_SECONDS;
       const sizeSeries = ((sizes as any)[h.id] as { metric: Record<string, string>; samples: { t: number; v: number }[] }[] | undefined)?.find((x) => x.metric.mountpoint === s.metric.mountpoint && x.metric.device === (s.metric.device ?? x.metric.device));
@@ -119,7 +121,7 @@ async function compute(): Promise<CapacityView> {
         : forecastDisk(s.samples, { minHistoryDays: thresholds.minHistoryDays, minPoints: Math.max(24, thresholds.minHistoryDays * 6), stableSlopePerDay: 0.05, ceiling: 100 }, lastSizeChange(sizeSeries?.samples));
       // one verdict for every page: the level counts the usage threshold AND a near, trustworthy forecast — the Cockpit alert and this badge can never disagree
       const level = historical || last === null ? "ok" : last >= thresholds.diskCritPercent ? "critical" : last >= thresholds.diskWarnPercent || nearForecast(forecast, thresholds.forecastWarnDays) ? "warning" : "ok";
-      base.disks.push({ hostId: h.id, hostName: h.name, mountpoint: s.metric.mountpoint ?? "?", usedPercent: last === null ? null : Math.round(last * 10) / 10, forecast, trend: historical ? null : consumptionTrend(s.samples), level, freshness: historical ? "historical" : "live", lastSampleAt: lastT === null ? null : new Date(lastT * 1000).toISOString(), voluntaryStop: stopped });
+      base.disks.push({ hostId: h.id, hostName: h.name, layer, alsoMountedAt, mountpoint: s.metric.mountpoint ?? "?", usedPercent: last === null ? null : Math.round(last * 10) / 10, forecast, trend: historical ? null : consumptionTrend(s.samples), level, freshness: historical ? "historical" : "live", lastSampleAt: lastT === null ? null : new Date(lastT * 1000).toISOString(), voluntaryStop: stopped });
     }
     for (const [metric, series] of [["cpu", cpu], ["ram", ram]] as const) { const t = series[0] ? consumptionTrend(series[0].samples) : null; if (t) base.hostTrends.push({ hostId: h.id, hostName: h.name, metric, trend: t }); }
   }));

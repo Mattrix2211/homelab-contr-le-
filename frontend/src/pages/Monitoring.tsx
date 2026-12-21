@@ -140,7 +140,7 @@ export function Monitoring() {
   // phone: the page is split in three sections behind tabs whose counters are the summary (on a wide screen everything stays on one page)
   type Sec = "history" | "capacity" | "probes"; const [sec, setSec] = useState<Sec>("history");
   const cap = useCapacity(); const anomalies = useAnomalies(); const kuma = useUptimeKumaMonitors();
-  const capCount = (cap.data?.disks ?? []).filter((d) => d.level !== "ok").length + (cap.data?.unmeasured?.length ?? 0) + (anomalies.data?.anomalies.length ?? 0);
+  const capCount = (cap.data?.disks ?? []).filter((d) => d.level !== "ok").length + (cap.data?.unmeasured?.length ?? 0) + (anomalies.data?.anomalies?.length ?? 0);
   const probeDown = (kuma.data?.instances ?? []).reduce((s, i) => s + i.counts.down + (i.available ? 0 : 1), 0) || (kuma.data?.monitors ?? []).filter((m) => !m.up).length;
 
   return (

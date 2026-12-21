@@ -66,7 +66,7 @@ serve(3109, "prometheus", (p, q) => {
     const prof = instOf ? PROFILES[instOf] : undefined;
     if (!prof) return { code: 200, body: { status: "success", data: { resultType: "matrix", result: [] } } };
     const a = Number(q.get("start")), b = Math.min(Number(q.get("end")), prof.stoppedAt ?? Infinity), st = Number(q.get("step")); const result = [];
-    for (const [mount, f] of prof.mounts) { const values: [number, string][] = []; for (let t = a; t <= b; t += st) values.push([t, f((t - a) / 86400, t).toFixed(2)]); if (values.length) result.push({ metric: { mountpoint: mount, device: "sda" }, values }); }
+    for (const [mount, f] of prof.mounts) { const values: [number, string][] = []; for (let t = a; t <= b; t += st) values.push([t, f((t - a) / 86400, t).toFixed(2)]); if (values.length) result.push({ metric: { mountpoint: mount, device: mount === "/" ? "/dev/mapper/pve-root" : mount.startsWith("/media") ? "/dev/sdb1" : "/dev/sdc1", fstype: "ext4" }, values }); }
     return { code: 200, body: { status: "success", data: { resultType: "matrix", result } } };
   }
   if (p === "/api/v1/query" && /topk/.test(qs)) {

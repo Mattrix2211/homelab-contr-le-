@@ -1124,7 +1124,7 @@ input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outl
 @media (max-width: 768px) { .mon-tabs { display: block; position: sticky; top: 0; z-index: 5; background: var(--color-background); padding: 6px 0; } .mon-sec:not(.is-active) { display: none; } .mon-sec { display: grid; gap: var(--space-4, 16px); } }
 .topo { display: flex; flex-direction: column; gap: 8px; }
 .topo__tools { display: flex; gap: 6px; flex-wrap: wrap; }
-.topo__canvas { width: 100%; height: min(80vh, 940px); min-height: 420px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+.topo__canvas { width: 100%; height: clamp(460px, calc(100dvh - 310px), 940px); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
 .topo:fullscreen { background: var(--color-background); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .topo:fullscreen .topo__canvas { flex: 1; height: auto; }
 .topo__find, .topo__select { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px 10px; color: var(--color-text-primary); font: inherit; font-size: 13px; min-width: 0; }

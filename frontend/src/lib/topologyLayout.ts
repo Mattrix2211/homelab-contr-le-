@@ -64,7 +64,7 @@ export const matchesState = (n: InfraNode, f: StateFilter): boolean => {
 
 /** What the daily map leaves out: a proposal nobody validated, an archived / hidden resource, an obsolete one (absent for long). A voluntary stop is NOT dormant: it is part of the installation. */
 export type Dormancy = "active" | "proposed" | "old";
-export const dormancy = (n: InfraNode): Dormancy => (n.review === "proposed" ? "proposed" : n.review === "hidden" || n.review === "archived" || n.lifecycle === "obsolete" || n.lifecycle === "archived" ? "old" : "active");
+export const dormancy = (n: InfraNode): Dormancy => (n.review === "hidden" || n.review === "archived" || n.lifecycle === "obsolete" || n.lifecycle === "archived" ? "old" : n.review === "proposed" ? "proposed" : "active");
 /** Ids shown given the two switches; a resource whose parent is left out is left out too (never an orphan card floating without its host). */
 export function scopeIds(nodes: InfraNode[], showProposed: boolean, showOld: boolean): Set<string> {
   const byId = new Map(nodes.map((n) => [n.id, n])); const memo = new Map<string, boolean>();

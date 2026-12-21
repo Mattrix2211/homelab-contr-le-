@@ -109,7 +109,7 @@ test('supervision chart: unit, axes, value on hover, min / mean / max / current,
   const chart = page.getByTestId('metric-chart'); await expect(chart).toBeVisible();
   await expect(chart.locator('svg text').filter({ hasText: '100 %' })).toHaveCount(1); await expect(chart.locator('svg text').filter({ hasText: '0 %' }).first()).toBeVisible();
   await expect(chart).toContainText('Actuel'); await expect(chart).toContainText('min'); await expect(chart).toContainText('moy.'); await expect(chart).toContainText('max'); await expect(chart).toContainText('Dernière mesure');
-  expect(await chart.locator('svg path[stroke="var(--color-signal)"]').count()).toBe(2);   // two segments: the hole is not bridged
+  const d = await chart.locator('.recharts-area-curve').first().getAttribute('d'); expect((d ?? '').match(/M/g)?.length).toBeGreaterThanOrEqual(2);   // two segments: the hole is not bridged
   const box = (await chart.locator('svg').boundingBox())!; await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
   await expect(page.getByTestId('chart-hover')).toContainText('%');
 });

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runMigrations, db } from '../backend/src/db/client.js';
 import { setSelfSignalsForTests } from '../backend/src/engines/selfIdentity.js';
-import { addCustomProtection, canonName, imageRepo, mandatoryProtections, protectionFor, allProtections } from '../backend/src/engines/protection.js';
+import { addCustomProtection, blanketReason, identityOf, canonName, imageRepo, mandatoryProtections, protectionFor, allProtections } from '../backend/src/engines/protection.js';
 
 // B3-05e lot 1 — a key service is recognised by several independent signals (name, Compose service, image repository), so renaming or
 // recreating its container neither removes its protection nor invents protections for containers that do not exist. Synthetic names only.
@@ -56,6 +56,34 @@ describe('lot 1: protections survive renaming and recreation, and never list pha
     db.prepare("INSERT INTO protected_resources (id, kind, ref, reason, created_by) VALUES ('old1', 'container', 'legacy-box', '', 'x')").run();
     const snap = { containers: [...base, ct('l1', 'legacy-box')] };
     expect(protectionFor('container.stop', 'legacy-box', snap)).not.toBeNull();
+    db.prepare("DELETE FROM protected_resources").run();
+  });
+});
+
+describe("v3: host change, disappearance and rediscovery, temporary loss of the inventory", () => {
+  const mine = (id: string, extra: Record<string, unknown> = {}) => ct(id, "my-app", { image: "me/app:1", composeService: "app", ...extra });
+  it("the protection follows the container to another Docker host (same Compose service and image)", () => {
+    expect(addCustomProtection("container", "my-app", "test", "admin", { containers: [...base, mine("m1")] })).toMatchObject({ ref: "my-app" });
+    const moved = { containers: [...base, mine("m9", { hostId: "other-docker-host", stack: "beta" })] };
+    expect(protectionFor("container.stop", "my-app", moved)).not.toBeNull();
+    expect(protectionFor("container.stop", "media-server", moved)).toBeNull();
+    db.prepare("DELETE FROM protected_resources").run();
+  });
+  it("deleted then rediscovered: the stored protection is still there, and no phantom protection exists while it is absent", () => {
+    addCustomProtection("container", "my-app", "test", "admin", { containers: [...base, mine("m1")] });
+    const gone = { containers: [...base] };
+    expect(allProtections(gone).filter((p) => p.ref === "my-app")).toHaveLength(1);                 // the administrator's choice is data: it is kept, never silently dropped
+    expect(mandatoryProtections(gone).some((p) => p.ref === "my-app")).toBe(false);
+    const back = { containers: [...base, mine("m2")] };                                              // recreated: new id
+    expect(protectionFor("container.restart", "my-app", back)).not.toBeNull();
+    db.prepare("DELETE FROM protected_resources").run();
+  });
+  it("temporary loss of the integration (empty inventory): nothing interrupting is allowed, a stored protection still answers", () => {
+    addCustomProtection("container", "my-app", "test", "admin", { containers: [...base, mine("m1")] });
+    const lost = { containers: [] as ReturnType<typeof ct>[] };
+    expect(protectionFor("container.stop", "my-app", lost)).not.toBeNull();
+    expect(identityOf(lost).status).toBe("no_inventory");                                            // conservative mode: Squale cannot tell which container it is
+    expect(blanketReason(identityOf(lost))).toMatch(/aucun arrêt ni redémarrage/);
     db.prepare("DELETE FROM protected_resources").run();
   });
 });

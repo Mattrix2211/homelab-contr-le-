@@ -406,7 +406,7 @@ export interface CapacityForecast {
 export interface CapacityTrend { recentAvg: number; priorAvg: number; delta: number; abnormal: boolean }
 export interface CapacityView {
   checkedAt: string; thresholds: CapacityThresholds; available: boolean; reason: string | null;
-  disks: { hostId: string; hostName: string; mountpoint: string; usedPercent: number | null; forecast: CapacityForecast; trend: CapacityTrend | null; level: "ok" | "warning" | "critical"; freshness: "live" | "historical"; lastSampleAt: string | null; voluntaryStop: boolean }[];
+  disks: { hostId: string; hostName: string; mountpoint: string; layer?: { kind: string; label: string; device: string; fstype: string }; alsoMountedAt?: string[]; usedPercent: number | null; forecast: CapacityForecast; trend: CapacityTrend | null; level: "ok" | "warning" | "critical"; freshness: "live" | "historical"; lastSampleAt: string | null; voluntaryStop: boolean }[];
   unmeasured: { hostId: string; hostName: string; reason: string; code: "no_target" | "voluntary_stop" | "no_series" | "unreadable" | "stale" }[];
   hostTrends: { hostId: string; hostName: string; metric: "cpu" | "ram"; trend: CapacityTrend }[];
   topCpu: { source: "cadvisor" | "agent" | "none"; items: { name: string; value: number }[] };
