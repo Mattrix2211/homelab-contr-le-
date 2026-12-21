@@ -6,7 +6,7 @@ import { requireRole } from "../middleware/auth.js";
 import { filterSnapshot, filterTopology, isFullTech, requireFullTech } from "../engines/authz.js";
 import { CONTAINER_SERIES, HOST_SERIES, isPeriod, resourceSeries } from "../engines/seriesCatalog.js";
 import { promInstanceFor, type PromTarget } from "../integrations/prometheus.js";
-import { clearAssociation, currentPromView, refreshPromView, setAssociation } from "../engines/promResolver.js";
+import { clearAssociation, currentPromView, refreshPromView, resolvedInstance, setAssociation } from "../engines/promResolver.js";
 import { DEFAULT_OBSOLETE_AFTER_HOURS, LIFECYCLE_LABEL, duplicateGroups, lifecycleOf } from "../engines/lifecycle.js";
 import { allProtections } from "../engines/protection.js";
 import { RESUME_KEY, periodsList, resumeGraceMinutes } from "../engines/statePeriods.js";
@@ -38,7 +38,16 @@ infraRouter.get("/", async (req, res) => {
   const gs = fullTech ? await guests() : [];
   const live = liveResolver(nodes, snap, gs as any, fullTech);
   // Discovery identities, groups and duplicate links are administration data: only a full-tech account receives them.
-  const out = nodes.map((n) => ({ ...(fullTech ? n : { ...n, groupName: null, duplicateOf: null, externalRef: null }), live: live(n) }));
+  if (fullTech) await refreshPromView().catch(() => undefined);   // one shared read per 10 s
+  // Where each resource's state and measures come from (full-technical accounts only): never a source that is not really wired.
+  const sourcesOf = (n: (typeof nodes)[number]) => {
+    const out: { id: "prometheus" | "proxmox" | "docker"; label: string }[] = [];
+    if (resolvedInstance(n.id)) out.push({ id: "prometheus", label: "Prometheus" });
+    if (typeof (n.meta as any).vmid === "number" || String(n.externalRef ?? "").startsWith("pve:") || n.kind === "proxmox") out.push({ id: "proxmox", label: "Proxmox" });
+    if (n.kind === "container" || n.kind === "stack" || (n.meta as any).dockerHost) out.push({ id: "docker", label: "Agent Docker" });
+    return out;
+  };
+  const out = nodes.map((n) => ({ ...(fullTech ? { ...n, sources: sourcesOf(n) } : { ...n, groupName: null, duplicateOf: null, externalRef: null }), live: live(n) }));
   res.json({ nodes: out, edges, generatedAt: snap.generatedAt, canManage: user.role === "admin" });
 });
 

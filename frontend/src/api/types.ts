@@ -353,6 +353,8 @@ export interface InfraNode {
   contextOnly?: boolean; live: InfraLive;
   source?: "registry" | "discovered" | "manual"; groupName?: string | null; externalRef?: string | null; lastSeenAt?: string | null; firstSeenAt?: string;
   maintenanceUntil?: string | null; maintenanceReason?: string | null; duplicateOf?: string | null; meta?: Record<string, unknown>; layout?: { x: number; y: number } | null;
+  /** where the state and the measures of this resource really come from (full-technical accounts only) */
+  sources?: { id: "prometheus" | "proxmox" | "docker"; label: string }[];
 }
 export interface InfraEdge { id: string; from: string; to: string; kind: "depends_on" | "hosted_on" | "connected_to" }
 
