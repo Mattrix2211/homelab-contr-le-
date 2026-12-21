@@ -32,14 +32,15 @@ const states = [
   { entity_id: 'light.salon_1', state: 'unavailable', attributes: {} }, { entity_id: 'light.salon_2', state: 'unavailable', attributes: {} }, { entity_id: 'sensor.temp', state: '21', attributes: {} },
   { entity_id: 'sensor.vide', state: 'unknown', attributes: {} }, { entity_id: 'sensor.vieux', state: 'unavailable', attributes: { restored: true } },
 ];
-let templates: string[] = []; let mode: 'ok' | 'down' | 'no_template' = 'ok';
+let templates: string[] = []; let mode: 'ok' | 'down' | 'no_template' | 'unauthorized' = 'ok';
 const app = createApp(); const pw = 'fictional-password'; let admin: any;
 beforeAll(async () => {
   vi.stubGlobal('fetch', async (input: URL | string, init?: any) => {
     const u = new URL(String(input)); const reply = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) });
     if (mode === 'down') throw new Error('fetch failed');
+    if (mode === 'unauthorized') return reply(401, { message: '401: Unauthorized' });
     if (u.pathname === '/api/states') return reply(200, states);
-    if (u.pathname === '/api/config') return reply(200, { components: ['zha', 'sensor', 'mqtt'] });
+    if (u.pathname === '/api/config') return reply(200, { version: '2025.1.0', components: ['zha', 'sensor', 'mqtt'] });
     if (u.pathname === '/api/template') {
       if (mode === 'no_template') return reply(400, 'nope'); const t = JSON.parse(init.body).template as string; templates.push(t);
       if (t.includes('integration_entities(c)')) return reply(200, JSON.stringify([['zha', ['light.salon_1', 'light.salon_2']]]));
@@ -76,5 +77,20 @@ describe('lot 7: entities-health through the API', () => {
     states.push({ entity_id: 'binary_sensor.zigbee2mqtt_bridge_connection_state', state: 'on', attributes: {} });
     const r = await findIntegration('zigbee2mqtt')!.test(); expect(r.ok).toBe(true); expect(r.message).toMatch(/en ligne.*12 appareil/);
     states[states.length - 1].state = 'off'; expect((await findIntegration('zigbee2mqtt')!.test()).ok).toBe(false);
+  });
+});
+
+describe('v2: a precise, non-destructive diagnosis (never "restart" as the first answer)', () => {
+  const diag = () => request(app).get('/api/home-assistant/diagnostic').set('Cookie', admin.cookie);
+  it('reachable: step by step, counters add up, no restart advice', async () => {
+    const b = (await diag()).body;
+    expect(b).toMatchObject({ available: true, reachable: true, version: '2025.1.0', verdict: 'ok' });
+    expect(b.steps.map((x: any) => x.id)).toEqual(['config', 'api', 'entities', 'enrichment', 'zigbee']);
+    expect(b.steps.find((x: any) => x.id === 'entities').detail).toMatch(/\\d+ entités lues, 4 sans réponse \(2 indisponibles, 1 inconnues, 1 orphelines probables\)/);
+    expect(JSON.stringify(b)).not.toMatch(/redémarr/i);
+  });
+  it('unreachable vs refused token are told apart, with verifications first', async () => {
+    mode = 'down'; let b = (await diag()).body; expect(b).toMatchObject({ reachable: false, verdict: 'unreachable' }); expect(b.checks.join(' ')).toMatch(/joignable/); expect(b.checks.join(' ')).toMatch(/avant de songer à un redémarrage/);
+    mode = 'unauthorized'; b = (await diag()).body; expect(b).toMatchObject({ reachable: false, verdict: 'unauthorized' }); expect(b.steps.find((x: any) => x.id === 'api').detail).toMatch(/refuse le jeton/); mode = 'ok';
   });
 });
