@@ -4,7 +4,9 @@ import { auditRepo } from "../db/repo.js";
 import { requireRole } from "../middleware/auth.js";
 import { filterSnapshot, filterTopology, isFullTech, requireFullTech } from "../engines/authz.js";
 import { CONTAINER_SERIES, HOST_SERIES, isPeriod, resourceSeries } from "../engines/seriesCatalog.js";
-import { promInstanceFor } from "../integrations/prometheus.js";
+import { promInstanceFor, type PromTarget } from "../integrations/prometheus.js";
+import { clearAssociation, refreshPromView, setAssociation } from "../engines/promResolver.js";
+import { TARGET_STATE_LABEL, targetState } from "../engines/promTargets.js";
 import { getSnapshot } from "../engines/monitoring.js";
 import { liveResolver } from "../engines/infraLive.js";
 import { addEdge, containerCandidates, createManualNode, dockerHostId, getNode, guestCandidates, listEdges, listNodes, mergeDuplicate, reconcileDiscovery, removeEdge, updateNode } from "../engines/infra.js";
@@ -59,6 +61,34 @@ const nodeSchema = z.object({
   layout: z.object({ x: z.number(), y: z.number() }).nullable().optional(),
   groupName: z.string().trim().max(60).nullable().optional(),
 });
+// ---- B3-05e / lot 2: association of resources with Prometheus scrape targets (read for full-tech accounts, change for administrators).
+// The scrape URL is never returned (it can carry credentials): job, instance, address, health and times only.
+infraRouter.get("/prometheus/targets", requireFullTech, async (_req, res) => {
+  const v = await refreshPromView(true); const now = Date.now();
+  const pub = (t: PromTarget) => ({ job: t.job, instance: t.instance, address: t.address, health: t.health, lastScrape: t.lastScrape, lastError: t.lastError });
+  res.json({
+    readable: v.readable, error: v.error, checkedAt: new Date(v.at).toISOString(), targets: v.targets.map(pub),
+    resources: v.resolutions.map((r) => {
+      const h = v.hosts.find((x) => x.id === r.resourceId)!; const st = targetState(r, h, v.readable, now);
+      return { id: r.resourceId, name: h.name, address: h.address, expected: h.expected ?? "running", status: r.status, instance: r.instance, vanished: r.vanished, reason: r.reason, targetState: st, targetStateLabel: TARGET_STATE_LABEL[st],
+        candidates: r.candidates.map((c) => ({ instance: c.target.instance, job: c.target.job, via: c.via, health: c.target.health })), siblings: r.siblings.map(pub) };
+    }),
+  });
+});
+infraRouter.put("/prometheus/associations/:id", requireRole("admin"), async (req, res) => {
+  const p = z.object({ instance: z.string().trim().min(1).max(200) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  const n = getNode(req.params.id); if (!n || n.review === "proposed") return res.status(404).json({ error: "not_found" });
+  const v = await refreshPromView(true);
+  if (!v.readable) return res.status(503).json({ error: "prometheus_unreadable" });             // never confirm against a list we could not read
+  if (!v.targets.some((t) => t.instance === p.data.instance)) return res.status(404).json({ error: "target_not_found" });
+  setAssociation(n.id, p.data.instance, req.auth!.user.display_name); audit(req, "infra.prometheus.associate", n.id, { instance: p.data.instance });
+  res.json({ ok: true });
+});
+infraRouter.delete("/prometheus/associations/:id", requireRole("admin"), (req, res) => {
+  if (!clearAssociation(req.params.id)) return res.status(404).json({ error: "not_found" });
+  audit(req, "infra.prometheus.dissociate", req.params.id); res.json({ ok: true });
+});
+
 infraRouter.post("/nodes", requireRole("admin"), (req, res) => {
   const p = nodeSchema.safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
   if (p.data.parentId && !getNode(p.data.parentId)) return res.status(404).json({ error: "parent_not_found" });

@@ -63,10 +63,14 @@ export async function queryRange(
 // The `instance` label a host's node_exporter series carries: the
 // PROMETHEUS_INSTANCE_<HOST> override if set (scrape configs often relabel it
 // to a friendly name), otherwise the default "<ip>:9100".
+// B3-05e: the instance label is now RESOLVED from Prometheus' own target list (engines/promResolver.ts registers itself here): a stored/forced
+// association, else the one target scraped at the resource's address. The "<ip>:9100" convention stays as the last resort only.
+let instanceResolver: ((resourceId: string) => string | null) | null = null;
+export function setInstanceResolver(fn: (resourceId: string) => string | null) { instanceResolver = fn; }
 export function promInstanceFor(host: { id: string; ip: string }): string {
   // PROMETHEUS_INSTANCE_<ID> works for any resource id (non-alphanumerics become "_"), not only a fixed list of machines.
   const key = `PROMETHEUS_INSTANCE_${host.id.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
-  return env.prometheus.instances[host.id] || process.env[key] || (host.ip && host.ip !== "unknown" ? `${host.ip}:9100` : host.id);
+  return env.prometheus.instances[host.id] || process.env[key] || instanceResolver?.(host.id) || (host.ip && host.ip !== "unknown" ? `${host.ip}:9100` : host.id);
 }
 
 // Best-effort node_exporter-style queries, keyed on the instance label above.
@@ -113,4 +117,71 @@ export async function queryVector(promql: string): Promise<{ metric: Record<stri
     const body = (await res.json()) as any; lastError = null;
     return ((body?.data?.result ?? []) as any[]).map((r) => ({ metric: r.metric ?? {}, value: Number(r.value?.[1]) })).filter((r) => Number.isFinite(r.value));
   } catch (err) { lastError = err instanceof Error ? err.message : String(err); return []; }
+}
+
+// ---- B3-05e: native Prometheus metadata (/api/v1/targets). Never throws; an unreadable answer is NOT an empty answer.
+export interface PromTarget {
+  job: string;
+  instance: string;            // the `instance` label as Prometheus stores it (what `up{instance=…}` is keyed on)
+  address: string;             // host:port actually scraped (__address__ or the scrape URL authority)
+  scrapeUrl: string;
+  health: "up" | "down" | "unknown";
+  lastScrape: string | null;
+  scrapeIntervalSec: number | null;
+  lastError: string;
+}
+export type PromTargetsResult = { ok: true; targets: PromTarget[] } | { ok: false; error: string };
+
+/** Pure: shape the /api/v1/targets payload. Targets without a usable identity are dropped, nothing is invented. */
+export function parseTargets(body: any): PromTarget[] {
+  const active = body?.data?.activeTargets;
+  if (!Array.isArray(active)) return [];
+  const out: PromTarget[] = [];
+  for (const t of active) {
+    const labels = t?.labels ?? {}; const discovered = t?.discoveredLabels ?? {};
+    const instance = String(labels.instance ?? "").trim(); const job = String(labels.job ?? t?.scrapePool ?? "").trim();
+    let scrapeUrl = String(t?.scrapeUrl ?? "");
+    let address = String(discovered.__address__ ?? "").trim();
+    if (!address) { try { address = new URL(scrapeUrl).host; } catch { address = ""; } }
+    if (!instance && !address) continue;
+    const interval = Number.parseFloat(String(t?.scrapeInterval ?? "")); // "15s" → 15
+    out.push({ job, instance: instance || address, address: address || instance, scrapeUrl, health: t?.health === "up" ? "up" : t?.health === "down" ? "down" : "unknown",
+      lastScrape: typeof t?.lastScrape === "string" && !t.lastScrape.startsWith("0001") ? t.lastScrape : null, scrapeIntervalSec: Number.isFinite(interval) ? interval : null, lastError: String(t?.lastError ?? "") });
+  }
+  return out;
+}
+
+export async function listTargets(): Promise<PromTargetsResult> {
+  if (!prometheusAvailable()) return { ok: false, error: "Prometheus non configuré" };
+  try {
+    const url = new URL("/api/v1/targets", env.prometheus.baseUrl);
+    url.searchParams.set("state", "active");
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) throw new Error(`prometheus http ${res.status}`);
+    const body = (await res.json()) as any;
+    if (body?.status !== "success") throw new Error(String(body?.error ?? "réponse inattendue"));
+    lastError = null;
+    return { ok: true, targets: parseTargets(body) };
+  } catch (err) {
+    lastError = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: lastError };
+  }
+}
+
+/** Distinguishes "the series does not exist" (empty) from "Prometheus did not answer" (error): the first says something about the infrastructure, the second does not. */
+export type DetailedValue = { state: "ok"; value: number; sampledAt: number | null } | { state: "empty" } | { state: "error"; error: string };
+export async function queryDetailed(promql: string): Promise<DetailedValue> {
+  if (!prometheusAvailable()) return { state: "error", error: "Prometheus non configuré" };
+  try {
+    const url = new URL("/api/v1/query", env.prometheus.baseUrl);
+    url.searchParams.set("query", promql);
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(`prometheus http ${res.status}`);
+    const body = (await res.json()) as any;
+    if (body?.status !== "success") throw new Error(String(body?.error ?? "réponse inattendue"));
+    const r = body?.data?.result?.[0];
+    if (!r?.value) return { state: "empty" };
+    const v = Number(r.value[1]); if (!Number.isFinite(v)) return { state: "empty" };
+    return { state: "ok", value: v, sampledAt: typeof r.value[0] === "number" ? r.value[0] : null };
+  } catch (err) { return { state: "error", error: err instanceof Error ? err.message : String(err) }; }
 }

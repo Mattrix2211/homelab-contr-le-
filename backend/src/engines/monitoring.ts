@@ -5,6 +5,7 @@ import { deriveState, isDeliberate } from "./health/resourceState.js";
 import { dockerAvailable, dockerLastError, listContainers } from "../integrations/docker.js";
 import { getNodeStatus, proxmoxAvailable, proxmoxLastError } from "../integrations/proxmox.js";
 import { promInstanceFor, promMetrics, prometheusAvailable } from "../integrations/prometheus.js";
+import { refreshPromView } from "./promResolver.js";
 import { truenasAvailable, truenasLastError, listPools } from "../integrations/truenas.js";
 import { getStatus as getHaStatus, homeAssistantAvailable, homeAssistantLastError } from "../integrations/homeassistant.js";
 import { eventsRepo } from "../db/repo.js";
@@ -394,6 +395,8 @@ export async function refreshSnapshot(): Promise<Snapshot> {
   }
 
   dockerFailTicks = fetchFailed ? dockerFailTicks + 1 : 0;
+  // B3-05e: resolve which Prometheus target belongs to which machine BEFORE any host is measured (shared 10 s read; never throws).
+  if (prometheusAvailable()) await refreshPromView().catch(() => undefined);
   const rawHosts = confirmHostStatuses(
     await Promise.all(activeHostDefs().map(async (h) => ({ ...(await buildHostStatus(h, containers)), promInstance: promInstanceFor(h) })))
   );

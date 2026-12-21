@@ -4,7 +4,9 @@
 import { createHash } from "node:crypto";
 import { env } from "../config/env.js";
 import { INTEGRATIONS } from "../integrations/catalog.js";
-import { promMetrics, prometheusAvailable } from "../integrations/prometheus.js";
+import { prometheusAvailable, queryDetailed } from "../integrations/prometheus.js";
+import { refreshPromView } from "./promResolver.js";
+import { measureState, targetState } from "./promTargets.js";
 import { probeDocker, type ProbeStage } from "../integrations/docker.js";
 import { listGuests, proxmoxAvailable } from "../integrations/proxmox.js";
 import { db } from "../db/client.js";
@@ -73,14 +75,25 @@ export async function runDiagnostics(now = Date.now()): Promise<Report> {
       detail: err ?? ((g?.length ?? 0) > 0 ? `${g!.length} invité(s) remonté(s)` : "Connecté mais aucun invité remonté (droits du jeton ? nœud ?)") });
   } else push({ id: "pipe:proxmox", group: "pipeline", label: "Remontée Proxmox (VM / LXC)", status: "skipped", detail: "Intégration non configurée" });
   if (prometheusAvailable()) {
-    const t = Date.now(); let up = 0, none = 0, down = 0;
-    for (const h of snap.hosts) {
-      const v = await promMetrics.up((h as any).promInstance ?? h.ip).catch(() => null);
-      if (v === null) none++; else if (v < 1) down++; else up++;
+    // B3-05e: the verdict comes from Prometheus' own target list and the stored associations, not from one guessed label. Distinct outcomes:
+    // collecting / failing / voluntary stop / no association / unreadable (Prometheus did not answer = unknown, never "no target").
+    const t = Date.now();
+    const pv = await refreshPromView(true);
+    const states = pv.resolutions.map((r) => ({ r, s: targetState(r, pv.hosts.find((h) => h.id === r.resourceId)!, pv.readable, Date.now()) }));
+    const count = (s: string) => states.filter((x) => x.s === s).length;
+    const unresolved = states.filter((x) => x.s === "unresolved" || x.s === "absent");
+    const proposed = unresolved.filter((x) => x.r.status === "proposed").length, ambiguous = unresolved.filter((x) => x.r.status === "ambiguous").length;
+    const measured: Record<string, number> = { available: 0, absent: 0, unknown: 0, stale: 0 };
+    if (pv.readable) for (const x of states.filter((s) => s.s === "collecting")) {
+      const inst = x.r.instance; if (!inst) continue;
+      const m = await queryDetailed(`node_memory_MemTotal_bytes{instance="${inst.replace(/["\\]/g, "")}"}`); measured[measureState(x.s, m.state)]++;
     }
-    push({ id: "pipe:prometheus", group: "pipeline", label: "Métriques Prometheus par machine", durationMs: Date.now() - t,
-      status: snap.hosts.length === 0 ? "warn" : up === 0 ? "fail" : none + down > 0 ? "warn" : "ok",
-      detail: `${up} cible(s) active(s), ${down} arrêtée(s), ${none} sans cible sur ${snap.hosts.length} machine(s)` });
+    push({ id: "pipe:prometheus", group: "pipeline", label: "Cibles Prometheus par machine", durationMs: Date.now() - t,
+      status: !pv.readable ? "fail" : pv.hosts.length === 0 ? "warn" : count("collecting") === 0 ? "fail" : count("down") + count("stale") + unresolved.length > 0 ? "warn" : "ok",
+      detail: !pv.readable ? `Prometheus illisible (état des cibles inconnu) : ${pv.error}`
+        : `${count("collecting")} collectée(s), ${count("down")} en échec, ${count("stale")} périmée(s), ${count("voluntary_stop")} arrêt(s) volontaire(s), ${unresolved.length} sans association (${proposed} proposée(s), ${ambiguous} ambiguë(s)) sur ${pv.hosts.length} ressource(s)` });
+    if (pv.readable) push({ id: "pipe:prometheus-measures", group: "pipeline", label: "Mesures Prometheus des machines collectées", status: measured.absent + measured.unknown + measured.stale > 0 ? "warn" : "ok",
+      detail: `${measured.available} disponible(s), ${measured.stale} périmée(s), ${measured.absent} absente(s), ${measured.unknown} inconnue(s)` });
   } else push({ id: "pipe:prometheus", group: "pipeline", label: "Métriques Prometheus par machine", status: "skipped", detail: "Intégration non configurée" });
 
   // 3. authorisation by SIMULATION (no account is touched): the same filters the API applies
