@@ -78,6 +78,10 @@ function IntegrationCard({ item }: { item: IntegrationState }) {
               <span>{f.label}{f.required ? " *" : ""}</span>
               {f.kind === "bool" ? (
                 <input type="checkbox" checked={current(f.key) === true} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.checked }))} />
+              ) : f.kind === "select" ? (
+                <select name={`${item.id}-${f.key}`} value={String(current(f.key) ?? f.options?.[0]?.value ?? "")} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}>
+                  {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
               ) : f.kind === "secret" ? (
                 <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <input

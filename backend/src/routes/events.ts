@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { eventsRepo, auditRepo } from "../db/repo.js";
 import { getSnapshot } from "../engines/monitoring.js";
+import { groupEvents, type EventRow } from "../engines/eventGroups.js";
 import { neutralAlertsFor, bySeverityThenDate } from "../engines/resourceAlerts.js";
 
 export const eventsRouter = Router();
@@ -19,6 +20,14 @@ eventsRouter.get("/", (req, res) => {
   // restricted account: nothing, unless it holds the "alerts of my granted resources" permission (neutral alerts only, never the stored text)
   if (req.auth!.user.tech_scope !== "all") return res.json({ events: neutralAlertsFor(req.auth!.user, getSnapshot(), { history: true, limit }) });
   res.json({ events: eventsRepo.list(limit) });
+});
+
+eventsRouter.get("/grouped", (req, res) => {
+  // B3-05e lot 6: repeated events grouped (count, first / last occurrence, still active or not). Full technical accounts only: restricted accounts keep the neutral list.
+  if (req.auth!.user.tech_scope !== "all") return res.status(403).json({ error: "insufficient_scope" });
+  const limit = clampLimit(req.query.limit, 500, 2000);
+  const groups = groupEvents(eventsRepo.list(limit) as EventRow[]).filter((g) => g.category === "alert" || req.query.all === "1");
+  res.json({ groups, activeGroups: groups.filter((g) => g.status === "active").length, scannedEvents: limit });
 });
 
 eventsRouter.get("/alerts", (req, res) => {

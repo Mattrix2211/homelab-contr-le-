@@ -305,7 +305,8 @@ export interface AnomalyInfo {
 export interface IntegrationField {
   key: string;
   label: string;
-  kind: "url" | "text" | "secret" | "bool";
+  kind: "url" | "text" | "secret" | "bool" | "select";
+  options?: { value: string; label: string }[];
   required: boolean;
   help: string | null;
   value: string | boolean | null;

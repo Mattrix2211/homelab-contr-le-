@@ -17,15 +17,16 @@ import { getDeviceCount, zigbee2mqttLastError } from "./zigbee2mqtt.js";
 import { listContainers, dockerLastError } from "./docker.js";
 import { grocy, grocyLastError } from "./grocy.js";
 import { mealie, mealieLastError } from "./mealie.js";
-import { getMonitors, uptimeKumaLastError } from "./uptimeKuma.js";
+import { readAllKuma } from "./uptimeKuma.js";
 
-export type FieldKind = "url" | "text" | "secret" | "bool";
+export type FieldKind = "url" | "text" | "secret" | "bool" | "select";
 export interface FieldDef {
   key: string; // property under env.<integration>
   label: string;
   kind: FieldKind;
   required?: boolean;
   help?: string;
+  options?: { value: string; label: string }[];
 }
 export interface TestResult {
   ok: boolean;
@@ -47,6 +48,13 @@ function verdict(value: unknown, lastError: string | null, okMessage: string): T
   if (value === null || value === undefined) return { ok: false, message: "Aucune réponse exploitable" };
   return { ok: true, message: okMessage };
 }
+
+// Tests the instance that THIS catalog entry configures (n = 1 for the main one), not "the first configured instance".
+const kumaTest = (n: number) => async (): Promise<TestResult> => {
+  const id = n === 1 ? "default" : `kuma${n}`; const r = (await readAllKuma()).find((x) => x.instance.id === id);
+  if (!r) return { ok: false, message: "Instance non configurée : adresse et clé API requises, et l’intégration doit être activée" };
+  return r.available ? { ok: true, message: `${r.monitors?.length ?? 0} sonde(s) · point de vue ${r.instance.vantage === "independent" ? "indépendant" : "interne"}` } : { ok: false, message: r.error ?? "Instance injoignable" };
+};
 
 const url = (label = "Adresse (URL)"): FieldDef => ({ key: "baseUrl", label, kind: "url", required: true, help: "Ex. http://192.168.1.10:8123" });
 
@@ -117,8 +125,23 @@ export const INTEGRATIONS: IntegrationDef[] = [
   },
   {
     id: "uptimeKuma", label: "Uptime Kuma", description: "Sondes de disponibilité.",
-    fields: [url(), { key: "apiKey", label: "Clé API", kind: "secret" }],
-    test: async () => { const m = await getMonitors(); const e = uptimeKumaLastError(); return e ? { ok: false, message: e } : { ok: true, message: `${m.length} sonde(s)` }; },
+    fields: [url(), { key: "apiKey", label: "Clé API", kind: "secret" }, { key: "label", label: "Nom affiché", kind: "text" }, { key: "vantage", label: "Point de vue", kind: "select", options: [{ value: "internal", label: "Interne (dans l’infrastructure surveillée)" }, { value: "independent", label: "Indépendant (hors de l’infrastructure surveillée)" }], help: "Une instance indépendante continue de surveiller quand Squale ou son serveur est hors service." }],
+    test: kumaTest(1),
+  },
+  {
+    id: "uptimeKuma2", label: "Uptime Kuma (2e instance)", description: "Sondes de disponibilité.",
+    fields: [url(), { key: "apiKey", label: "Clé API", kind: "secret" }, { key: "label", label: "Nom affiché", kind: "text" }, { key: "vantage", label: "Point de vue", kind: "select", options: [{ value: "internal", label: "Interne (dans l’infrastructure surveillée)" }, { value: "independent", label: "Indépendant (hors de l’infrastructure surveillée)" }], help: "Une instance indépendante continue de surveiller quand Squale ou son serveur est hors service." }],
+    test: kumaTest(2),
+  },
+  {
+    id: "uptimeKuma3", label: "Uptime Kuma (3e instance)", description: "Sondes de disponibilité.",
+    fields: [url(), { key: "apiKey", label: "Clé API", kind: "secret" }, { key: "label", label: "Nom affiché", kind: "text" }, { key: "vantage", label: "Point de vue", kind: "select", options: [{ value: "internal", label: "Interne (dans l’infrastructure surveillée)" }, { value: "independent", label: "Indépendant (hors de l’infrastructure surveillée)" }], help: "Une instance indépendante continue de surveiller quand Squale ou son serveur est hors service." }],
+    test: kumaTest(3),
+  },
+  {
+    id: "uptimeKuma4", label: "Uptime Kuma (4e instance)", description: "Sondes de disponibilité.",
+    fields: [url(), { key: "apiKey", label: "Clé API", kind: "secret" }, { key: "label", label: "Nom affiché", kind: "text" }, { key: "vantage", label: "Point de vue", kind: "select", options: [{ value: "internal", label: "Interne (dans l’infrastructure surveillée)" }, { value: "independent", label: "Indépendant (hors de l’infrastructure surveillée)" }], help: "Une instance indépendante continue de surveiller quand Squale ou son serveur est hors service." }],
+    test: kumaTest(4),
   },
 ];
 

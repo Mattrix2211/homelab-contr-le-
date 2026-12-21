@@ -19,11 +19,12 @@ export interface KumaReading { instance: Omit<KumaInstance, "apiKey" | "baseUrl"
 
 const errors = new Map<string, string | null>();
 
+const vantageOf = (v: string): "internal" | "independent" => (v === "independent" ? "independent" : "internal");
 export function kumaInstances(): KumaInstance[] {
   const out: KumaInstance[] = [];
   const k = env.uptimeKuma;
-  if (k.enabled && k.baseUrl && k.apiKey) out.push({ id: "default", label: env.uptimeKumaLabel, vantage: env.uptimeKumaVantage, baseUrl: k.baseUrl, apiKey: k.apiKey });
-  for (const x of env.uptimeKumaExtra) if (x.enabled && x.baseUrl && x.apiKey) out.push({ id: `kuma${x.n}`, label: x.label, vantage: x.vantage, baseUrl: x.baseUrl, apiKey: x.apiKey });
+  if (k.enabled && k.baseUrl && k.apiKey) out.push({ id: "default", label: k.label || "Uptime Kuma", vantage: vantageOf(k.vantage), baseUrl: k.baseUrl, apiKey: k.apiKey });
+  for (const x of env.uptimeKumaExtra) if (x.enabled && x.baseUrl && x.apiKey) out.push({ id: `kuma${x.n}`, label: x.label || `Uptime Kuma ${x.n}`, vantage: vantageOf(x.vantage), baseUrl: x.baseUrl, apiKey: x.apiKey });
   return out;
 }
 export function uptimeKumaAvailable(): boolean { return kumaInstances().length > 0; }

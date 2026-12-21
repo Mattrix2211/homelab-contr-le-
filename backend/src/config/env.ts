@@ -10,6 +10,10 @@ function num(v: string | undefined, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+const kumaExtra = (n: number) => ({
+  n, enabled: bool(process.env[`UPTIME_KUMA_${n}_ENABLED`], false), baseUrl: process.env[`UPTIME_KUMA_${n}_URL`] ?? "", apiKey: process.env[`UPTIME_KUMA_${n}_API_KEY`] ?? "",
+  label: process.env[`UPTIME_KUMA_${n}_LABEL`] ?? `Uptime Kuma ${n}`, vantage: process.env[`UPTIME_KUMA_${n}_VANTAGE`] ?? "internal",
+});
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? "development",
   port: num(process.env.PORT, 4000),
@@ -83,15 +87,14 @@ export const env = {
     enabled: bool(process.env.UPTIME_KUMA_ENABLED, false),
     baseUrl: process.env.UPTIME_KUMA_URL ?? "",
     apiKey: process.env.UPTIME_KUMA_API_KEY ?? "",
+    // B3-05e lot 6: label and vantage point are editable from the UI like the rest ("independent" = does not depend on the supervised infrastructure)
+    label: process.env.UPTIME_KUMA_LABEL ?? "Uptime Kuma",
+    vantage: process.env.UPTIME_KUMA_VANTAGE ?? "internal",
   },
-  // B3-05c: further Uptime Kuma instances (UPTIME_KUMA_2_* .. UPTIME_KUMA_4_*), each with its own vantage point: "internal" = runs inside the supervised
-  // infrastructure, "independent" = does not depend on it (e.g. on Home Assistant OS) and keeps watching when Squale or its LXC is gone.
-  uptimeKumaVantage: (process.env.UPTIME_KUMA_VANTAGE === "independent" ? "independent" : "internal") as "internal" | "independent",
-  uptimeKumaLabel: process.env.UPTIME_KUMA_LABEL ?? "Uptime Kuma",
-  uptimeKumaExtra: [2, 3, 4].map((n) => ({
-    n, enabled: bool(process.env[`UPTIME_KUMA_${n}_ENABLED`], false), baseUrl: process.env[`UPTIME_KUMA_${n}_URL`] ?? "", apiKey: process.env[`UPTIME_KUMA_${n}_API_KEY`] ?? "",
-    label: process.env[`UPTIME_KUMA_${n}_LABEL`] ?? `Uptime Kuma ${n}`, vantage: (process.env[`UPTIME_KUMA_${n}_VANTAGE`] === "independent" ? "independent" : "internal") as "internal" | "independent",
-  })),
+  // B3-05c / B3-05e: further Uptime Kuma instances. Each is a catalog integration (uptimeKuma2..4) so it can be configured from the UI;
+  // UPTIME_KUMA_2_* .. _4_* still seed the defaults. `uptimeKumaExtra` lists the same objects.
+  uptimeKuma2: kumaExtra(2), uptimeKuma3: kumaExtra(3), uptimeKuma4: kumaExtra(4),
+  get uptimeKumaExtra() { return [this.uptimeKuma2, this.uptimeKuma3, this.uptimeKuma4]; },
   adguard: {
     enabled: bool(process.env.ADGUARD_ENABLED, false),
     baseUrl: process.env.ADGUARD_URL ?? "",

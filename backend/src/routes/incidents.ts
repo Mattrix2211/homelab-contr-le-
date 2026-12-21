@@ -65,6 +65,9 @@ incidentsRouter.get("/overview", (req, res) => {
   res.json({ open: list.filter((x) => x.status === "open").length, acknowledged: list.filter((x) => x.status === "acknowledged").length, critical: list.filter((x) => x.severity === "critical").length, oldestOpenAt: list.map((x) => x.openedAt).sort()[0] ?? null, lastResolved: lastOk });
 });
 
+const watchedKuma = (monitor: string, self: string, all: { instance: { id: string; label: string } }[]): { id: string; basis: "name" } | null => {
+  const n = monitor.toLowerCase(); const o = all.find((x) => x.instance.id !== self && n.includes(x.instance.label.toLowerCase())); return o ? { id: o.instance.id, basis: "name" } : null;
+};
 // Probes: who measured what, from where, how fresh; where the views disagree. Full technical accounts only.
 incidentsRouter.get("/probes", requireFullTech, async (_req, res) => {
   const readings = kumaInstances().length ? await readAllKuma() : [];
@@ -76,7 +79,8 @@ incidentsRouter.get("/probes", requireFullTech, async (_req, res) => {
     configured: readings.length, independentConfigured: readings.some((r) => r.instance.vantage === "independent"),
     instances: readings.map((r) => ({ id: r.instance.id, label: r.instance.label, vantage: r.instance.vantage, available: r.available, error: r.error, checkedAt: r.checkedAt,
       counts: { up: r.monitors.filter((m) => m.status === "up").length, down: r.monitors.filter((m) => m.status === "down").length, pending: r.monitors.filter((m) => m.status === "pending").length, maintenance: r.monitors.filter((m) => m.status === "maintenance").length },
-      monitors: r.monitors.map((m) => ({ name: m.name, status: m.status, responseTimeMs: m.responseTimeMs })) })),
+      // a monitor that WATCHES another Kuma (suspected from its name) is not a connection to it: `connected` is what Squale itself read from that instance
+      monitors: r.monitors.map((m) => ({ name: m.name, status: m.status, responseTimeMs: m.responseTimeMs, watchesInstance: watchedKuma(m.name, r.instance.id, readings) })) })),
     disagreements,
   });
 });

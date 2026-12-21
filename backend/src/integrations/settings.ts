@@ -148,7 +148,7 @@ export function describeIntegrations() {
       enabled: !!t.enabled,
       source: r ? "ui" : "env",
       fields: def.fields.map((f) => ({
-        key: f.key, label: f.label, kind: f.kind, required: !!f.required, help: f.help ?? null,
+        key: f.key, label: f.label, kind: f.kind, required: !!f.required, help: f.help ?? null, ...(f.options ? { options: f.options } : {}),
         value: f.kind === "secret" ? null : (t[f.key] ?? (f.kind === "bool" ? false : "")),
         secretSet: f.kind === "secret" ? !!t[f.key] : undefined,
       })),
