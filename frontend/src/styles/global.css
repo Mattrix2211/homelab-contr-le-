@@ -1150,6 +1150,8 @@ input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outl
 .react-flow__edge.topo-edge--hosted path { stroke: var(--color-text-tertiary); stroke-width: 1.8; }
 .react-flow__edge.topo-edge--depends_on path { stroke: var(--color-text-tertiary); stroke-dasharray: 6 4; }
 .react-flow__edge.topo-edge--connected_to path { stroke: var(--color-text-tertiary); stroke-dasharray: 1.5 4; stroke-linecap: round; }
+.react-flow__edge.topo-edge--proposed path { stroke: var(--color-border); stroke-dasharray: 3 5; opacity: .7; }
+.topo-card__sources { font: 600 9px var(--font-mono); color: var(--color-text-secondary); border: 1px solid var(--color-border); border-radius: 4px; padding: 0 4px; letter-spacing: .04em; }
 .react-flow__edge.is-hot path { stroke: var(--status-degraded); stroke-width: 2.2; }
 .react-flow__minimap { background: var(--color-surface); border: 1px solid var(--color-border); }
 .topo__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 11.5px; color: var(--color-text-secondary); }

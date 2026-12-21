@@ -7,14 +7,14 @@ import { NODE, autoLayout, impactedBy, initialFolds, matchesState, rootProblems,
 import { techIcon, techName } from "../lib/techIcons";
 import { stateLabel } from "./StatusBadge";
 
-interface TopoData extends Record<string, unknown> { n: InfraNode; tone: "ok" | "warn" | "crit" | "muted"; folded: number; hasKids: boolean; dim: boolean; impacted: boolean; root: boolean; selected: boolean; level: 0 | 1 | 2; onToggle: (id: string) => void; onOpen: (id: string) => void }
+interface TopoData extends Record<string, unknown> { sources: boolean; n: InfraNode; tone: "ok" | "warn" | "crit" | "muted"; folded: number; hasKids: boolean; dim: boolean; impacted: boolean; root: boolean; selected: boolean; level: 0 | 1 | 2; onToggle: (id: string) => void; onOpen: (id: string) => void }
 type TopoNode = Node<TopoData, "topo">;
 
 const zoomLevel = (zoom: number) => (zoom < 0.45 ? 0 : zoom < 0.85 ? 1 : 2);
 
 /** One resource: logo or equipment icon, name, nature and state; at higher zoom its measured CPU / RAM. The detail follows the zoom, never invents a value. */
 const TopoCard = memo(function TopoCard({ data }: NodeProps<TopoNode>) {
-  const { n, tone, folded, hasKids, dim, impacted, root, selected, level, onToggle, onOpen } = data;
+  const { n, tone, folded, hasKids, dim, impacted, root, selected, level, onToggle, onOpen } = data; const sourcesOn = data.sources === true;
   const icon = techIcon(n);
   const live = n.live;
   const metrics = level >= 2 && live.state === "operational" ? [live.cpuPercent !== undefined ? `CPU ${Math.round(live.cpuPercent)} %` : "", live.ramPercent !== undefined ? `RAM ${Math.round(live.ramPercent)} %` : ""].filter(Boolean).join(" · ") : "";
@@ -31,6 +31,7 @@ const TopoCard = memo(function TopoCard({ data }: NodeProps<TopoNode>) {
         {level >= 1 && <span className="topo-card__kind">{kindLabel(n)}{n.review === "proposed" ? " · proposé" : ""}</span>}
         {metrics && <span className="topo-card__metrics">{metrics}</span>}
       </span>
+      {sourcesOn && (n.sources ?? []).length > 0 && <span className="topo-card__sources" title={(n.sources ?? []).map((s) => s.label).join(", ")}>{(n.sources ?? []).map((s) => s.label[0]).join("")}</span>}
       <span className="topo-card__dot" aria-hidden="true" />
       </div>
       {hasKids && (
@@ -57,6 +58,9 @@ function Inner({ nodes, edges, visible, selectedId, onSelect, canManage, onMove 
   const [find, setFind] = useState("");
   const [full, setFull] = useState(false);
   const [map, setMap] = useState(false);
+  // relation layers: hosting (physical / virtual), application dependency, network link, and the supervision sources shown on each card
+  const [layers, setLayers] = useState({ hosting: true, dependency: true, network: true, sources: false });
+  const flip = (k: keyof typeof layers) => setLayers((l) => ({ ...l, [k]: !l[k] }));
 
   const toggle = useCallback((id: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const { pos, shown, hiddenKids } = useMemo(() => autoLayout(nodes, collapsed, visible), [nodes, collapsed, visible]);
@@ -71,20 +75,22 @@ function Inner({ nodes, edges, visible, selectedId, onSelect, canManage, onMove 
     const p = moved.get(n.id) ?? pos.get(n.id)!;
     const dim = (filtering && !keep(n)) || (highlight && problems.size > 0 && !problems.has(n.id) && !impacted.has(n.id));
     return { id: n.id, type: "topo", position: p, width: NODE.w, height: NODE.h, draggable: true, selectable: false, focusable: false,
-      data: { n, tone: nodeTone(n), folded: hiddenKids.get(n.id) ?? 0, hasKids: collapsed.has(n.id) || nodes.some((c) => c.parentId === n.id && (!visible || visible.has(c.id))), dim, impacted: impacted.has(n.id), root: highlight && roots.has(n.id), selected: selectedId === n.id, level, onToggle: toggle, onOpen: onSelect } };
-  }), [shown, pos, moved, hiddenKids, collapsed, nodes, visible, selectedId, filtering, keep, highlight, problems, impacted, roots, toggle, level, onSelect]);
+      data: { sources: layers.sources, n, tone: nodeTone(n), folded: hiddenKids.get(n.id) ?? 0, hasKids: collapsed.has(n.id) || nodes.some((c) => c.parentId === n.id && (!visible || visible.has(c.id))), dim, impacted: impacted.has(n.id), root: highlight && roots.has(n.id), selected: selectedId === n.id, level, onToggle: toggle, onOpen: onSelect } };
+  }), [shown, pos, moved, hiddenKids, collapsed, nodes, visible, selectedId, filtering, keep, highlight, problems, impacted, roots, toggle, level, onSelect, layers.sources]);
 
   const rfEdges = useMemo<Edge[]>(() => {
     const ids = new Set(shown.map((n) => n.id));
     const out: Edge[] = [];
-    for (const n of shown) if (n.parentId && ids.has(n.parentId)) out.push({ id: `h:${n.id}`, source: n.parentId, target: n.id, type: "smoothstep", className: "topo-edge topo-edge--hosted", data: { rel: "hosted_on" } });
+    const proposed = new Map(nodes.map((n) => [n.id, n.review === "proposed"]));
+    if (layers.hosting) for (const n of shown) if (n.parentId && ids.has(n.parentId)) out.push({ id: `h:${n.id}`, source: n.parentId, target: n.id, type: "smoothstep", className: `topo-edge topo-edge--hosted${proposed.get(n.id) || proposed.get(n.parentId) ? " topo-edge--proposed" : ""}`, data: { rel: "hosted_on" } });
     for (const e of edges) {
       if (e.kind === "hosted_on" || !ids.has(e.from) || !ids.has(e.to)) continue;
+      if ((e.kind === "depends_on" && !layers.dependency) || (e.kind === "connected_to" && !layers.network)) continue;
       const hot = highlight && (impacted.has(e.from) || problems.has(e.to));
       out.push({ id: e.id, source: e.to, target: e.from, type: "smoothstep", className: `topo-edge topo-edge--${e.kind}${hot ? " is-hot" : ""}`, markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 }, data: { rel: e.kind } });
     }
     return out;
-  }, [shown, edges, highlight, impacted, problems]);
+  }, [shown, nodes, edges, highlight, impacted, problems, layers]);
 
   // fit when the set of displayed resources changes (fold, filter, new resource), never below a readable size
   const sig = shown.map((n) => n.id).join("|");
@@ -127,7 +133,10 @@ function Inner({ nodes, edges, visible, selectedId, onSelect, canManage, onMove 
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setCollapsed(new Set(nodes.filter((n) => nodes.some((c) => c.parentId === n.id) && n.parentId).map((n) => n.id)))}>Replier</button>
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setCollapsed(new Set())}>Tout déplier</button>
         <button type="button" className={`btn btn--sm ${map ? "btn--primary" : "btn--ghost"}`} aria-pressed={map} onClick={() => setMap((v) => !v)}>Aperçu</button>
-        {moved.size > 0 && <button type="button" className="btn btn--sm btn--ghost" onClick={reset}>Disposition automatique</button>}
+        {(moved.size > 0 || nodes.some((n) => n.layout)) && <button type="button" className="btn btn--sm btn--ghost" onClick={() => { for (const n of nodes) if (n.layout) onMove?.(n.id, null); reset(); }}>Réinitialiser la disposition</button>}
+        <div className="seg" role="group" aria-label="Couches de relations">
+          {([["hosting", "Hébergement"], ["dependency", "Dépendances"], ["network", "Réseau"], ["sources", "Sources"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={layers[k]} className={`seg__b${layers[k] ? " is-on" : ""}`} onClick={() => flip(k)}>{l}</button>)}
+        </div>
         <button type="button" className="btn btn--sm btn--ghost" onClick={toggleFull} aria-pressed={full}>{full ? "Quitter le plein écran" : "Plein écran"}</button>
       </div>
       <div className="topo__canvas">
@@ -141,7 +150,7 @@ function Inner({ nodes, edges, visible, selectedId, onSelect, canManage, onMove 
       </div>
       <div className="topo__legend" aria-hidden="true">
         <span className="topo__swatch topo__swatch--ok" /> Opérationnel <span className="topo__swatch topo__swatch--warn" /> Dégradé / mesure douteuse <span className="topo__swatch topo__swatch--crit" /> En panne <span className="topo__swatch topo__swatch--muted" /> Inconnu / arrêt volontaire
-        <span className="text-tertiary"> · Trait plein : hébergement (physique) · pointillé : dépendance (logique) · points : lien réseau</span>
+        <span className="text-tertiary"> · Trait plein : hébergement · tirets : dépendance applicative · points : lien réseau · trait clair : relation non confirmée (proposée) · pastilles : sources de supervision</span>
       </div>
     </div>
   );
