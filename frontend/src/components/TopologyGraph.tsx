@@ -133,7 +133,7 @@ function Inner({ nodes, edges, visible, selectedId, onSelect, canManage, onMove 
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setCollapsed(new Set(nodes.filter((n) => nodes.some((c) => c.parentId === n.id) && n.parentId).map((n) => n.id)))}>Replier</button>
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setCollapsed(new Set())}>Tout déplier</button>
         <button type="button" className={`btn btn--sm ${map ? "btn--primary" : "btn--ghost"}`} aria-pressed={map} onClick={() => setMap((v) => !v)}>Aperçu</button>
-        {(moved.size > 0 || nodes.some((n) => n.layout)) && <button type="button" className="btn btn--sm btn--ghost" onClick={() => { for (const n of nodes) if (n.layout) onMove?.(n.id, null); reset(); }}>Réinitialiser la disposition</button>}
+        {(moved.size > 0 || nodes.some((n) => n.layout)) && <button type="button" className="btn btn--sm btn--ghost" onClick={() => { for (const n of nodes) if (n.layout) onMove?.(n.id, null); reset(); }}>Disposition automatique</button>}
         <div className="seg" role="group" aria-label="Couches de relations">
           {([["hosting", "Hébergement"], ["dependency", "Dépendances"], ["network", "Réseau"], ["sources", "Sources"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={layers[k]} className={`seg__b${layers[k] ? " is-on" : ""}`} onClick={() => flip(k)}>{l}</button>)}
         </div>

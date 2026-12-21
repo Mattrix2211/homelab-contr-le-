@@ -59,7 +59,8 @@ export function seedNodes(): { nodes: NodeSeed[]; edges: [string, string, "depen
     }
   }
   edges.push(["svc-grafana", "svc-prometheus", "depends_on"], ["svc-passerelle-zigbee", "ct:mosquitto", "depends_on"], ["svc-recettes", "svc-stock-courses", "depends_on"]);
-  return { nodes, edges };
+  const ids = new Set(nodes.map((n) => n.id));   // a user-shaped scenario has fewer services: never an edge to a resource that is not seeded
+  return { nodes, edges: edges.filter(([from, to]) => ids.has(from) && ids.has(to)) };
 }
 
 // ---- live state per scenario ----
