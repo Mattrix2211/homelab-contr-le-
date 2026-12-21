@@ -18,6 +18,7 @@ import { listContainers, dockerLastError } from "./docker.js";
 import { grocy, grocyLastError } from "./grocy.js";
 import { mealie, mealieLastError } from "./mealie.js";
 import { readAllKuma } from "./uptimeKuma.js";
+import { zigbeeViaHomeAssistant } from "./haInsight.js";
 
 export type FieldKind = "url" | "text" | "secret" | "bool" | "select";
 export interface FieldDef {
@@ -121,7 +122,13 @@ export const INTEGRATIONS: IntegrationDef[] = [
   {
     id: "zigbee2mqtt", label: "Zigbee2MQTT", description: "Appareils Zigbee.",
     fields: [url()],
-    test: async () => { const n = await getDeviceCount(); return verdict(n, zigbee2mqttLastError(), `${n} appareil(s)`); },
+    test: async () => {
+      const n = await getDeviceCount(); if (n !== null) return verdict(n, zigbee2mqttLastError(), `${n} appareil(s)`);
+      // Zigbee2MQTT exposes a WebSocket on /api, not always a REST list: the direct read is best-effort. Home Assistant's MQTT integration already knows the bridge.
+      const via = await zigbeeViaHomeAssistant();
+      if (via) return { ok: via.bridge !== "offline", message: `Pont ${via.bridge === "online" ? "en ligne" : via.bridge === "offline" ? "HORS LIGNE" : "d’état inconnu"} via Home Assistant (MQTT)${via.devices !== null ? ` · ${via.devices} appareil(s)` : ""} · lecture HTTP directe indisponible (${zigbee2mqttLastError() ?? "pas de réponse"})` };
+      return { ok: false, message: `Lecture HTTP directe indisponible (${zigbee2mqttLastError() ?? "pas de réponse"}) et Home Assistant ne voit pas le pont Zigbee2MQTT` };
+    },
   },
   {
     id: "uptimeKuma", label: "Uptime Kuma", description: "Sondes de disponibilité.",
