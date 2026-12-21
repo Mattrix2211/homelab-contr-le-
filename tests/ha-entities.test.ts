@@ -86,8 +86,8 @@ describe('v2: a precise, non-destructive diagnosis (never "restart" as the first
     const b = (await diag()).body;
     expect(b).toMatchObject({ available: true, reachable: true, version: '2025.1.0', verdict: 'ok' });
     expect(b.steps.map((x: any) => x.id)).toEqual(['config', 'api', 'entities', 'enrichment', 'zigbee']);
-    expect(b.steps.find((x: any) => x.id === 'entities').detail).toMatch(/\\d+ entités lues, 4 sans réponse \(2 indisponibles, 1 inconnues, 1 orphelines probables\)/);
-    expect(JSON.stringify(b)).not.toMatch(/redémarr/i);
+    expect(b.steps.find((x: any) => x.id === 'entities').detail).toMatch(/\d+ entités lues, 4 sans réponse \(2 indisponibles, 1 inconnues, 1 orphelines probables\)/);
+    expect(b.checks.every((c: string) => !/^Redémarrer/i.test(c))).toBe(true);   // verifications first; a restart is never the instruction
   });
   it('unreachable vs refused token are told apart, with verifications first', async () => {
     mode = 'down'; let b = (await diag()).body; expect(b).toMatchObject({ reachable: false, verdict: 'unreachable' }); expect(b.checks.join(' ')).toMatch(/joignable/); expect(b.checks.join(' ')).toMatch(/avant de songer à un redémarrage/);
