@@ -355,6 +355,8 @@ export interface InfraNode {
   maintenanceUntil?: string | null; maintenanceReason?: string | null; duplicateOf?: string | null; meta?: Record<string, unknown>; layout?: { x: number; y: number } | null;
   /** where the state and the measures of this resource really come from (full-technical accounts only) */
   sources?: { id: "prometheus" | "proxmox" | "docker"; label: string }[];
+  /** computed by the server from the review state and the absence history (full-technical accounts only) */
+  lifecycle?: "discovered" | "proposed" | "confirmed" | "active" | "voluntary_stop" | "temporarily_absent" | "obsolete" | "archived";
 }
 export interface InfraEdge { id: string; from: string; to: string; kind: "depends_on" | "hosted_on" | "connected_to" }
 

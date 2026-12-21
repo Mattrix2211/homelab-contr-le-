@@ -69,10 +69,16 @@ export function targetStateOf(resourceId: string, now = Date.now()): TargetState
   return r && h ? targetState(r, h, view.readable, now) : null;
 }
 
+let epoch = 0;
+/** Bumped on every association change so a cached reading derived from the old association is never served. */
+export const associationEpoch = () => epoch;
+/** The raw resolution status of a resource (none / proposed / ambiguous / automatic / confirmed): "no target at all" is not "a target to confirm". */
+export function resolutionStatusOf(resourceId: string): string | null { return view.resolutions.find((x) => x.resourceId === resourceId)?.status ?? null; }
+
 export function setAssociation(resourceId: string, instance: string, by: string) {
   db.prepare("INSERT INTO prom_target_map (resource_id, instance, created_by) VALUES (?, ?, ?) ON CONFLICT(resource_id) DO UPDATE SET instance = excluded.instance, created_by = excluded.created_by, created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").run(resourceId, instance, by);
-  view.at = 0;   // next read recomputes
+  view.at = 0; epoch++;   // next read recomputes
 }
 export function clearAssociation(resourceId: string): boolean {
-  const ok = db.prepare("DELETE FROM prom_target_map WHERE resource_id = ?").run(resourceId).changes > 0; view.at = 0; return ok;
+  const ok = db.prepare("DELETE FROM prom_target_map WHERE resource_id = ?").run(resourceId).changes > 0; view.at = 0; epoch++; return ok;
 }

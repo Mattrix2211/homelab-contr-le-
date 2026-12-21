@@ -3,7 +3,7 @@ import dagre from "@dagrejs/dagre";
 import type { InfraEdge, InfraNode } from "../api/types";
 import { buildForest, hasProblem } from "./topology";
 
-export const NODE = { w: 200, h: 52 };
+export const NODE = { w: 252, h: 70 };
 
 /** Hosting hierarchy is the layout skeleton (parent → child). Manual positions (node.layout) always win over the computed ones. */
 export function autoLayout(nodes: InfraNode[], collapsedIds: Set<string>, visible?: Set<string>): { pos: Map<string, { x: number; y: number }>; shown: InfraNode[]; hiddenKids: Map<string, number> } {
@@ -21,7 +21,7 @@ export function autoLayout(nodes: InfraNode[], collapsedIds: Set<string>, visibl
   const countAll = (t: ReturnType<typeof buildForest>[number]): number => t.children.reduce((s, c) => s + 1 + countAll(c), 0);
   for (const t of buildForest(nodes)) walk(t, false);
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "LR", nodesep: 14, ranksep: 70, marginx: 10, marginy: 10 });
+  g.setGraph({ rankdir: "LR", nodesep: 20, ranksep: 96, marginx: 12, marginy: 12 });
   g.setDefaultEdgeLabel(() => ({}));
   const ids = new Set(shown.map((n) => n.id));
   for (const n of shown) g.setNode(n.id, { width: NODE.w, height: NODE.h });
@@ -62,10 +62,29 @@ export const matchesState = (n: InfraNode, f: StateFilter): boolean => {
   return s === "operational";
 };
 
+/** What the daily map leaves out: a proposal nobody validated, an archived / hidden resource, an obsolete one (absent for long). A voluntary stop is NOT dormant: it is part of the installation. */
+export type Dormancy = "active" | "proposed" | "old";
+export const dormancy = (n: InfraNode): Dormancy => (n.review === "proposed" ? "proposed" : n.review === "hidden" || n.review === "archived" || n.lifecycle === "obsolete" || n.lifecycle === "archived" ? "old" : "active");
+/** Ids shown given the two switches; a resource whose parent is left out is left out too (never an orphan card floating without its host). */
+export function scopeIds(nodes: InfraNode[], showProposed: boolean, showOld: boolean): Set<string> {
+  const byId = new Map(nodes.map((n) => [n.id, n])); const memo = new Map<string, boolean>();
+  const ok = (n: InfraNode, g = 0): boolean => {
+    const hit = memo.get(n.id); if (hit !== undefined) return hit;
+    const d = dormancy(n); let r = d === "active" || (d === "proposed" && showProposed) || (d === "old" && showOld);
+    const p = n.parentId ? byId.get(n.parentId) : undefined; if (r && p && g < 16) r = ok(p, g + 1);
+    memo.set(n.id, r); return r;
+  };
+  return new Set(nodes.filter((n) => ok(n)).map((n) => n.id));
+}
+
 /** Groups folded when the map first opens. Up to 24 resources: nothing. Above: Compose stacks. Above 150: also every machine that hosts something and has NO problem below it,
  *  so a very large infrastructure opens on a handful of readable cards while a failing branch stays open (nothing is hidden where something is wrong). */
 export function initialFolds(nodes: InfraNode[]): Set<string> {
-  if (nodes.length <= 24) return new Set();
+  const kidsOf = new Map<string, InfraNode[]>(); for (const n of nodes) if (n.parentId) kidsOf.set(n.parentId, [...(kidsOf.get(n.parentId) ?? []), n]);
+  const bad = (id: string, g = 0): boolean => g < 12 && (kidsOf.get(id) ?? []).some((c) => hasProblem(c) || bad(c.id, g + 1));
+  // a Compose stack of more than three healthy services opens folded (the cards stay large and readable); a stack with a problem below it opens
+  const big = nodes.filter((n) => n.kind === "stack" && (kidsOf.get(n.id) ?? []).length > 3 && !hasProblem(n) && !bad(n.id)).map((n) => n.id);
+  if (nodes.length <= 24) return new Set(big);
   const out = new Set(nodes.filter((n) => n.kind === "stack").map((n) => n.id));
   if (nodes.length > 150) {
     const kids = new Map<string, InfraNode[]>(); for (const n of nodes) if (n.parentId) kids.set(n.parentId, [...(kids.get(n.parentId) ?? []), n]);

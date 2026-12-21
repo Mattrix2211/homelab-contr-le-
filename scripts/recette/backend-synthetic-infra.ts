@@ -60,7 +60,7 @@ serve(3109, "prometheus", (p, q) => {
     "192.0.2.10:9100": { mounts: [["/", () => 34], ["/mnt/pve-data", (d) => 61 + 0.04 * d]] },
     "192.0.2.24:9100": { mounts: [["/", (d, t) => 52 + 0.9 * d + Math.sin(t / 5000) * 0.3], ["/media/frigate", (d) => 62 + ((d % 4) / 4) * 26]] },   // "/" fills regularly; Frigate grows then its retention sweeps (a sawtooth)
     "domotique.lan:9100": { mounts: [["/", (_d, t) => 37 + Math.sin(t / 9000) * 0.2], ["/mnt/data", () => 22]] },
-    "192.0.2.22:9100": { mounts: [["/", () => 78.8], ["/mnt/data", () => 41.2]], stoppedAt: Math.floor(Date.now() / 1000) - 45 * 86400 },
+    "192.0.2.22:9100": { mounts: [["/", () => 78.8], ["/mnt/data", () => 41.2]], stoppedAt: Math.floor(Date.now() / 1000) - 26 * 3600 }   // stopped yesterday, like the Cockpit says: every page must agree on when the machine was last seen,
   };
   if (p === "/api/v1/query_range" && /node_filesystem/.test(qs)) {
     const prof = instOf ? PROFILES[instOf] : undefined;

@@ -188,7 +188,7 @@ export function Storage() {
       {available?.available === false ? (
         <EmptyState
           title="API TrueNAS non configurée"
-          description="Définissez TRUENAS_ENABLED=true, TRUENAS_URL et TRUENAS_API_KEY pour activer pools, disques, SMART et snapshots."
+          help="Activez l’intégration TrueNAS dans Administration › Intégrations (adresse et identifiants). Réglages d’environnement équivalents : TRUENAS_ENABLED, TRUENAS_URL, TRUENAS_API_KEY."
         />
       ) : (
         <>

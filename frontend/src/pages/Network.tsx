@@ -20,7 +20,7 @@ function AdGuardPanel() {
   const toggle = useToggleAdGuardProtection();
 
   if (data?.available === false) {
-    return <EmptyState title="API AdGuard non configurée" description="Définissez ADGUARD_ENABLED=true et ADGUARD_URL pour voir les statistiques de requêtes." />;
+    return <EmptyState title="API AdGuard non configurée" help="Activez l’intégration AdGuard Home dans Administration › Intégrations (adresse et identifiants). Réglages d’environnement équivalents : ADGUARD_ENABLED, ADGUARD_URL." />;
   }
   const stats = data?.stats;
   if (!stats) return <EmptyState title="Chargement des statistiques AdGuard…" />;
@@ -64,7 +64,7 @@ function NpmPanel() {
   const { data: certsData } = useNpmCertificates();
 
   if (proxiesData?.available === false) {
-    return <EmptyState title="API Nginx Proxy Manager non configurée" description="Définissez NPM_ENABLED=true, NPM_URL, NPM_IDENTITY et NPM_SECRET." />;
+    return <EmptyState title="API Nginx Proxy Manager non configurée" help="Activez l’intégration Nginx Proxy Manager dans Administration › Intégrations (adresse et identifiants). Réglages d’environnement équivalents : NPM_ENABLED, NPM_URL, NPM_IDENTITY, NPM_SECRET." />;
   }
 
   const proxies = proxiesData?.proxies ?? [];
@@ -116,7 +116,7 @@ function NpmPanel() {
 function WireguardPanel() {
   const { data } = useWireguardPeers();
   if (data?.available === false) {
-    return <EmptyState title="API WireGuard (wg-easy) non configurée" description="Définissez WIREGUARD_ENABLED=true, WIREGUARD_URL et WIREGUARD_PASSWORD." />;
+    return <EmptyState title="API WireGuard (wg-easy) non configurée" help="Activez l’intégration WireGuard dans Administration › Intégrations (adresse et identifiants). Réglages d’environnement équivalents : WIREGUARD_ENABLED, WIREGUARD_URL, WIREGUARD_PASSWORD." />;
   }
   const peers = data?.peers ?? [];
   return (

@@ -3,7 +3,7 @@ import { Background, BackgroundVariant, Handle, MarkerType, MiniMap, Position, R
 import "@xyflow/react/dist/base.css";
 import type { InfraEdge, InfraNode } from "../api/types";
 import { kindLabel, nodeTone, hasProblem } from "../lib/topology";
-import { NODE, autoLayout, impactedBy, initialFolds, matchesState, rootProblems, type StateFilter } from "../lib/topologyLayout";
+import { NODE, autoLayout, dormancy, impactedBy, initialFolds, matchesState, rootProblems, scopeIds, type StateFilter } from "../lib/topologyLayout";
 import { techIcon, techName } from "../lib/techIcons";
 import { stateLabel } from "./StatusBadge";
 
@@ -46,12 +46,16 @@ const nodeTypes = { topo: TopoCard };
 
 export interface TopologyGraphProps { nodes: InfraNode[]; edges: InfraEdge[]; visible?: Set<string>; selectedId: string | null; onSelect: (id: string) => void; canManage?: boolean; onMove?: (id: string, pos: { x: number; y: number } | null) => void }
 
-function Inner({ nodes, edges, visible, selectedId, onSelect, canManage, onMove }: TopologyGraphProps) {
+function Inner({ nodes, edges, visible: searchVisible, selectedId, onSelect, canManage, onMove }: TopologyGraphProps) {
   const rf = useReactFlow();
   const level = zoomLevel(useViewport().zoom) as 0 | 1 | 2;
   const box = useRef<HTMLDivElement>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => initialFolds(nodes));   // a large infrastructure opens with its Compose stacks folded (and, above 150 resources, its healthy machines)
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => initialFolds(nodes.filter((n) => dormancy(n) === "active")));   // a large infrastructure opens with its Compose stacks folded (and, above 150 resources, its healthy machines)
   const [moved, setMoved] = useState<Map<string, { x: number; y: number }>>(new Map());
+  // the daily map: active and voluntarily stopped resources with confirmed relations. Proposals and old resources have their own switches.
+  const [showProposed, setShowProposed] = useState(false); const [showOld, setShowOld] = useState(false);
+  const nProposed = useMemo(() => nodes.filter((n) => dormancy(n) === "proposed").length, [nodes]); const nOld = useMemo(() => nodes.filter((n) => dormancy(n) === "old").length, [nodes]);
+  const visible = useMemo(() => { const s = scopeIds(nodes, showProposed, showOld); if (searchVisible) for (const id of [...s]) if (!searchVisible.has(id)) s.delete(id); return s.size === nodes.length ? searchVisible : s; }, [nodes, showProposed, showOld, searchVisible]);
   const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [tech, setTech] = useState("");
   const [highlight, setHighlight] = useState(false);
@@ -105,6 +109,7 @@ function Inner({ nodes, edges, visible, selectedId, onSelect, canManage, onMove 
     const q = find.trim().toLowerCase(); if (!q) return;
     const hit = nodes.find((n) => n.name.toLowerCase() === q) ?? nodes.find((n) => n.name.toLowerCase().includes(q) || n.address.toLowerCase().includes(q));
     if (!hit) return;
+    { const d = dormancy(hit); if (d === "proposed") setShowProposed(true); else if (d === "old") setShowOld(true); }   // a search never fails silently on a resource the daily map leaves out
     // a match inside a folded group unfolds the path to it, then centres
     setCollapsed((s) => { const n = new Set(s); for (let c: InfraNode | undefined = hit, g = 0; c && g < 12; c = nodes.find((x) => x.id === c!.parentId), g++) n.delete(c.id); return n; });
     onSelect(hit.id); setTimeout(() => centre(hit.id), 120);
@@ -124,6 +129,8 @@ function Inner({ nodes, edges, visible, selectedId, onSelect, canManage, onMove 
           <option value="">Toutes technologies</option>{techs.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
         <button type="button" className={`btn btn--sm ${highlight ? "btn--primary" : "btn--ghost"}`} aria-pressed={highlight} onClick={() => setHighlight((v) => !v)}>Propagation{problems.size ? ` (${problems.size})` : ""}</button>
+        {nProposed > 0 && <button type="button" className={`btn btn--sm ${showProposed ? "btn--primary" : "btn--ghost"}`} aria-pressed={showProposed} onClick={() => setShowProposed((v) => !v)}>Propositions ({nProposed})</button>}
+        {nOld > 0 && <button type="button" className={`btn btn--sm ${showOld ? "btn--primary" : "btn--ghost"}`} aria-pressed={showOld} onClick={() => setShowOld((v) => !v)}>Anciennes ressources ({nOld})</button>}
       </div>
       <div className="topo__tools">
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => rf.zoomIn({ duration: 150 })} aria-label="Agrandir">+</button>

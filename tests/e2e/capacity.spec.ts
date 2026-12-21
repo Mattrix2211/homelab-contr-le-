@@ -46,7 +46,7 @@ test('capacity: a date is always a range with its confidence; short history give
   await expect(panel).toBeVisible();
   const disks = panel.getByTestId('capacity-disk');
   await expect(disks).toHaveCount(3);
-  await expect(disks.nth(0)).toContainText('24 j à 45 j'); await expect(disks.nth(0)).toContainText('confiance correcte');
+  await expect(disks.nth(0)).toContainText('24 à 45 jours'); await expect(disks.nth(0)).toContainText('confiance correcte');
   await expect(disks.nth(1)).toContainText('Stable');
   await expect(disks.nth(2)).toContainText('historique trop court'); await expect(disks.nth(2)).not.toContainText(/\d+ j à/);
   await expect(panel.getByTestId('capacity-abnormal')).toContainText('31 % → 58 %');
@@ -77,6 +77,6 @@ test('capacity: an administrator edits the thresholds; without Prometheus the pa
 test('capacity: no horizontal overflow on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mount(page, 'operator', view());
-  await page.goto('/monitoring'); await expect(page.getByTestId('capacity-panel')).toBeVisible();
+  await page.goto('/monitoring'); await page.getByRole('radio', { name: /Capacité/ }).click(); await expect(page.getByTestId('capacity-panel')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });

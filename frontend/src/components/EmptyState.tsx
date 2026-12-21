@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
+import { InfoButton } from "./InfoButton";
 
 // Shared states (Master Design System): same shape everywhere for "nothing here", "loading" and "failed".
-export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+/** `help`: the setup procedure (which setting, which variable) lives behind an ⓘ — it never sits on the page as a permanent paragraph. */
+export function EmptyState({ title, description, action, help }: { title: string; description?: string; action?: ReactNode; help?: string }) {
   return (
     <div className="empty-state">
-      <div style={{ fontFamily: "var(--font-display)", fontWeight: 600, color: "var(--color-text-secondary)" }}>{title}</div>
+      <div style={{ fontFamily: "var(--font-display)", fontWeight: 600, color: "var(--color-text-secondary)" }}>{title}{help && <InfoButton title="Comment l’activer">{help}</InfoButton>}</div>
       {description && <div style={{ fontSize: 12.5 }}>{description}</div>}
       {action && <div style={{ marginTop: 8 }}>{action}</div>}
     </div>

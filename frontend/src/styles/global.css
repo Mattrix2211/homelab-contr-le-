@@ -1119,14 +1119,17 @@ input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outl
 }
 
 /* ---- Topology (B3-05a): graph + hierarchy. Tokens only. ---- */
+/* Supervision on a phone: one section at a time, the tab counters are the summary; wide screens keep everything on one page */
+.mon-tabs { display: none; }
+@media (max-width: 768px) { .mon-tabs { display: block; position: sticky; top: 0; z-index: 5; background: var(--color-background); padding: 6px 0; } .mon-sec:not(.is-active) { display: none; } .mon-sec { display: grid; gap: var(--space-4, 16px); } }
 .topo { display: flex; flex-direction: column; gap: 8px; }
 .topo__tools { display: flex; gap: 6px; flex-wrap: wrap; }
-.topo__canvas { width: 100%; height: min(72vh, 760px); min-height: 360px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+.topo__canvas { width: 100%; height: min(80vh, 940px); min-height: 420px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
 .topo:fullscreen { background: var(--color-background); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .topo:fullscreen .topo__canvas { flex: 1; height: auto; }
 .topo__find, .topo__select { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px 10px; color: var(--color-text-primary); font: inherit; font-size: 13px; min-width: 0; }
 .topo__find { flex: 1 1 150px; max-width: 240px; }
-.topo-card { position: relative; display: flex; align-items: center; gap: 10px; width: 200px; height: 52px; padding: 0 12px; box-sizing: border-box; background: var(--color-background); border: 1.5px solid var(--color-border); border-radius: 10px; cursor: pointer; transition: opacity .15s, border-color .15s; }
+.topo-card { position: relative; display: flex; align-items: center; gap: 12px; width: 252px; height: 70px; padding: 0 14px; box-sizing: border-box; background: var(--color-background); border: 1.5px solid var(--color-border); border-radius: 10px; cursor: pointer; transition: opacity .15s, border-color .15s; }
 .topo-card:hover, .topo-card.is-selected { border-color: var(--btn-primary-bg, var(--color-signal)); }
 .topo-card.is-selected { border-width: 2.5px; }
 .topo-card.is-proposed { border-style: dashed; opacity: .8; }
@@ -1135,12 +1138,12 @@ input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outl
 .topo-card.is-impacted { border-color: var(--status-degraded); box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-degraded) 30%, transparent); }
 .topo-card__main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 100%; outline: none; border-radius: 10px; }
 .topo-card__main:focus-visible { box-shadow: 0 0 0 2px var(--btn-primary-bg, var(--color-signal)); }
-.topo-card__icon { flex: none; width: 22px; height: 22px; fill: var(--color-text-secondary); }
+.topo-card__icon { flex: none; width: 32px; height: 32px; fill: var(--color-text-secondary); }
 .topo-card__icon.is-brand { fill: var(--color-text-primary); }
 .topo-card__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.topo-card__name { font: 600 12px var(--font-display); color: var(--color-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.topo-card__kind { font: 400 10.5px var(--font-body); color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.topo-card__metrics { font: 500 10px var(--font-mono); color: var(--color-text-secondary); white-space: nowrap; }
+.topo-card__name { font: 600 14.5px var(--font-display); color: var(--color-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topo-card__kind { font: 400 12px var(--font-body); color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topo-card__metrics { font: 500 11.5px var(--font-mono); color: var(--color-text-secondary); white-space: nowrap; }
 .topo-card__dot { position: absolute; top: 7px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--status-unknown); }
 .topo-card--ok .topo-card__dot { background: var(--status-online); } .topo-card--warn .topo-card__dot { background: var(--status-degraded); } .topo-card--crit .topo-card__dot { background: var(--status-offline); }
 .topo-card--crit { border-color: color-mix(in srgb, var(--status-offline) 55%, var(--color-border)); }

@@ -7,6 +7,7 @@ import { EmptyState, ErrorState } from "../components/EmptyState";
 import { Skeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../store/auth";
+import { InfoButton } from "../components/InfoButton";
 import { formatMb, formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
 
 type Filter = "all" | "running" | "stopped" | "unhealthy" | "updates";
@@ -24,10 +25,8 @@ function FrigatePanel() {
   if (!data?.available) {
     return (
       <div className="drawer__section">
-        <div className="section-title" style={{ marginBottom: 8 }}>Frigate</div>
-        <p className="text-tertiary" style={{ fontSize: 12.5 }}>
-          Définissez FRIGATE_ENABLED=true et FRIGATE_URL pour voir ici les caméras et les événements récents.
-        </p>
+        <div className="section-title" style={{ marginBottom: 8 }}>Frigate<InfoButton title="Comment l’activer">Activez l’intégration Frigate dans Administration › Intégrations (adresse). Réglages d’environnement équivalents : FRIGATE_ENABLED, FRIGATE_URL.</InfoButton></div>
+        <p className="text-tertiary" style={{ fontSize: 12.5 }}>Frigate n’est pas configuré.</p>
       </div>
     );
   }

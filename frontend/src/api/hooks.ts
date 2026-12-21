@@ -8,7 +8,7 @@ import type {
   PermissionKey,
   Protection,
   InfraEdge, InfraNode,
-  Incident, IncidentOverview, IncidentTimelineEntry, ProbesReport, AvailabilityReport,
+  Incident, IncidentOverview, IncidentTimelineEntry, ProbesReport, ProbeInstance, AvailabilityReport,
   Role,
   TechScope,
   ResourceGrant,
@@ -502,7 +502,7 @@ export function useNotificationsLastSeen() {
 export function useUptimeKumaMonitors() {
   return useQuery({
     queryKey: ["uptime-kuma", "monitors"],
-    queryFn: () => api.get<{ available: boolean; monitors: UptimeKumaMonitor[] }>("/uptime-kuma/monitors"),
+    queryFn: () => api.get<{ available: boolean; monitors: UptimeKumaMonitor[]; instances?: ProbeInstance[] }>("/uptime-kuma/monitors"),
     refetchInterval: 30_000,
   });
 }

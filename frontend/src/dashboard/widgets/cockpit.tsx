@@ -74,7 +74,7 @@ export function CockpitMachines(_p: WidgetProps) {
   const active = hosts.filter((h) => !isParked(h)), parked = hosts.filter(isParked);
   return (
     <>
-      <div className="ds-res-grid ds-res-grid--fit">{active.map((h) => <HostTile key={h.id} host={h} onClick={() => setOpenId(h.id)} />)}</div>
+      <div className="ds-res-grid ds-res-grid--fit" style={{ "--cols": active.length <= 4 ? Math.max(1, active.length) : active.length <= 6 ? 3 : 4 } as React.CSSProperties}>{active.map((h) => <HostTile key={h.id} host={h} onClick={() => setOpenId(h.id)} />)}</div>
       {parked.length > 0 && (
         <div className="ds-parked" role="group" aria-label="Machines arrêtées volontairement">
           <span className="ds-kpi__label">{parked.length > 1 ? "Arrêts volontaires" : "Arrêt volontaire"}</span>

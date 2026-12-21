@@ -11,7 +11,8 @@ const fmtDays = (d: number | null) => (d === null ? "—" : d >= 365 ? "plus d�
 function Forecast({ f }: { f: CapacityForecast }) {
   if (f.kind === "growing" && f.daysToFullRange) {
     const [lo, hi] = f.daysToFullRange;
-    return <span><strong className="mono">{fmtDays(lo)} à {fmtDays(hi)}</strong> <span className="text-tertiary">· confiance {f.confidence} · {f.historyDays} j d’historique</span></span>;
+    const whole = (d: number) => (d >= 90 ? Math.round(d / 10) * 10 : Math.round(d)); const a = whole(lo ?? 0), b = hi == null ? null : whole(hi);
+    return <span title={`Prévision linéaire sur ${f.historyDays} jours d’historique`}>Saturation estimée dans <strong>{b === null ? `plus de ${a} jours` : b <= a ? `environ ${a} jour${a > 1 ? "s" : ""}` : `${a} à ${b} jours`}</strong> <span className="text-tertiary">· confiance {f.confidence}</span></span>;
   }
   if (f.kind === "rotating" || f.kind === "unavailable") return <span className="text-tertiary" title={f.note}>{f.kind === "rotating" ? "Rotation détectée : pas de saturation annoncée" : "Pas de prévision"}</span>;
   return <span className="text-tertiary">{f.kind === "insufficient_history" ? "Prévision impossible : historique trop court" : f.kind === "stable" ? "Stable" : f.kind === "shrinking" ? "En baisse" : "Tendance trop irrégulière pour une date"}</span>;

@@ -113,3 +113,94 @@ test('supervision chart: unit, axes, value on hover, min / mean / max / current,
   const box = (await chart.locator('svg').boundingBox())!; await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
   await expect(page.getByTestId('chart-hover')).toContainText('%');
 });
+
+// ---- v3: Prometheus associations, two Uptime Kuma instances, operator profile ----
+const promView = (over: Record<string, unknown> = {}) => ({ readable: true, error: null, checkedAt: new Date().toISOString(),
+  targets: [{ job: 'node', instance: '192.0.2.24:9100', health: 'up' }, { job: 'node', instance: '192.0.2.25:9100', health: 'up' }, { job: 'cadvisor', instance: '192.0.2.24:8080', health: 'up' }],
+  resources: [
+    { id: 'docker', name: 'Docker (LXC 100)', address: '192.0.2.24', expected: 'running', status: 'automatic', instance: '192.0.2.24:9100', vanished: false, reason: '', targetState: 'up', targetStateLabel: 'Cible collectée', candidates: [], siblings: [{ job: 'cadvisor', instance: '192.0.2.24:8080', health: 'up' }] },
+    { id: 'game', name: 'PC de jeu', address: '', expected: 'running', status: 'ambiguous', instance: null, vanished: false, reason: 'Deux cibles possibles : aucune n’est choisie à votre place.', targetState: 'absent', targetStateLabel: 'Aucune association', candidates: [{ instance: '192.0.2.24:9100', job: 'node', via: 'dns', health: 'up' }, { instance: '192.0.2.25:9100', job: 'node', via: 'job', health: 'up' }], siblings: [] },
+    { id: 'nas', name: 'NAS', address: '192.0.2.22', expected: 'stopped', status: 'none', instance: null, vanished: false, reason: 'Arrêt volontaire : aucune cible attendue.', targetState: 'absent', targetStateLabel: 'Sans cible', candidates: [], siblings: [] },
+  ], ...over });
+
+test('Prometheus associations: an ambiguity is never decided for the user, the choice is sent as is, an unreadable Prometheus is not "no target"', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, 'admin', 'all', { '/api/infra/prometheus/targets': promView() });
+  const puts: unknown[] = [];
+  await page.route((u) => u.pathname.startsWith('/api/infra/prometheus/associations/'), async (r) => { if (r.request().method() === 'PUT') puts.push({ path: new URL(r.request().url()).pathname, body: r.request().postDataJSON() }); await r.fulfill({ json: { ok: true } }); });
+  await page.goto('/administration/centre'); await page.getByRole('radio', { name: 'Prometheus' }).click();
+  const rows = page.getByTestId('prom-row'); await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('Automatique'); await expect(rows.nth(1)).toContainText('Ambiguë'); await expect(rows.nth(1)).toContainText('aucune n’est choisie'); await expect(rows.nth(2)).toContainText('Sans cible');
+  await rows.nth(1).getByRole('button', { name: 'Modifier' }).click();
+  const dlg = page.getByRole('dialog', { name: /Cible de PC de jeu/ });
+  await expect(dlg.getByRole('button', { name: 'Confirmer l’association' })).toBeEnabled();    // a proposal is pre-selected but nothing is sent until confirmed
+  expect(puts).toHaveLength(0);
+  await dlg.getByRole('combobox').selectOption('192.0.2.25:9100'); await dlg.getByRole('button', { name: 'Confirmer l’association' }).click();
+  await expect.poll(() => puts).toEqual([{ path: '/api/infra/prometheus/associations/game', body: { instance: '192.0.2.25:9100' } }]);
+  await expect(rows.nth(0).getByRole('button', { name: 'Modifier' })).toBeVisible();
+});
+
+test('Prometheus unreadable: the page says the state is unknown, it does not claim "no target"', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, 'admin', 'all', { '/api/infra/prometheus/targets': promView({ readable: false, error: 'connexion refusée', targets: [], resources: [] }) });
+  await page.goto('/administration/centre'); await page.getByRole('radio', { name: 'Prometheus' }).click();
+  await expect(page.getByText('Prometheus illisible')).toBeVisible(); await expect(page.getByText('Sans cible', { exact: true })).toHaveCount(0);
+});
+
+test('two Uptime Kuma instances stay separate: each shows its vantage point; an unreachable one is not counted as down', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const inst = [
+    { id: 'k1', label: 'Kuma principal', vantage: 'internal', available: true, error: null, checkedAt: new Date().toISOString(), counts: { up: 2, down: 0, pending: 0, maintenance: 0 }, monitors: [{ name: 'Proxy inverse', status: 'up', responseTimeMs: 40 }, { name: 'Caméras', status: 'up', responseTimeMs: 55 }] },
+    { id: 'k2', label: 'Kuma HAOS', vantage: 'independent', available: false, error: 'délai dépassé', checkedAt: null, counts: { up: 0, down: 0, pending: 0, maintenance: 0 }, monitors: [] },
+  ];
+  await mount(page, 'operator', 'all', { '/api/uptime-kuma/monitors': { available: true, monitors: inst[0].monitors.map((m) => ({ ...m, up: true })), instances: inst }, '/api/capacity': capacity() });
+  await page.goto('/monitoring');
+  const cards = page.getByTestId('kuma-instance'); await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('Vue interne'); await expect(cards.nth(0)).toContainText('Proxy inverse');
+  await expect(cards.nth(1)).toContainText('Vue indépendante'); await expect(cards.nth(1)).toContainText('injoignable'); await expect(cards.nth(1)).toContainText('pas comptées comme en panne');
+});
+
+test('operator profile: reads the supervision, but the administration centre is closed and the infrastructure has no management control', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, 'operator', 'all', { '/api/capacity': capacity(), '/api/infra': { nodes: [], edges: [], generatedAt: new Date().toISOString(), canManage: false } });
+  await page.goto('/administration/centre'); await expect(page.getByText('Accès administrateur requis')).toBeVisible(); await expect(page.getByRole('radio', { name: 'Prometheus' })).toHaveCount(0);
+  await page.goto('/monitoring'); await expect(page.getByTestId('capacity-panel')).toBeVisible();
+  await page.goto('/infrastructure'); await expect(page.getByRole('button', { name: 'Découvrir' })).toHaveCount(0); await expect(page.getByRole('button', { name: 'Ajouter' })).toHaveCount(0);
+});
+
+test('supervision: several machines compared on one chart, network / disk / storage metrics, throughput in readable units, legend and table', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const now = Math.floor(Date.now() / 1000); const queries: string[] = [];
+  const mk = (base: number) => Array.from({ length: 60 }, (_, i) => ({ t: now - (60 - i) * 60, v: base + (i % 7) * base * 0.1 }));
+  await mount(page, 'operator', 'all', { '/api/hosts': { hosts: [
+    { id: 'h1', name: 'Hyperviseur', role: 'x', ip: '192.0.2.10', kind: 'proxmox', status: 'online', state: 'operational', promInstance: '192.0.2.10:9100' },
+    { id: 'h2', name: 'Docker', role: 'x', ip: '192.0.2.24', kind: 'lxc', status: 'online', state: 'operational', promInstance: '192.0.2.24:9100' }] }, '/api/capacity': capacity() });
+  await page.route((u) => u.pathname === '/api/metrics/range', async (r) => { const q = new URL(r.request().url()).searchParams.get('promql') ?? ''; queries.push(q); await r.fulfill({ json: { available: true, samples: mk(q.includes('192.0.2.24') ? 3_000_000 : 1_000_000) } }); });
+  await page.goto('/monitoring');
+  await page.getByRole('button', { name: 'Docker', exact: true }).click();                       // second machine joins the comparison
+  await page.getByRole('button', { name: 'Réseau reçu' }).click();
+  const chart = page.getByTestId('metric-chart');
+  await expect(chart.getByRole('list', { name: 'Légende' })).toContainText('Hyperviseur'); await expect(chart.getByRole('list', { name: 'Légende' })).toContainText('Docker');
+  await expect(chart.locator('svg text').filter({ hasText: /Mio\/s|Kio\/s/ }).first()).toBeVisible();   // never a raw number of bytes
+  await expect(chart.getByTestId('chart-stats')).toContainText('Mio/s');
+  expect(queries.filter((q) => q.includes('node_network_receive_bytes_total')).every((q) => /instance="192\.0\.2\.(10|24):9100"/.test(q))).toBe(true);   // always the machine's own series
+  await page.getByRole('button', { name: 'Disque : écritures' }).click(); await expect.poll(() => queries.some((q) => q.includes('node_disk_written_bytes_total'))).toBe(true);
+  await page.getByRole('button', { name: 'Stockage utilisé' }).click(); await expect.poll(() => queries.some((q) => q.includes('node_filesystem_avail_bytes'))).toBe(true);
+});
+
+test('phone: the supervision is split in sections whose tab counters are the summary, and graduations stay readable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mount(page, 'operator', 'all', { '/api/capacity': capacity(), '/api/hosts': { hosts: [{ id: 'h1', name: 'Hyperviseur', role: 'x', ip: '192.0.2.10', kind: 'proxmox', status: 'online', state: 'operational', promInstance: '192.0.2.10:9100' }] } });
+  const now = Math.floor(Date.now() / 1000);
+  await page.route((u) => u.pathname === '/api/metrics/range', (r) => r.fulfill({ json: { available: true, samples: Array.from({ length: 60 }, (_, i) => ({ t: now - (60 - i) * 60, v: 20 + i })) } }));
+  await page.goto('/monitoring');
+  const tabs = page.getByRole('group', { name: 'Sections de la supervision' }).or(page.getByRole('radiogroup', { name: 'Sections de la supervision' }));
+  await expect(tabs).toBeVisible(); await expect(page.getByTestId('capacity-panel')).toBeHidden();
+  const label = tabs.getByRole('radio', { name: /Capacité/ }); await expect(label).toContainText('2');   // one disk to watch + one machine without measure
+  await label.click(); await expect(page.getByTestId('capacity-panel')).toBeVisible(); await expect(page.getByTestId('metric-chart')).toBeHidden();
+  await tabs.getByRole('radio', { name: /Historique/ }).click();
+  const svg = page.getByTestId('metric-chart').locator('svg').first(); const box = (await svg.boundingBox())!;
+  expect(box.width).toBeGreaterThan(300); expect(box.width).toBeLessThanOrEqual(390);                         // drawn at the real width: 12 px text stays 12 px
+  const fs = await page.getByTestId('metric-chart').locator('svg text').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize)); expect(fs).toBeGreaterThanOrEqual(11.5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

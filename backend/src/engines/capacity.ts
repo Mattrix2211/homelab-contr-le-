@@ -8,7 +8,7 @@ import { eventsRepo } from "../db/repo.js";
 import { db } from "../db/client.js";
 import { consumptionTrend, forecastDisk, unavailableForecast, type Forecast } from "./capacityMath.js";
 import { listNodes } from "./infra.js";
-import { targetStateOf } from "./promResolver.js";
+import { targetStateOf, resolutionStatusOf, associationEpoch } from "./promResolver.js";
 
 export interface CapacityThresholds { diskWarnPercent: number; diskCritPercent: number; forecastWarnDays: number; minHistoryDays: number }
 const DEFAULTS: CapacityThresholds = { diskWarnPercent: 80, diskCritPercent: 90, forecastWarnDays: 30, minHistoryDays: 7 };
@@ -45,7 +45,7 @@ export interface CapacityView {
   topStorage: { measurable: false; reason: string };
 }
 
-let cache: { at: number; view: CapacityView } | null = null;
+let cache: { at: number; view: CapacityView; epoch: number } | null = null;
 const TTL = 5 * 60_000;
 /** hourly steps: a sample older than this is no longer a live measure */
 const FRESH_SECONDS = 2.5 * 3600;
@@ -58,9 +58,10 @@ function lastSizeChange(samples?: { t: number; v: number }[]): number | null {
 const FS = `fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|fuse.*|nsfs|proc|sysfs"`;
 
 export async function getCapacity(force = false): Promise<CapacityView> {
-  if (!force && cache && Date.now() - cache.at < TTL) return cache.view;
+  if (!force && cache && Date.now() - cache.at < TTL && cache.epoch === associationEpoch()) return cache.view;   // a changed association invalidates the cached reading at once
+  const epoch = associationEpoch();
   const view = await compute();
-  cache = { at: Date.now(), view };
+  cache = { at: Date.now(), view, epoch };
   return view;
 }
 
@@ -92,7 +93,7 @@ async function compute(): Promise<CapacityView> {
     const stopped = nodeById.get(h.id)?.expected === "stopped";
     const ts = targetStateOf(h.id);
     // a machine that has no Prometheus target of its own is NOT measured by a guessed address: its state comes from other sources and no capacity is shown
-    if (ts === "absent" || ts === "unresolved") { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: "no_target", reason: ts === "absent" ? "Aucune cible Prometheus : pas de mesure de capacité (son état en ligne vient d’une autre source de supervision)." : "Cible Prometheus à confirmer : aucune mesure n’est utilisée tant que l’association n’est pas validée." }); return; }
+    if (ts === "absent" || ts === "unresolved") { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: "no_target", reason: ts === "absent" || resolutionStatusOf(h.id) === "none" ? "Aucune cible Prometheus : pas de mesure de capacité (son état en ligne vient d’une autre source de supervision)." : "Cible Prometheus à confirmer : aucune mesure n’est utilisée tant que l’association n’est pas validée." }); return; }
     if (ts === "unreadable") { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: "unreadable", reason: "Prometheus ne répond pas : capacité inconnue (jamais déduite d’une ancienne lecture)." }); return; }
     const inst = promInstanceFor(h);
     const [fs, cpu, ram] = await Promise.all([
@@ -116,7 +117,8 @@ async function compute(): Promise<CapacityView> {
       const sizeSeries = ((sizes as any)[h.id] as { metric: Record<string, string>; samples: { t: number; v: number }[] }[] | undefined)?.find((x) => x.metric.mountpoint === s.metric.mountpoint && x.metric.device === (s.metric.device ?? x.metric.device));
       const forecast = historical ? unavailableForecast(stopped ? "Machine arrêtée volontairement : aucune prévision, mesure historique seulement." : "Dernière mesure ancienne : aucune prévision, mesure historique seulement.")
         : forecastDisk(s.samples, { minHistoryDays: thresholds.minHistoryDays, minPoints: Math.max(24, thresholds.minHistoryDays * 6), stableSlopePerDay: 0.05, ceiling: 100 }, lastSizeChange(sizeSeries?.samples));
-      const level = historical || last === null ? "ok" : last >= thresholds.diskCritPercent ? "critical" : last >= thresholds.diskWarnPercent ? "warning" : "ok";
+      // one verdict for every page: the level counts the usage threshold AND a near, trustworthy forecast — the Cockpit alert and this badge can never disagree
+      const level = historical || last === null ? "ok" : last >= thresholds.diskCritPercent ? "critical" : last >= thresholds.diskWarnPercent || nearForecast(forecast, thresholds.forecastWarnDays) ? "warning" : "ok";
       base.disks.push({ hostId: h.id, hostName: h.name, mountpoint: s.metric.mountpoint ?? "?", usedPercent: last === null ? null : Math.round(last * 10) / 10, forecast, trend: historical ? null : consumptionTrend(s.samples), level, freshness: historical ? "historical" : "live", lastSampleAt: lastT === null ? null : new Date(lastT * 1000).toISOString(), voluntaryStop: stopped });
     }
     for (const [metric, series] of [["cpu", cpu], ["ram", ram]] as const) { const t = series[0] ? consumptionTrend(series[0].samples) : null; if (t) base.hostTrends.push({ hostId: h.id, hostName: h.name, metric, trend: t }); }
@@ -129,15 +131,20 @@ async function compute(): Promise<CapacityView> {
   return base;
 }
 
+const nearForecast = (f: Forecast, warnDays: number) => f.kind === "growing" && f.confidence !== "faible" && f.daysToFullRange?.[0] != null && f.daysToFullRange[0] <= warnDays;
+/** Whole days for a daily reading ("20 à 26 jours"); coarser when far away. Never a decimal in a message. */
+const roundDays = (d: number) => (d >= 90 ? Math.round(d / 10) * 10 : Math.round(d));
+export const daysPhrase = (range: [number | null, number | null]) => { const lo = roundDays(range[0] ?? 0), hi = range[1] == null ? null : roundDays(range[1]); return hi == null ? `plus de ${lo} jours` : hi <= lo ? `environ ${lo} jour${lo > 1 ? "s" : ""}` : `${lo} à ${hi} jours`; };
+
 /** Configurable alerts: threshold crossed, or a forecast that is both near AND trustworthy (never on a weak trend). */
 function reconcileCapacityAlerts(v: CapacityView) {
   for (const d of v.disks) {
     const src = `capacity:${d.hostId}:${d.mountpoint}`;
     if (d.freshness === "historical") { eventsRepo.resolveAlertsBySource(src); continue; }   // an old measure never raises (and clears) nothing: it is only displayed, dated
-    const near = d.forecast.kind === "growing" && d.forecast.confidence !== "faible" && d.forecast.daysToFullRange?.[0] != null && d.forecast.daysToFullRange[0] <= v.thresholds.forecastWarnDays;
-    if (d.level === "critical") raiseAlert(src, "critical", `${d.hostName} : disque ${d.mountpoint} à ${d.usedPercent} % (seuil critique ${v.thresholds.diskCritPercent} %)`);
-    else if (d.level === "warning") raiseAlert(src, "warning", `${d.hostName} : disque ${d.mountpoint} à ${d.usedPercent} % (seuil ${v.thresholds.diskWarnPercent} %)`);
-    else if (near) raiseAlert(src, "warning", `${d.hostName} : disque ${d.mountpoint} saturé dans ${d.forecast.daysToFullRange![0]} à ${d.forecast.daysToFullRange![1] ?? "plus de"} jours si la tendance se poursuit (confiance ${d.forecast.confidence})`);
+    const near = nearForecast(d.forecast, v.thresholds.forecastWarnDays); const used = d.usedPercent ?? 0;
+    if (used >= v.thresholds.diskCritPercent) raiseAlert(src, "critical", `${d.hostName} : disque ${d.mountpoint} à ${Math.round(used)} % (seuil critique ${v.thresholds.diskCritPercent} %)`);
+    else if (used >= v.thresholds.diskWarnPercent) raiseAlert(src, "warning", `${d.hostName} : disque ${d.mountpoint} à ${Math.round(used)} % (seuil ${v.thresholds.diskWarnPercent} %)`);
+    else if (near) raiseAlert(src, "warning", `${d.hostName} : saturation estimée dans ${daysPhrase(d.forecast.daysToFullRange!)} (disque ${d.mountpoint})`);
     else eventsRepo.resolveAlertsBySource(src);
   }
 }

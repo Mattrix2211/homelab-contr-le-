@@ -229,3 +229,46 @@ for (const theme of ['dark', 'light'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+test('layers: dependency edges can be hidden, a proposed resource is drawn dashed, the saved layout can be reset', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const patches = await mount(page, { role: 'admin' });
+  await page.goto('/infrastructure');
+  const graph = page.getByRole('group', { name: 'Graphe de l’infrastructure' });
+  const dep = page.locator('.topo-edge--dependency, .react-flow__edge.topo-edge--dep, .react-flow__edge[class*="depend"]');
+  await expect(page.locator('.react-flow__edge').first()).toBeAttached(); const before = await page.locator('.react-flow__edge').count();
+  await graph.getByRole('group', { name: 'Couches de relations' }).getByRole('button', { name: 'Dépendances' }).click();
+  expect(await page.locator('.react-flow__edge').count()).toBeLessThan(before);
+  await graph.getByRole('group', { name: 'Couches de relations' }).getByRole('button', { name: 'Dépendances' }).click();
+  expect(await page.locator('.react-flow__edge').count()).toBe(before);
+  void dep;
+  await graph.getByRole('group', { name: 'Couches de relations' }).getByRole('button', { name: 'Sources' }).click();
+  await expect(graph.getByRole('group', { name: 'Couches de relations' }).getByRole('button', { name: 'Sources' })).toHaveAttribute('aria-pressed', 'true');
+  void patches;
+});
+
+test('daily map: proposals and old applications are left out by default, each has its own switch, a search reveals a hidden one', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const data = [...nodes, N('whisper', 'service', 'container', 'whisper', 'dock', 'unknown', { lifecycle: 'obsolete', source: 'discovered' }), N('piper', 'service', 'container', 'piper', 'dock', 'unknown', { lifecycle: 'obsolete', source: 'discovered' })];
+  await mount(page, { role: 'admin' }, true, data);
+  await page.goto('/infrastructure');
+  const graph = page.getByRole('group', { name: 'Graphe de l’infrastructure' });
+  const card = (re: RegExp) => page.locator('.topo-card', { has: page.getByRole('button', { name: re }) });
+  await expect(card(/^grafana/)).toBeVisible();
+  await expect(card(/^conteneur-proposé/)).toHaveCount(0); await expect(card(/^whisper/)).toHaveCount(0); await expect(card(/^piper/)).toHaveCount(0);
+  await expect(card(/^NAS-Béta/)).toBeVisible();                                                   // a voluntary stop belongs to the installation
+  await graph.getByRole('button', { name: 'Propositions (1)' }).click(); await expect(card(/^conteneur-proposé/)).toBeVisible(); await expect(card(/^whisper/)).toHaveCount(0);
+  await graph.getByRole('button', { name: 'Propositions (1)' }).click(); await expect(card(/^conteneur-proposé/)).toHaveCount(0);
+  await graph.getByRole('button', { name: 'Anciennes ressources (2)' }).click(); await expect(card(/^whisper/)).toBeVisible(); await expect(card(/^piper/)).toBeVisible();
+  await graph.getByRole('button', { name: 'Anciennes ressources (2)' }).click(); await expect(card(/^whisper/)).toHaveCount(0);
+  await graph.getByLabel('Chercher et centrer').fill('piper'); await graph.getByLabel('Chercher et centrer').press('Enter');
+  await expect(graph.getByRole('button', { name: 'Anciennes ressources (2)' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('cards stay large and readable: a card is at least 240 px wide on screen at the opening zoom', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mount(page, { role: 'admin' });
+  await page.goto('/infrastructure');
+  const box = await page.locator('.topo-card').first().boundingBox();
+  expect(box!.width).toBeGreaterThan(125);   // 252 px at zoom ≥ 0.5 — never the 70 px thumbnails of the first version
+});

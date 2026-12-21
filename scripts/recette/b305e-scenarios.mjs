@@ -85,6 +85,26 @@ await step("cohérence entre les pages", async () => {
   check("Événements : aucune alerte de saturation pour la machine arrêtée", !alerts.some((a) => /capacity:nas|NAS : disque/.test(`${a.source} ${a.message}`)));
   check("Événements : aucune saturation annoncée pour un disque en rotation (Frigate)", !alerts.some((a) => /\/media\/frigate.*saturé/.test(String(a.message))));
 });
+// Cross-page coherence, round 2 (v3): one fact, one reading on every page
+await step("cohérence v3 : alertes, niveaux, cibles, doublons, dates", async () => {
+  await ensureScenario("functional", admin);
+  const cap = (await api("GET", "/capacity", undefined, admin)).json; const al = ((await api("GET", "/events/alerts", undefined, admin)).json.alerts ?? []);
+  for (const a of al.filter((x) => /^capacity:/.test(String(x.source)))) {
+    const [, hostId, ...m] = String(a.source).split(":"); const d = cap.disks.find((x) => x.hostId === hostId && x.mountpoint === m.join(":"));
+    check(`Alerte « ${String(a.message).slice(0, 60)} » : le niveau de Capacité n'est pas « Normal »`, !!d && d.level !== "ok", JSON.stringify(d && d.level));
+    check("Alerte de saturation : durée en jours entiers, jamais de décimale", !/\d[.,]\d+ (à|jours)/.test(String(a.message)), a.message);
+  }
+  const prom = (await api("GET", "/infra/prometheus/targets", undefined, admin)).json;
+  for (const u of cap.unmeasured.filter((x) => x.code === "no_target")) {
+    const r = prom.resources.find((x) => x.id === u.hostId); if (!r) continue;
+    const toConfirm = r.status === "proposed" || r.status === "ambiguous";
+    check(`${u.hostName} : « ${toConfirm ? "à confirmer" : "aucune cible"} » identique en Capacité et dans Prometheus (statut ${r.status})`, toConfirm ? /à confirmer/.test(u.reason) : /Aucune cible/.test(u.reason), u.reason);
+  }
+  const infra = (await api("GET", "/infra", undefined, admin)).json; const accepted = infra.nodes.filter((n) => n.review === "accepted" && typeof n.meta?.vmid === "number").map((n) => n.meta.vmid);
+  check("Aucun invité Proxmox déjà présent n'est reproposé sous un autre nom", !infra.nodes.some((n) => n.review === "proposed" && typeof n.meta?.vmid === "number" && accepted.includes(n.meta.vmid)), JSON.stringify(infra.nodes.filter((n) => n.review === "proposed" && n.meta?.vmid).map((n) => n.name)));
+  const nas = cap.disks.filter((d) => /NAS/i.test(d.hostName) && d.lastSampleAt);
+  check("NAS arrêté : la dernière mesure disque date de moins de 36 h (même arrêt que dans le Cockpit)", nas.length > 0 && nas.every((d) => Date.now() - Date.parse(d.lastSampleAt) < 36 * 3600e3), JSON.stringify(nas.map((d) => d.lastSampleAt)));
+});
 // Kuma: two instances configurable from the catalogue (UI), values never shown
 await step("Intégrations: Uptime Kuma 2e instance", async () => {
   const cat = (await api("GET", "/integrations", undefined, admin)).json; const list = cat.integrations ?? cat;

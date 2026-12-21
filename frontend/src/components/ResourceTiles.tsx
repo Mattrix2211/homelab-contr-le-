@@ -23,7 +23,7 @@ export function HostTile({ host, onClick }: { host: HostStatus; onClick?: () => 
   const reason = host.status !== "online" || host.confirmed === false ? host.stateReason ?? host.unavailableReason : undefined;
   const last = host.timestamps?.lastSampleAt ?? host.lastSeenAt;
   const foot = measured
-    ? [last ? `mesure ${formatRelativeTime(last)}` : "", host.uptimeSeconds !== undefined ? `actif ${formatUptime(host.uptimeSeconds)}` : ""].filter(Boolean).join(" · ")
+    ? [last && Date.now() - Date.parse(last) > 10 * 60_000 ? `mesure ${formatRelativeTime(last)}` : "", host.uptimeSeconds !== undefined ? `actif ${formatUptime(host.uptimeSeconds)}` : ""].filter(Boolean).join(" · ")
     : host.lastSeenAt ? `Dernière remontée : ${new Date(host.lastSeenAt).toLocaleString("fr-FR")}` : undefined;
   return (
     <ResourceCard name={host.name} subtitle={host.role} tone={deliberate(host.state) ? undefined : toneOf(host.status)} dim={!measured}

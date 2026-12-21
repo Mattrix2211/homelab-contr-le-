@@ -47,7 +47,7 @@ infraRouter.get("/", async (req, res) => {
     if (n.kind === "container" || n.kind === "stack" || (n.meta as any).dockerHost) out.push({ id: "docker", label: "Agent Docker" });
     return out;
   };
-  const out = nodes.map((n) => ({ ...(fullTech ? { ...n, sources: sourcesOf(n) } : { ...n, groupName: null, duplicateOf: null, externalRef: null }), live: live(n) }));
+  const out = nodes.map((n) => ({ ...(fullTech ? { ...n, sources: sourcesOf(n), lifecycle: lifeOf(n) } : { ...n, groupName: null, duplicateOf: null, externalRef: null }), live: live(n) }));
   res.json({ nodes: out, edges, generatedAt: snap.generatedAt, canManage: user.role === "admin" });
 });
 

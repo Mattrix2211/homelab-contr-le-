@@ -126,8 +126,12 @@ export interface Candidate { source: "discovered"; externalRef: string; type: No
 /** scope: prefixes of the external references this collection is authoritative for. Absence is only recorded from a healthy, NON-EMPTY collection. */
 export function reconcileDiscovery(cands: Candidate[], now = new Date().toISOString(), scope: string[] = []): { proposed: number; refreshed: number; matched: number; absent: number; returned: number } {
   let proposed = 0, refreshed = 0, matched = 0, absent = 0, returned = 0;
-  const bound = new Set<string>();
-  for (const n of listNodes({ includeInactive: true })) for (const c of (n.meta.containerNames ?? []) as string[]) bound.add(`docker:${c}`);
+  const bound = new Set<string>(); const boundGuests = new Set<number>();
+  for (const n of listNodes({ includeInactive: true })) {
+    for (const c of (n.meta.containerNames ?? []) as string[]) bound.add(`docker:${c}`);
+    // a Proxmox guest already represented by a resource that carries its id (added by hand, or by an older discovery): never proposed a second time under another name
+    if (typeof n.meta.vmid === "number" && !String(n.externalRef ?? "").startsWith("pve:")) boundGuests.add(n.meta.vmid);
+  }
   const sel = db.prepare("SELECT id FROM infra_nodes WHERE source = 'discovered' AND external_ref = ?");
   const touch = db.prepare("UPDATE infra_nodes SET last_seen_at = ?, absent_since = NULL WHERE id = ?");
   const ins = db.prepare(`INSERT INTO infra_nodes (id, type, kind, name, address, source, external_ref, review, parent_id, meta, first_seen_at, last_seen_at)
@@ -138,6 +142,7 @@ export function reconcileDiscovery(cands: Candidate[], now = new Date().toISOStr
       const have = sel.get(c.externalRef) as { id: string } | undefined;
       if (have) { touch.run(now, have.id); refreshed++; continue; }
       if (bound.has(c.externalRef)) { matched++; continue; }                 // already represented (legacy service bound to this container)
+      if (c.externalRef.startsWith("pve:") && typeof c.meta?.vmid === "number" && boundGuests.has(c.meta.vmid)) { matched++; continue; }
       // a Compose recreation in progress ("<12 hex>_name") is the same resource as "name", not a new one
       const base = c.externalRef.startsWith("docker:") ? recreationBase(c.externalRef.slice(7)) : null;
       if (base && (refs.has(`docker:${base}`) || bound.has(`docker:${base}`) || sel.get(`docker:${base}`))) { const o = sel.get(`docker:${base}`) as { id: string } | undefined; if (o) touch.run(now, o.id); matched++; continue; }
