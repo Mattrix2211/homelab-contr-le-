@@ -6,6 +6,7 @@ import { Segmented } from "../ds/controls";
 import { EmptyState } from "./EmptyState";
 import { InfoButton } from "./InfoButton";
 
+const STATE_FR: Record<string, string> = { discovered: "Découvertes", proposed: "Proposées", confirmed: "Confirmées", active: "Actives", voluntary_stop: "En arrêt volontaire", temporarily_absent: "Absentes temporairement", obsolete: "Obsolètes", archived: "Archivées" };
 // B3-05e lots 3 and 5: inventory life cycle (nothing is ever deleted: archiving hides, restoring brings back) and the resume rule after a voluntary stop.
 const FILTERS: { value: "todo" | "all" | LifecycleKey; label: string }[] = [
   { value: "todo", label: "À traiter" }, { value: "temporarily_absent", label: "Absentes" }, { value: "obsolete", label: "Obsolètes" }, { value: "proposed", label: "Proposées" }, { value: "archived", label: "Archivées" }, { value: "all", label: "Toutes" },
@@ -22,7 +23,7 @@ export function InventoryCleanup({ canEdit }: { canEdit: boolean }) {
   return (
     <>
       <Card title="Inventaire" actions={<InfoButton title="Cycle de vie">Découverte, proposée, confirmée, active, arrêt volontaire, absente temporairement, obsolète, archivée. Une ressource devient absente quand une collecte saine ne la voit plus, et obsolète après {data.obsoleteAfterHours} h d’absence. Une panne du collecteur ne rend jamais rien absent. Archiver masque la ressource ; rien n’est supprimé et la restauration est toujours possible.</InfoButton>}>
-        <div className="ds-note">{Object.entries(data.counts).map(([k, n]) => `${n} ${k.replace(/_/g, " ")}`).join(" · ")}</div>
+        <div className="ds-note">{Object.entries(data.counts).map(([k, n]) => `${n} ${(STATE_FR[k] ?? k.replace(/_/g, " ")).toLowerCase()}`).join(" · ")}</div>
         <Segmented label="Filtre" value={filter} onChange={(v) => { setFilter(v); setSel(new Set()); }} options={FILTERS.map((f) => ({ value: f.value, label: f.label }))} />
         {items.length === 0 ? <EmptyState title="Rien à traiter" description="Aucune ressource ne correspond à ce filtre." /> : (
           <div className="row-list">
@@ -49,7 +50,7 @@ export function InventoryCleanup({ canEdit }: { canEdit: boolean }) {
       )}
       {canEdit && (
         <Card title="Reprise après arrêt volontaire" actions={<InfoButton title="Règle de reprise">Quand une ressource arrêtée volontairement est rallumée, la supervision reprend après ce délai (0 = immédiatement). Pendant ce délai aucune alerte n’est envoyée et la période est exclue de la disponibilité. L’historique est conservé.</InfoButton>}>
-          <Field label="Délai avant reprise (minutes)"><input type="number" min={0} max={1440} value={grace ?? String(resume.rule.data?.graceMinutes ?? 10)} onChange={(e) => setGrace(e.target.value)} /></Field>
+          <label className="field" style={{ width: 200 }}>Délai avant reprise (minutes)<input type="number" min={0} max={1440} value={grace ?? String(resume.rule.data?.graceMinutes ?? 10)} onChange={(e) => setGrace(e.target.value)} /></label>
           <button className="btn btn--sm btn--primary" disabled={grace === null || resume.save.isPending} onClick={async () => { try { await resume.save.mutateAsync(Number(grace)); push("success", "Règle enregistrée"); setGrace(null); } catch (e) { push("error", e instanceof Error ? e.message : "Valeur invalide"); } }}>Enregistrer</button>
         </Card>
       )}
