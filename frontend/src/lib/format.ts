@@ -28,6 +28,14 @@ const CATEGORY_LABELS: Record<string, string> = {
   media: "média",
   monitoring: "supervision",
   storage: "stockage",
+  reseau: "réseau",
+  securite: "sécurité",
+  supervision: "supervision",
+  maison: "maison",
+  home: "maison",
+  squale: "Squale",
+  garmin: "santé",
+  outils: "outils",
 };
 
 export function formatCategory(category: string): string {

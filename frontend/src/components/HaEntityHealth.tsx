@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useHaHealth, type HaGroup } from "../api/hooks";
 import { Card } from "../ds/layout";
+import { nombreFr } from "../lib/plural";
 import { Segmented } from "../ds/controls";
 import { InfoButton } from "./InfoButton";
 
@@ -19,7 +20,7 @@ export function HaEntityHealth() {
       {(data.causes ?? []).length > 0 && <div className="row-list">{data.causes!.map((k) => <div className="row" key={k.id}><span className="row__primary">{k.label}</span><span className="mono">{k.count}</span><span className="text-tertiary" style={{ fontSize: 12.5 }}>{CERT[k.certainty]}</span></div>)}</div>}
       <Segmented label="Regrouper par" value={by} onChange={setBy} options={[{ value: "integration", label: "Intégration" }, { value: "device", label: "Appareil" }, { value: "domain", label: "Domaine" }, { value: "zone", label: "Zone" }]} />
       {groups === null || groups === undefined ? <div className="ds-note">Regroupement par intégration indisponible (Home Assistant n’a pas fourni la liste).</div> :
-        <div className="row-list">{groups.map((g) => <div className="row" key={g.key}><span className="row__primary">{g.label}</span><span className="mono">{g.total}</span><span className="text-tertiary" style={{ fontSize: 12.5 }}>{g.unavailable} indisp. · {g.unknown} inconnues{g.orphan ? ` · ${g.orphan} orph.` : ""}{g.share !== null ? ` · ${Math.round(g.share * 100)} % de l’intégration` : ""}</span></div>)}</div>}
+        <div className="row-list">{groups.map((g) => <div className="row" key={g.key}><span className="row__primary">{g.label}</span><span className="mono">{g.total}</span><span className="text-tertiary" style={{ fontSize: 12.5 }}>{nombreFr(g.unavailable, "indisponible")} · {nombreFr(g.unknown, "inconnue")}{g.orphan ? ` · ${nombreFr(g.orphan, "orpheline")}` : ""}{g.share !== null ? ` · ${Math.round(g.share * 100)} % de l’intégration` : ""}</span></div>)}</div>}
     </Card>
   );
 }
