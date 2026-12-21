@@ -1,9 +1,9 @@
 import { type HostDef, type ServiceDef } from "../config/registry.js";
 import { db } from "../db/client.js";
-import { activeHostDefs, activeServiceDefs, dockerHostId, isExpectedStopped, getNode, containerCandidates, reconcileDiscovery } from "./infra.js";
+import { activeHostDefs, activeServiceDefs, dockerHostId, isExpectedStopped, getNode, containerCandidates, guestCandidates, reconcileDiscovery } from "./infra.js";
 import { deriveState, isDeliberate } from "./health/resourceState.js";
 import { dockerAvailable, dockerLastError, listContainers } from "../integrations/docker.js";
-import { getNodeStatus, proxmoxAvailable, proxmoxLastError } from "../integrations/proxmox.js";
+import { getNodeStatus, listGuests, proxmoxAvailable, proxmoxLastError } from "../integrations/proxmox.js";
 import { promInstanceFor, promMetrics, prometheusAvailable } from "../integrations/prometheus.js";
 import { refreshPromView } from "./promResolver.js";
 import { truenasAvailable, truenasLastError, listPools } from "../integrations/truenas.js";
@@ -394,6 +394,16 @@ export async function refreshSnapshot(): Promise<Snapshot> {
     if (fetched.length) { try { reconcileDiscovery(containerCandidates(fetched, dockerHostId()), new Date().toISOString(), ["docker:", "stack:"]); } catch { /* discovery must never break monitoring */ } }
   }
 
+  // B3-05e lot 4: Proxmox guests (LXC / VM) are PROPOSED automatically too, like containers — until now only the manual "Découvrir" did it, which is why a guest
+  // that hosts Docker had no node of its own. Throttled; a failed or empty reading proposes nothing and marks nothing absent. Never validated automatically.
+  if (proxmoxAvailable() && Date.now() - lastGuestDiscoveryAt > GUEST_DISCOVERY_EVERY_MS) {
+    lastGuestDiscoveryAt = Date.now();
+    try {
+      const guests = await listGuests();
+      if (guests.length && !proxmoxLastError()) reconcileDiscovery(guestCandidates(guests, "pve", getSnapshot().hosts.find((h) => h.kind === "proxmox")?.id ?? null), new Date().toISOString(), ["pve:"]);
+    } catch { /* discovery must never break monitoring */ }
+  }
+
   dockerFailTicks = fetchFailed ? dockerFailTicks + 1 : 0;
   // B3-05e: resolve which Prometheus target belongs to which machine BEFORE any host is measured (shared 10 s read; never throws).
   if (prometheusAvailable()) await refreshPromView().catch(() => undefined);
@@ -435,6 +445,7 @@ export function getSnapshot(): Snapshot {
   return snapshot;
 }
 
+const GUEST_DISCOVERY_EVERY_MS = 5 * 60_000; let lastGuestDiscoveryAt = 0;
 export function startMonitoringLoop(intervalMs = 10_000, onUpdate?: (s: Snapshot) => void) {
   const tick = async () => {
     try {

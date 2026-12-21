@@ -78,3 +78,15 @@ describe('lot 3: cleanup through the API (preview, bulk archive, restore)', () =
     updateNode(active, { expected: 'stopped' }); expect((await post('/infra/lifecycle/preview', { action: 'archive', ids: [active] })).body.items[0].ok).toBe(false);
   });
 });
+
+describe('lot 4: Proxmox guests are proposed like containers, never validated automatically', () => {
+  it('a guest that hosts Docker gets a PROPOSED node; a failed (empty) reading marks nothing absent; a vanished guest is only marked absent', async () => {
+    const { guestCandidates } = await import('../backend/src/engines/infra.js');
+    const g = [{ vmid: 100, name: 'lxc-a', type: 'lxc' as const }, { vmid: 101, name: 'vm-b', type: 'qemu' as const }];
+    expect(reconcileDiscovery(guestCandidates(g, 'pve', null), new Date().toISOString(), ['pve:'])).toMatchObject({ proposed: 2 });
+    const n = getNode('discovered:pve:pve:100')!; expect(n).toMatchObject({ review: 'proposed', kind: 'lxc', meta: { vmid: 100 } });
+    reconcileDiscovery([], new Date().toISOString(), ['pve:']); expect(getNode('discovered:pve:pve:101')!.absentSince).toBeNull();
+    reconcileDiscovery(guestCandidates([g[0]], 'pve', null), new Date().toISOString(), ['pve:']);
+    expect(getNode('discovered:pve:pve:101')!.absentSince).not.toBeNull(); expect(getNode('discovered:pve:pve:101')!.review).toBe('proposed');   // still there, never deleted
+  });
+});
