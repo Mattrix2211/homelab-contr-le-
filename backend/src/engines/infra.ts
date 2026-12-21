@@ -136,12 +136,12 @@ export function reconcileDiscovery(cands: Candidate[], now = new Date().toISOStr
 }
 
 // Candidates from what the collectors actually see (stable references, never display names that can change).
-export function containerCandidates(containers: { name: string; image: string; stack?: string }[], dockerHost: string): Candidate[] {
+export function containerCandidates(containers: { name: string; image: string; stack?: string; composeService?: string }[], dockerHost: string): Candidate[] {
   // Compose stacks are proposed from the engine's own label (never guessed from names); a container is parented to its stack when it has one.
   const stacks = [...new Set(containers.map((c) => c.stack).filter((x): x is string => !!x))];
   const stackCands = stacks.map((st) => ({ source: "discovered" as const, externalRef: `stack:${st}`, type: "device" as const, kind: "stack", name: st, parentId: dockerHost || null, meta: { stack: st } }));
   const ctrs = containers.map((c) => ({ source: "discovered" as const, externalRef: `docker:${c.name}`, type: "service" as const, kind: "container", name: c.name,
-    parentId: c.stack ? `discovered:stack:${c.stack}` : dockerHost, meta: { image: c.image, containerNames: [c.name], hostId: dockerHost, category: "platform", stack: c.stack } }));
+    parentId: c.stack ? `discovered:stack:${c.stack}` : dockerHost, meta: { image: c.image, containerNames: [c.name], hostId: dockerHost, category: "platform", stack: c.stack, ...(c.composeService ? { composeService: c.composeService } : {}) } }));
   return [...stackCands, ...ctrs];
 }
 

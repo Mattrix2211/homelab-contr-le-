@@ -49,6 +49,7 @@ export function createDockerOps(socketPath: string): Ops {
             // read-only identity facts from the engine's own labels / settings (no host path is exposed)
             stack: (c.Labels?.["com.docker.compose.project"] as string | undefined) || undefined,
             // set by the shipped Compose file on Squale's own services; the backend never offers to interrupt them
+            composeService: (c.Labels?.["com.docker.compose.service"] as string | undefined) || undefined,
             squaleRole: (c.Labels?.["com.squale.role"] as string | undefined) || undefined,
             networks: Object.keys(c.NetworkSettings?.Networks ?? {}),
             volumes: (c.Mounts ?? []).map((m: any) => m.Name ?? m.Destination).filter(Boolean),

@@ -55,6 +55,8 @@ export interface ServiceDef {
   hostId: HostId;
   // matched against docker container names to bind live status
   containerNames?: string[];
+  /** B3-05e: image repositories of the product (no registry, no tag) — an independent identity signal that survives a renamed / recreated container */
+  imageHints?: string[];
   externalUrlEnvKey?: string;
   critical: boolean;
   dependsOn?: string[]; // other service ids
@@ -67,8 +69,8 @@ export const SERVICES: ServiceDef[] = [
   { id: "matterbridge", name: "Matterbridge", category: "domotique", hostId: "rpi", critical: false, dependsOn: ["home-assistant"] },
 
   { id: "portainer", name: "Portainer", category: "platform", hostId: "m83", containerNames: ["portainer"], critical: false, dependsOn: ["docker"] },
-  { id: "adguard", name: "AdGuard Home", category: "network", hostId: "m83", containerNames: ["adguard", "adguardhome"], critical: true, dependsOn: ["docker"] },
-  { id: "npm", name: "Nginx Proxy Manager", category: "network", hostId: "m83", containerNames: ["nginx-proxy-manager", "npm"], critical: true, dependsOn: ["docker"] },
+  { id: "adguard", name: "AdGuard Home", category: "network", hostId: "m83", containerNames: ["adguard", "adguardhome"], imageHints: ["adguard/adguardhome"], critical: true, dependsOn: ["docker"] },
+  { id: "npm", name: "Nginx Proxy Manager", category: "network", hostId: "m83", containerNames: ["nginx-proxy-manager", "npm"], imageHints: ["jc21/nginx-proxy-manager"], critical: true, dependsOn: ["docker"] },
   { id: "frigate", name: "Frigate", category: "media", hostId: "m83", containerNames: ["frigate"], critical: true, dependsOn: ["docker"] },
   { id: "glances", name: "Glances", category: "monitoring", hostId: "m83", containerNames: ["glances"], critical: false, dependsOn: ["docker"] },
   { id: "prometheus", name: "Prometheus", category: "monitoring", hostId: "m83", containerNames: ["prometheus"], critical: true, dependsOn: ["docker"] },

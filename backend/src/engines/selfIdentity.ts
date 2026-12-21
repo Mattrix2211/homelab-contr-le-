@@ -32,7 +32,7 @@ export interface SelfIdentity {
   signals: string[];
 }
 
-export interface InvContainer { id: string; name: string; stack?: string; squaleRole?: string; self?: boolean; networks?: string[] }
+export interface InvContainer { id: string; name: string; stack?: string; squaleRole?: string; self?: boolean; networks?: string[]; image?: string; composeService?: string }
 const SHARED_NETWORKS = new Set(["bridge", "host", "none"]);
 
 let override: Partial<SelfSignals> | null = null;
