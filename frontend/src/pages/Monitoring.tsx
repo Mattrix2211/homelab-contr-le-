@@ -145,7 +145,7 @@ export function Monitoring() {
             {isLoading ? (
               <EmptyState title="Chargement…" />
             ) : (
-              <MetricChart samples={rangeData?.samples ?? []} />
+              <MetricChart samples={rangeData?.samples ?? []} unit="%" domain={[0, 100]} label={`${metric.label} ${host?.name ?? ""}`.trim()} />
             )}
           </div>
         </>

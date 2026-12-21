@@ -99,3 +99,17 @@ test('inventory: the resume rule lives in a dialog, not in a permanent form', as
   await page.getByRole('button', { name: /Règle de reprise/ }).click();
   await expect(page.getByLabel('Délai avant reprise (minutes)')).toBeVisible();
 });
+
+test('supervision chart: unit, axes, value on hover, min / mean / max / current, freshness, and a gap stays a gap', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const now = Math.floor(Date.now() / 1000); const samples: { t: number; v: number }[] = [];
+  for (let i = 0; i < 60; i++) if (i < 20 || i > 30) samples.push({ t: now - (60 - i) * 60, v: 20 + i });   // a hole between samples 20 and 30
+  await mount(page, 'operator', 'all', { '/api/hosts': { hosts: [{ id: 'h1', name: 'Hyperviseur', role: 'x', ip: '192.0.2.10', kind: 'proxmox', status: 'online', promInstance: '192.0.2.10:9100', cpuPercent: 30 }] }, '/api/metrics/available': { available: true }, '/api/metrics/range': { samples }, '/api/capacity': capacity() });
+  await page.goto('/monitoring');
+  const chart = page.getByTestId('metric-chart'); await expect(chart).toBeVisible();
+  await expect(chart.locator('svg text').filter({ hasText: '100 %' })).toHaveCount(1); await expect(chart.locator('svg text').filter({ hasText: '0 %' }).first()).toBeVisible();
+  await expect(chart).toContainText('Actuel'); await expect(chart).toContainText('min'); await expect(chart).toContainText('moy.'); await expect(chart).toContainText('max'); await expect(chart).toContainText('Dernière mesure');
+  expect(await chart.locator('svg path[stroke="var(--color-signal)"]').count()).toBe(2);   // two segments: the hole is not bridged
+  const box = (await chart.locator('svg').boundingBox())!; await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
+  await expect(page.getByTestId('chart-hover')).toContainText('%');
+});
