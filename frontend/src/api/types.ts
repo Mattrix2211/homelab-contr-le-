@@ -395,14 +395,15 @@ export interface AdminChange { id: string; at: string; by: string; action: strin
 // --- Capacity (mirrors backend/src/engines/capacity.ts + capacityMath.ts) ---
 export interface CapacityThresholds { diskWarnPercent: number; diskCritPercent: number; forecastWarnDays: number; minHistoryDays: number }
 export interface CapacityForecast {
-  kind: "insufficient_history" | "stable" | "shrinking" | "growing" | "unreliable";
+  kind: "insufficient_history" | "stable" | "shrinking" | "growing" | "unreliable" | "rotating" | "unavailable";
   historyDays: number; points: number; slopePerDay: number | null; daysToFull: number | null;
   daysToFullRange: [number | null, number | null] | null; confidence: "faible" | "moyenne" | "correcte" | null; r2: number | null; note: string;
 }
 export interface CapacityTrend { recentAvg: number; priorAvg: number; delta: number; abnormal: boolean }
 export interface CapacityView {
   checkedAt: string; thresholds: CapacityThresholds; available: boolean; reason: string | null;
-  disks: { hostId: string; hostName: string; mountpoint: string; usedPercent: number | null; forecast: CapacityForecast; trend: CapacityTrend | null; level: "ok" | "warning" | "critical" }[];
+  disks: { hostId: string; hostName: string; mountpoint: string; usedPercent: number | null; forecast: CapacityForecast; trend: CapacityTrend | null; level: "ok" | "warning" | "critical"; freshness: "live" | "historical"; lastSampleAt: string | null; voluntaryStop: boolean }[];
+  unmeasured: { hostId: string; hostName: string; reason: string; code: "no_target" | "voluntary_stop" | "no_series" | "unreadable" | "stale" }[];
   hostTrends: { hostId: string; hostName: string; metric: "cpu" | "ram"; trend: CapacityTrend }[];
   topCpu: { source: "cadvisor" | "agent" | "none"; items: { name: string; value: number }[] };
   topRam: { source: "cadvisor" | "agent" | "none"; items: { name: string; value: number }[] };

@@ -5,7 +5,10 @@ import { getSetting, setSetting } from "./permissions.js";
 import { prometheusAvailable, promInstanceFor, queryRangeSeries, queryVector } from "../integrations/prometheus.js";
 import { getSnapshot, raiseAlert } from "./monitoring.js";
 import { eventsRepo } from "../db/repo.js";
-import { consumptionTrend, forecastFill, type Forecast } from "./capacityMath.js";
+import { db } from "../db/client.js";
+import { consumptionTrend, forecastDisk, unavailableForecast, type Forecast } from "./capacityMath.js";
+import { listNodes } from "./infra.js";
+import { targetStateOf } from "./promResolver.js";
 
 export interface CapacityThresholds { diskWarnPercent: number; diskCritPercent: number; forecastWarnDays: number; minHistoryDays: number }
 const DEFAULTS: CapacityThresholds = { diskWarnPercent: 80, diskCritPercent: 90, forecastWarnDays: 30, minHistoryDays: 7 };
@@ -25,12 +28,17 @@ export function setCapacityThresholds(t: Partial<CapacityThresholds>, by: string
   return cur;
 }
 
-export interface DiskCapacity { hostId: string; hostName: string; mountpoint: string; usedPercent: number | null; forecast: Forecast; trend: ReturnType<typeof consumptionTrend>; level: "ok" | "warning" | "critical" }
+/** A disk measure is LIVE (fresh sample) or HISTORICAL (last sample older than the freshness window, or machine voluntarily stopped): a historical figure is dated, never alerts, never forecasts. */
+export interface DiskCapacity { hostId: string; hostName: string; mountpoint: string; usedPercent: number | null; forecast: Forecast; trend: ReturnType<typeof consumptionTrend>; level: "ok" | "warning" | "critical";
+  freshness: "live" | "historical"; lastSampleAt: string | null; voluntaryStop: boolean }
+/** A machine for which no capacity can be shown, and why (no Prometheus target, voluntary stop, unreadable source…) — never a blank, never zero. */
+export interface Unmeasured { hostId: string; hostName: string; reason: string; code: "no_target" | "voluntary_stop" | "no_series" | "unreadable" | "stale" }
 export interface Consumer { name: string; value: number }
 export interface CapacityView {
   checkedAt: string; thresholds: CapacityThresholds;
   available: boolean; reason: string | null;
   disks: DiskCapacity[];
+  unmeasured: Unmeasured[];
   hostTrends: { hostId: string; hostName: string; metric: "cpu" | "ram"; trend: NonNullable<ReturnType<typeof consumptionTrend>> }[];
   topCpu: { source: "cadvisor" | "agent" | "none"; items: Consumer[] };
   topRam: { source: "cadvisor" | "agent" | "none"; items: Consumer[] };
@@ -39,6 +47,14 @@ export interface CapacityView {
 
 let cache: { at: number; view: CapacityView } | null = null;
 const TTL = 5 * 60_000;
+/** hourly steps: a sample older than this is no longer a live measure */
+const FRESH_SECONDS = 2.5 * 3600;
+/** last time the filesystem size changed by more than 1 % between two samples (a resize, a new volume): the history before it is not comparable */
+function lastSizeChange(samples?: { t: number; v: number }[]): number | null {
+  if (!samples) return null; let at: number | null = null;
+  for (let i = 1; i < samples.length; i++) if (samples[i - 1].v > 0 && Math.abs(samples[i].v - samples[i - 1].v) / samples[i - 1].v > 0.01) at = samples[i].t;
+  return at;
+}
 const FS = `fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|fuse.*|nsfs|proc|sysfs"`;
 
 export async function getCapacity(force = false): Promise<CapacityView> {
@@ -50,7 +66,7 @@ export async function getCapacity(force = false): Promise<CapacityView> {
 
 async function compute(): Promise<CapacityView> {
   const thresholds = capacityThresholds();
-  const base: CapacityView = { checkedAt: new Date().toISOString(), thresholds, available: prometheusAvailable(), reason: null, disks: [], hostTrends: [],
+  const base: CapacityView = { checkedAt: new Date().toISOString(), thresholds, available: prometheusAvailable(), reason: null, disks: [], unmeasured: [], hostTrends: [],
     topCpu: { source: "none", items: [] }, topRam: { source: "none", items: [] },
     topStorage: { measurable: false, reason: "Squale ne peut pas mesurer l’espace occupé par conteneur avec les collecteurs actuels : il faudrait « docker system df -v » côté agent Docker (non ajouté ici : aucun nouveau service). Les volumes et l’occupation des disques machine restent suivis ci-dessus." } };
   const snap = getSnapshot();
@@ -69,24 +85,46 @@ async function compute(): Promise<CapacityView> {
   if (!prometheusAvailable()) { base.reason = "Prometheus n’est pas configuré : pas d’historique, donc ni prévision ni tendance. Les classements de conteneurs utilisent l’agent Docker."; return base; }
 
   const end = Math.floor(Date.now() / 1000), start = end - 30 * 86400;
+  const sizes: Record<string, unknown> = {};
+  const nodeById = new Map(listNodes().map((n) => [n.id, n]));
   const hosts = activeHostDefs().filter((h) => h.ip && h.ip !== "unknown");
   await Promise.all(hosts.map(async (h) => {
+    const stopped = nodeById.get(h.id)?.expected === "stopped";
+    const ts = targetStateOf(h.id);
+    // a machine that has no Prometheus target of its own is NOT measured by a guessed address: its state comes from other sources and no capacity is shown
+    if (ts === "absent" || ts === "unresolved") { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: "no_target", reason: ts === "absent" ? "Aucune cible Prometheus : pas de mesure de capacité (son état en ligne vient d’une autre source de supervision)." : "Cible Prometheus à confirmer : aucune mesure n’est utilisée tant que l’association n’est pas validée." }); return; }
+    if (ts === "unreadable") { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: "unreadable", reason: "Prometheus ne répond pas : capacité inconnue (jamais déduite d’une ancienne lecture)." }); return; }
     const inst = promInstanceFor(h);
     const [fs, cpu, ram] = await Promise.all([
       queryRangeSeries(`100 * (1 - node_filesystem_avail_bytes{instance="${inst}",${FS}} / node_filesystem_size_bytes{instance="${inst}",${FS}})`, start, end, 3600),
       queryRangeSeries(`100 - (avg(rate(node_cpu_seconds_total{instance="${inst}",mode="idle"}[10m])) * 100)`, start, end, 3600),
       queryRangeSeries(`100 * (1 - node_memory_MemAvailable_bytes{instance="${inst}"} / node_memory_MemTotal_bytes{instance="${inst}"})`, start, end, 3600),
-    ]);
+      queryRangeSeries(`node_filesystem_size_bytes{instance="${inst}",${FS}}`, start, end, 3600),
+    ]).then(([a, b, c, size]) => { (sizes as any)[h.id] = size; return [a, b, c] as const; });
+    // nothing in the last 30 days for a stopped / down machine: look further back ONCE (daily steps) so the last known figure can still be shown, dated
+    if (fs.length === 0 && (stopped || ts === "down" || ts === "stale" || ts === "voluntary_stop")) {
+      const old = await queryRangeSeries(`100 * (1 - node_filesystem_avail_bytes{instance="${inst}",${FS}} / node_filesystem_size_bytes{instance="${inst}",${FS}})`, end - 365 * 86400, end, 86400);
+      for (const s of old.slice(0, 6)) { const last = s.samples.at(-1); if (!last) continue;
+        base.disks.push({ hostId: h.id, hostName: h.name, mountpoint: s.metric.mountpoint ?? "?", usedPercent: Math.round(last.v * 10) / 10, forecast: unavailableForecast(stopped ? "Machine arrêtée volontairement : aucune prévision, dernière mesure connue seulement." : "Aucune mesure récente : aucune prévision, dernière mesure connue seulement."), trend: null, level: "ok", freshness: "historical", lastSampleAt: new Date(last.t * 1000).toISOString(), voluntaryStop: stopped }); }
+      if (old.some((s) => s.samples.length)) return;
+    }
+    if (fs.length === 0) { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: stopped ? "voluntary_stop" : "no_series", reason: stopped ? "Arrêt volontaire : aucune mesure sur la période." : "La cible répond mais ne fournit aucune mesure de disque (node_filesystem_*)." }); return; }
+    const now = Date.now() / 1000;
     for (const s of fs.slice(0, 6)) {
-      const last = s.samples.at(-1)?.v ?? null;
-      const forecast = forecastFill(s.samples, { minHistoryDays: thresholds.minHistoryDays, minPoints: Math.max(24, thresholds.minHistoryDays * 6), stableSlopePerDay: 0.05, ceiling: 100 });
-      const level = last === null ? "ok" : last >= thresholds.diskCritPercent ? "critical" : last >= thresholds.diskWarnPercent ? "warning" : "ok";
-      base.disks.push({ hostId: h.id, hostName: h.name, mountpoint: s.metric.mountpoint ?? "?", usedPercent: last === null ? null : Math.round(last * 10) / 10, forecast, trend: consumptionTrend(s.samples), level });
+      const lastT = s.samples.at(-1)?.t ?? null, last = s.samples.at(-1)?.v ?? null;
+      const historical = stopped || lastT === null || now - lastT > FRESH_SECONDS;
+      const sizeSeries = ((sizes as any)[h.id] as { metric: Record<string, string>; samples: { t: number; v: number }[] }[] | undefined)?.find((x) => x.metric.mountpoint === s.metric.mountpoint && x.metric.device === (s.metric.device ?? x.metric.device));
+      const forecast = historical ? unavailableForecast(stopped ? "Machine arrêtée volontairement : aucune prévision, mesure historique seulement." : "Dernière mesure ancienne : aucune prévision, mesure historique seulement.")
+        : forecastDisk(s.samples, { minHistoryDays: thresholds.minHistoryDays, minPoints: Math.max(24, thresholds.minHistoryDays * 6), stableSlopePerDay: 0.05, ceiling: 100 }, lastSizeChange(sizeSeries?.samples));
+      const level = historical || last === null ? "ok" : last >= thresholds.diskCritPercent ? "critical" : last >= thresholds.diskWarnPercent ? "warning" : "ok";
+      base.disks.push({ hostId: h.id, hostName: h.name, mountpoint: s.metric.mountpoint ?? "?", usedPercent: last === null ? null : Math.round(last * 10) / 10, forecast, trend: historical ? null : consumptionTrend(s.samples), level, freshness: historical ? "historical" : "live", lastSampleAt: lastT === null ? null : new Date(lastT * 1000).toISOString(), voluntaryStop: stopped });
     }
     for (const [metric, series] of [["cpu", cpu], ["ram", ram]] as const) { const t = series[0] ? consumptionTrend(series[0].samples) : null; if (t) base.hostTrends.push({ hostId: h.id, hostName: h.name, metric, trend: t }); }
   }));
   base.disks.sort((a, b) => (b.usedPercent ?? 0) - (a.usedPercent ?? 0));
   if (base.disks.length === 0) base.reason = "Aucune mesure d’occupation disque dans Prometheus (node_exporter : node_filesystem_*).";
+  // a machine that cannot be measured (voluntary stop, no target, unreadable) keeps no capacity alert alive from an earlier measure
+  for (const u of base.unmeasured) db.prepare("UPDATE events SET active = 0, resolved_at = datetime('now') WHERE category = 'alert' AND active = 1 AND source LIKE ?").run(`capacity:${u.hostId}:%`);
   reconcileCapacityAlerts(base);
   return base;
 }
@@ -95,6 +133,7 @@ async function compute(): Promise<CapacityView> {
 function reconcileCapacityAlerts(v: CapacityView) {
   for (const d of v.disks) {
     const src = `capacity:${d.hostId}:${d.mountpoint}`;
+    if (d.freshness === "historical") { eventsRepo.resolveAlertsBySource(src); continue; }   // an old measure never raises (and clears) nothing: it is only displayed, dated
     const near = d.forecast.kind === "growing" && d.forecast.confidence !== "faible" && d.forecast.daysToFullRange?.[0] != null && d.forecast.daysToFullRange[0] <= v.thresholds.forecastWarnDays;
     if (d.level === "critical") raiseAlert(src, "critical", `${d.hostName} : disque ${d.mountpoint} à ${d.usedPercent} % (seuil critique ${v.thresholds.diskCritPercent} %)`);
     else if (d.level === "warning") raiseAlert(src, "warning", `${d.hostName} : disque ${d.mountpoint} à ${d.usedPercent} % (seuil ${v.thresholds.diskWarnPercent} %)`);

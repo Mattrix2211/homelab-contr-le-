@@ -21,7 +21,7 @@ export function linearFit(samples: RangeSample[]): Fit | null {
   return { n, slopePerDay: slope, intercept, r2, slopeStdErrPerDay: se, spanDays: xs[n - 1], last: ys[n - 1] };
 }
 
-export type ForecastKind = "insufficient_history" | "stable" | "shrinking" | "growing" | "unreliable";
+export type ForecastKind = "insufficient_history" | "stable" | "shrinking" | "growing" | "unreliable" | "rotating" | "unavailable";
 export type Confidence = "faible" | "moyenne" | "correcte";
 export interface Forecast {
   kind: ForecastKind;
@@ -38,6 +38,45 @@ export interface Forecast {
 
 export interface ForecastOptions { minHistoryDays: number; minPoints: number; stableSlopePerDay: number; ceiling: number }
 export const DEFAULT_FORECAST: ForecastOptions = { minHistoryDays: 7, minPoints: 48, stableSlopePerDay: 0.05, ceiling: 100 };
+
+/** A forecast that cannot be computed seriously (no live measure, voluntary stop, unreadable source): never a date, always a reason. */
+export function unavailableForecast(note: string): Forecast {
+  return { kind: "unavailable", historyDays: 0, points: 0, slopePerDay: null, daysToFull: null, daysToFullRange: null, confidence: null, r2: null, note };
+}
+
+export interface Release { at: number; points: number }
+/** Releases of space: the usage falls by at least `minDropPoints` points within `windowSamples` samples (a deletion, a log rotation, a retention sweep).
+ *  Adjacent falls belong to the same release. */
+export function findReleases(samples: RangeSample[], minDropPoints = 2, windowSamples = 6): Release[] {
+  const out: Release[] = [];
+  for (let i = 1; i < samples.length; i++) {
+    let peak = samples[i].v; for (let k = Math.max(0, i - windowSamples); k < i; k++) peak = Math.max(peak, samples[k].v);
+    const drop = peak - samples[i].v;
+    if (drop >= minDropPoints) {
+      const last = out[out.length - 1];
+      if (last && samples[i].t - last.at <= windowSamples * 3600) { last.points = Math.max(last.points, drop); last.at = samples[i].t; } else out.push({ at: samples[i].t, points: drop });
+    }
+  }
+  return out;
+}
+
+/** Forecast that knows a disk is not a monotonic quantity: a recurring retention (many releases) has NO linear forecast, a single large release or a capacity change
+ *  restarts the history after it. `capacityChangedAt` is the last time the filesystem size changed (seconds), when known. */
+export function forecastDisk(samples: RangeSample[], opt: ForecastOptions, capacityChangedAt: number | null = null): Forecast & { releases: number; restartedAfter: number | null } {
+  const rel = findReleases(samples);
+  const spanDays = samples.length > 1 ? (samples[samples.length - 1].t - samples[0].t) / 86400 : 0;
+  if (rel.length >= 3 && rel.length / Math.max(1, spanDays) >= 0.1) {
+    const vs = samples.map((s) => s.v), lo = Math.min(...vs), hi = Math.max(...vs);
+    return { kind: "rotating", historyDays: Math.round(spanDays * 10) / 10, points: samples.length, slopePerDay: null, daysToFull: null, daysToFullRange: null, confidence: null, r2: null,
+      note: `Rotation ou rétention détectée : ${rel.length} libérations d’espace en ${Math.round(spanDays)} j, l’occupation oscille entre ${Math.round(lo)} % et ${Math.round(hi)} %. Aucune saturation n’est annoncée tant que cette politique tient ; une alerte reste possible sur le seuil d’occupation.`, releases: rel.length, restartedAfter: null };
+  }
+  const cuts = [...rel.map((r) => r.at), ...(capacityChangedAt ? [capacityChangedAt] : [])].sort((a, b) => a - b);
+  const cutAt = cuts.length ? cuts[cuts.length - 1] : null;
+  const seg = cutAt ? samples.filter((s) => s.t >= cutAt) : samples;
+  const f = forecastFill(seg, opt);
+  if (cutAt && f.kind === "insufficient_history") f.note = `Une libération d’espace ou un changement de capacité a été détecté il y a ${Math.max(0, Math.round((samples[samples.length - 1].t - cutAt) / 86400))} j : la prévision repart de zéro (${f.note.replace(/^Historique insuffisant : /, "")})`;
+  return { ...f, releases: rel.length, restartedAfter: cutAt };
+}
 
 /** `samples` are usage percentages (0-100) of a finite capacity. */
 export function forecastFill(samples: RangeSample[], opt: ForecastOptions = DEFAULT_FORECAST): Forecast {

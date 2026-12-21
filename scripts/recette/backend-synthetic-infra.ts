@@ -53,16 +53,30 @@ serve(3109, "prometheus", (p, q) => {
     const t = (job: string, instance: string, address: string, health = "up") => ({ labels: { job, instance }, discoveredLabels: { __address__: address }, scrapeUrl: `http://${address}/metrics`, health, lastScrape: new Date(Date.now() - 4000).toISOString(), scrapeInterval: "15s", lastError: health === "up" ? "" : "connection refused" });
     return { code: 200, body: { status: "success", data: { activeTargets: [t("node-pve", "192.0.2.10:9100", "192.0.2.10:9100"), t("node-docker", "192.0.2.24:9100", "192.0.2.24:9100"), t("cadvisor", "192.0.2.24:8080", "192.0.2.24:8080"), t("node-domotique", "domotique.lan:9100", "192.0.2.30:9100"), t("node-stockage", "192.0.2.22:9100", "192.0.2.22:9100", "down"), t("proxmox", "192.0.2.10:9221", "192.0.2.10:9221")] } } };
   }
-  if (p === "/api/v1/query_range" && /node_filesystem/.test(qs)) {   // SYNTHETIC disks: "/" slowly filling (regular), "/mnt/data" flat
-    const a = Number(q.get("start")), b = Number(q.get("end")), st = Number(q.get("step")); const grow: [number, string][] = [], flat: [number, string][] = [];
-    for (let t = a; t <= b; t += st) { const d = (t - a) / 86400; grow.push([t, (52 + 0.9 * d + Math.sin(t / 5000) * 0.3).toFixed(2)]); flat.push([t, (41 + Math.sin(t / 9000) * 0.2).toFixed(2)]); }
-    return { code: 200, body: { status: "success", data: { resultType: "matrix", result: [{ metric: { mountpoint: "/" }, values: grow }, { metric: { mountpoint: "/mnt/data" }, values: flat }] } } };
+  // B3-05e: like a real Prometheus, EVERY selector is filtered by its instance label — an unknown instance returns nothing, never another machine's series.
+  // The stopped NAS has no sample after its stop (45 days ago): nothing in a 30-day window, its last figures only through a wider look-back.
+  const instOf = /instance="([^"]+)"/.exec(qs)?.[1];
+  const PROFILES: Record<string, { mounts: [string, (d: number, t: number) => number][]; stoppedAt?: number }> = {
+    "192.0.2.10:9100": { mounts: [["/", () => 34], ["/mnt/pve-data", (d) => 61 + 0.04 * d]] },
+    "192.0.2.24:9100": { mounts: [["/", (d, t) => 52 + 0.9 * d + Math.sin(t / 5000) * 0.3], ["/media/frigate", (d) => 62 + ((d % 4) / 4) * 26]] },   // "/" fills regularly; Frigate grows then its retention sweeps (a sawtooth)
+    "domotique.lan:9100": { mounts: [["/", (_d, t) => 37 + Math.sin(t / 9000) * 0.2], ["/mnt/data", () => 22]] },
+    "192.0.2.22:9100": { mounts: [["/", () => 78.8], ["/mnt/data", () => 41.2]], stoppedAt: Math.floor(Date.now() / 1000) - 45 * 86400 },
+  };
+  if (p === "/api/v1/query_range" && /node_filesystem/.test(qs)) {
+    const prof = instOf ? PROFILES[instOf] : undefined;
+    if (!prof) return { code: 200, body: { status: "success", data: { resultType: "matrix", result: [] } } };
+    const a = Number(q.get("start")), b = Math.min(Number(q.get("end")), prof.stoppedAt ?? Infinity), st = Number(q.get("step")); const result = [];
+    for (const [mount, f] of prof.mounts) { const values: [number, string][] = []; for (let t = a; t <= b; t += st) values.push([t, f((t - a) / 86400, t).toFixed(2)]); if (values.length) result.push({ metric: { mountpoint: mount, device: "sda" }, values }); }
+    return { code: 200, body: { status: "success", data: { resultType: "matrix", result } } };
   }
   if (p === "/api/v1/query" && /topk/.test(qs)) {
     const cpu = /cpu/.test(qs); const rows = cpu ? [["frigate", 38.5], ["prometheus", 6.2], ["grafana", 3.1], ["mealie", 1.4]] : [["frigate", 1900 * 1048576], ["prometheus", 520 * 1048576], ["mealie", 280 * 1048576], ["grafana", 210 * 1048576]];
     return { code: 200, body: { status: "success", data: { resultType: "vector", result: rows.map(([name, v]) => ({ metric: { name }, value: [Math.floor(Date.now() / 1000), String(v)] })) } } };
   }
+  if (p === "/api/v1/query_range" && instOf && !PROFILES[instOf]) return { code: 200, body: { status: "success", data: { resultType: "matrix", result: [] } } };
+  if (p === "/api/v1/query_range" && instOf && PROFILES[instOf].stoppedAt && Number(q.get("start")) > PROFILES[instOf].stoppedAt!) return { code: 200, body: { status: "success", data: { resultType: "matrix", result: [] } } };
   if (p === "/api/v1/query_range") return { code: 200, body: { status: "success", data: { resultType: "matrix", result: [{ metric: {}, values: promSeries(q.get("query") ?? "", Number(q.get("start")), Number(q.get("end")), Number(q.get("step")), world) }] } } };
+  if (p === "/api/v1/query" && instOf && (!PROFILES[instOf] || PROFILES[instOf].stoppedAt)) return { code: 200, body: { status: "success", data: { resultType: "vector", result: [] } } };   // unknown instance or stopped machine: no current value
   if (p === "/api/v1/query") return { code: 200, body: { status: "success", data: { resultType: "vector", result: [{ metric: {}, value: [Math.floor(Date.now() / 1000), "30"] }] } } };
   return { code: 404, body: {} };
 });

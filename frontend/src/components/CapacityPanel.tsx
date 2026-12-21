@@ -13,6 +13,7 @@ function Forecast({ f }: { f: CapacityForecast }) {
     const [lo, hi] = f.daysToFullRange;
     return <span><strong className="mono">{fmtDays(lo)} à {fmtDays(hi)}</strong> <span className="text-tertiary">· confiance {f.confidence} · {f.historyDays} j d’historique</span></span>;
   }
+  if (f.kind === "rotating" || f.kind === "unavailable") return <span className="text-tertiary" title={f.note}>{f.kind === "rotating" ? "Rotation détectée : pas de saturation annoncée" : "Pas de prévision"}</span>;
   return <span className="text-tertiary">{f.kind === "insufficient_history" ? "Prévision impossible : historique trop court" : f.kind === "stable" ? "Stable" : f.kind === "shrinking" ? "En baisse" : "Tendance trop irrégulière pour une date"}</span>;
 }
 
@@ -65,16 +66,22 @@ export function CapacityPanel() {
           <div className="row-list">
             {data.disks.map((d) => (
               <div className="row" key={`${d.hostId}:${d.mountpoint}`} data-testid="capacity-disk">
-                <span className="row__primary">{d.hostName} · <span className="mono">{d.mountpoint}</span></span>
+                <span className="row__primary">{d.hostName} · <span className="mono">{d.mountpoint}</span>{d.freshness === "historical" && <span className="text-tertiary" style={{ fontSize: 12.5 }}> · {d.voluntaryStop ? "arrêt volontaire" : "mesure ancienne"}, dernière valeur le {d.lastSampleAt ? new Date(d.lastSampleAt).toLocaleDateString("fr-FR") : "date inconnue"}</span>}</span>
                 <span className="mono" style={{ width: 70 }}>{d.usedPercent === null ? "—" : `${d.usedPercent} %`}</span>
                 <span style={{ flex: 1, minWidth: 220 }}><Forecast f={d.forecast} /></span>
                 {d.trend && <span className="mono text-tertiary" title="Moyenne des 7 derniers jours contre les 7 jours précédents">{d.trend.delta > 0 ? "+" : ""}{d.trend.delta} pt/7 j</span>}
-                <StatusBadge status={d.level === "critical" ? "offline" : d.level === "warning" ? "warning" : "online"} />
+                {d.freshness === "historical" ? <StatusBadge status="unknown" label="Historique" /> : <StatusBadge status={d.level === "critical" ? "offline" : d.level === "warning" ? "warning" : "online"} label={d.level === "critical" ? "Critique" : d.level === "warning" ? "Avertissement" : "Normal"} />}
               </div>
             ))}
           </div>
         )}
       </div>
+      {data.unmeasured?.length > 0 && (
+        <div data-testid="capacity-unmeasured">
+          <div className="text-tertiary" style={{ fontSize: 12.5, marginBottom: 6 }}>Sans mesure de capacité</div>
+          <div className="row-list">{data.unmeasured.map((u) => <div className="row" key={u.hostId}><span className="row__primary">{u.hostName}</span><span className="text-tertiary" style={{ flex: 1, fontSize: 13 }}>{u.reason}</span></div>)}</div>
+        </div>
+      )}
       {data.hostTrends.some((h) => h.trend.abnormal) && (
         <div data-testid="capacity-abnormal">
           <div className="text-tertiary" style={{ fontSize: 12.5, marginBottom: 6 }}>Évolutions de consommation inhabituelles</div>
