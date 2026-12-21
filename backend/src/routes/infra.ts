@@ -14,6 +14,7 @@ import { getSetting, setSetting } from "../engines/permissions.js";
 import { TARGET_STATE_LABEL, targetState } from "../engines/promTargets.js";
 import { getSnapshot } from "../engines/monitoring.js";
 import { liveResolver } from "../engines/infraLive.js";
+import { listMerges, mergeNodes, mergePlan, undoMerge } from "../engines/merge.js";
 import { addEdge, containerCandidates, createManualNode, dockerHostId, getNode, guestCandidates, listEdges, listNodes, mergeDuplicate, reconcileDiscovery, removeEdge, updateNode } from "../engines/infra.js";
 import { listGuests, proxmoxAvailable } from "../integrations/proxmox.js";
 
@@ -170,11 +171,20 @@ infraRouter.patch("/nodes/:id", requireRole("admin"), (req, res) => {
   updateNode(cur.id, p.data as any); audit(req, "infra.node.update", cur.id, { fields: Object.keys(p.data), maintenanceReason: p.data.maintenanceReason ?? undefined, maintenanceUntil: p.data.maintenanceUntil ?? undefined, expected: p.data.expected });
   res.json({ ok: true });
 });
-infraRouter.post("/nodes/:id/merge", requireRole("admin"), (req, res) => {
+infraRouter.post("/nodes/:id/merge/preview", requireRole("admin"), (req, res) => {
   const p = z.object({ into: z.string().max(80) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
-  const r = mergeDuplicate(req.params.id, p.data.into);
-  if (r.error) return res.status(r.error === "self_merge" ? 400 : 404).json({ error: r.error });
-  audit(req, "infra.node.merge", req.params.id, { into: p.data.into }); res.json({ ok: true });
+  res.json(mergePlan(req.params.id, p.data.into));
+});
+infraRouter.post("/nodes/:id/merge", requireRole("admin"), (req, res) => {
+  const p = z.object({ into: z.string().max(80), acknowledge: z.boolean().optional() }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  const r = mergeNodes(req.params.id, p.data.into, req.auth!.user.email, p.data.acknowledge === true);
+  if (r.error) return res.status(r.error === "self_merge" ? 400 : r.error === "not_found" ? 404 : 409).json({ error: r.error, plan: r.plan });
+  audit(req, "infra.node.merge", req.params.id, { into: p.data.into, mergeId: r.mergeId }); res.json({ ok: true, mergeId: r.mergeId });
+});
+infraRouter.get("/merges", requireRole("admin"), (_req, res) => res.json({ merges: listMerges() }));
+infraRouter.post("/merges/:id/undo", requireRole("admin"), (req, res) => {
+  const r = undoMerge(req.params.id, req.auth!.user.email); if (r.error) return res.status(r.error === "not_found" ? 404 : 409).json({ error: r.error });
+  audit(req, "infra.node.merge_undo", req.params.id, {}); res.json({ ok: true });
 });
 infraRouter.post("/edges", requireRole("admin"), (req, res) => {
   const p = z.object({ from: z.string().max(80), to: z.string().max(80), kind: z.enum(["depends_on", "hosted_on", "connected_to"]) }).safeParse(req.body);

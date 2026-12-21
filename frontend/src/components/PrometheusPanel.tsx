@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePromAssociation, usePromTargets, type PromResourceView } from "../api/hooks";
 import { useToast } from "../store/toast";
+import { nombreFr } from "../lib/plural";
 import { Card, FormDialog, Field } from "../ds/layout";
 import { EmptyState } from "./EmptyState";
 import { InfoButton } from "./InfoButton";
@@ -22,7 +23,7 @@ export function PrometheusPanel({ canEdit }: { canEdit: boolean }) {
   return (
     <>
       <Card title="Cibles Prometheus" actions={<InfoButton title="Cibles Prometheus">Squale lit la liste réelle des cibles de Prometheus (/api/v1/targets) et associe chaque machine à la cible dont l’adresse collectée est identique. Une association automatique n’a pas besoin d’être confirmée ; une proposition ou une ambiguïté doit l’être par un administrateur. Les étiquettes « instance » personnalisées sont prises en charge.</InfoButton>}>
-        <div className="ds-note">{data.targets.length} cible(s) active(s) · {data.resources.length} ressource(s){unassoc ? ` · ${unassoc} à traiter` : ""}</div>
+        <div className="ds-note">{nombreFr(data.targets.length, "cible active", "cibles actives")} · {nombreFr(data.resources.length, "ressource")}{unassoc ? ` · ${unassoc} à traiter` : ""}</div>
         <div className="row-list">
           {data.resources.map((r) => (
             <div className="row" key={r.id} data-testid="prom-row">

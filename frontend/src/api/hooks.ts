@@ -1175,10 +1175,14 @@ export function useLifecycleActions() {
   return {
     preview: useMutation({ mutationFn: (b: { action: "archive" | "restore"; ids: string[] }) => api.post<{ items: LifecycleImpact[] }>("/infra/lifecycle/preview", b) }),
     apply: useMutation({ mutationFn: (b: { action: "archive" | "restore"; ids: string[] }) => api.post<{ applied: number; refused: number; items: LifecycleImpact[] }>("/infra/lifecycle/apply", b), onSuccess: () => { qc.invalidateQueries({ queryKey: ["lifecycle"] }); qc.invalidateQueries({ queryKey: ["infra"] }); } }),
-    merge: useMutation({ mutationFn: ({ id, into }: { id: string; into: string }) => api.post(`/infra/nodes/${encodeURIComponent(id)}/merge`, { into }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["lifecycle"] }); qc.invalidateQueries({ queryKey: ["infra"] }); } }),
+    mergePreview: useMutation({ mutationFn: ({ id, into }: { id: string; into: string }) => api.post<MergePlanView>(`/infra/nodes/${encodeURIComponent(id)}/merge/preview`, { into }) }),
+    merge: useMutation({ mutationFn: ({ id, into, acknowledge }: { id: string; into: string; acknowledge?: boolean }) => api.post<{ ok: boolean; mergeId: string }>(`/infra/nodes/${encodeURIComponent(id)}/merge`, { into, acknowledge }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["lifecycle"] }); qc.invalidateQueries({ queryKey: ["infra"] }); qc.invalidateQueries({ queryKey: ["merges"] }); } }),
+    undoMerge: useMutation({ mutationFn: (id: string) => api.post(`/infra/merges/${id}/undo`, {}), onSuccess: () => { qc.invalidateQueries({ queryKey: ["lifecycle"] }); qc.invalidateQueries({ queryKey: ["infra"] }); qc.invalidateQueries({ queryKey: ["merges"] }); } }),
     setRule: useMutation({ mutationFn: (obsoleteAfterHours: number) => api.put("/infra/lifecycle/rule", { obsoleteAfterHours }), onSuccess: () => qc.invalidateQueries({ queryKey: ["lifecycle"] }) }),
   };
 }
+export interface MergePlanView { ok: boolean; blockers: string[]; risks: string[]; impact: { key: string; label: string; count: number | null; detail: string }[] }
+export function useMerges(enabled = true) { return useQuery({ queryKey: ["merges"], enabled, queryFn: () => api.get<{ merges: { id: string; dupName: string; intoName: string; createdAt: string; undoneAt: string | null }[] }>("/infra/merges") }); }
 export function useResumeRule() {
   const qc = useQueryClient();
   return {
