@@ -87,3 +87,46 @@ jobs:
             recette-out/Squale-B3-02-recette-visuelle-*.zip
             recette-out/Squale-B3-02-recette-visuelle-*.zip.sha256
           retention-days: 30
+
+  archive-b305e:
+    # B3-05e archive: full-resolution captures (desktop / tablet / phone, light + dark, normal / degraded / unavailable) of the new screens on the SYNTHETIC
+    # infrastructure, with manifest and SHA-256. Triggered by a pushed commit message containing [recette-b305e], or manually (kind = b305e).
+    if: (github.event_name == 'workflow_dispatch' && inputs.kind == 'b305e') || contains(github.event.head_commit.message, '[recette-b305e]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+            finance-worker/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: npm ci --prefix finance-worker
+      - run: sudo apt-get update && sudo apt-get install -y zip
+      - run: npx playwright install --with-deps chromium
+      - name: Capture the synthetic scenarios
+        run: |
+          export CHROMIUM_PATH="$(node -e "console.log(require('playwright').chromium.executablePath())")"
+          RECETTE_SYNTHETIC=infra RECETTE_CMD="node scripts/recette/b305e-scenarios.mjs --out recette-out/b305e" scripts/recette/run-local.sh b305e
+      - name: Pack with SHA-256
+        if: always()
+        run: |
+          cd recette-out/b305e && rm -f ../Squale-B3-05e-captures-synthetiques.zip && zip -qr ../Squale-B3-05e-captures-synthetiques.zip captures MANIFEST.json b305e-report.json
+          cd .. && sha256sum Squale-B3-05e-captures-synthetiques.zip | tee Squale-B3-05e-captures-synthetiques.zip.sha256
+          node -e "const m=require('./b305e/MANIFEST.json');console.log('captures',m.captures,'contrôles',JSON.stringify(m.checks),'débordements',m.overflowPages,'manquants',m.missing.length);if(m.checks.failed>0||m.missing.length>0)process.exit(1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: squale-b305e-captures-synthetiques
+          path: |
+            recette-out/Squale-B3-05e-captures-synthetiques.zip
+            recette-out/Squale-B3-05e-captures-synthetiques.zip.sha256
+            recette-out/b305e/MANIFEST.json
+          retention-days: 30

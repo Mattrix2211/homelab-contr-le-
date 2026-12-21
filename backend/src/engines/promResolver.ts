@@ -23,10 +23,11 @@ export function storedAssociations(): Association[] {
   return (db.prepare("SELECT resource_id, instance FROM prom_target_map").all() as { resource_id: string; instance: string }[]).map((r) => ({ resourceId: r.resource_id, instance: r.instance, origin: "manual" as const }));
 }
 function envAssociations(hosts: ResHost[]): Association[] {
-  const out: Association[] = [];
+  const out: Association[] = []; const nodeMeta = new Map(listNodes().map((n) => [n.id, n.meta as Record<string, unknown>]));
   for (const h of hosts) {
     const key = `PROMETHEUS_INSTANCE_${h.id.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
-    const v = env.prometheus.instances[h.id] || process.env[key];
+    // an explicit label typed by the user on the node (meta.promInstance) counts like the environment: it is never overridden by guessing
+    const v = env.prometheus.instances[h.id] || process.env[key] || (nodeMeta.get(h.id)?.promInstance as string | undefined);
     if (v) out.push({ resourceId: h.id, instance: v, origin: "env" });
   }
   return out;

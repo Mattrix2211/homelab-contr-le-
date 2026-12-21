@@ -47,6 +47,12 @@ serve(3111, "agent", (p) => agentReply(p, world));
 serve(3109, "prometheus", (p, q) => {
   if (world.prom === "down") return { code: 503, body: { status: "error" } };
   const qs = q.get("query") ?? "";
+  // B3-05e: the real target list (SYNTHETIC). One machine has a relabelled instance (matched by its scraped address), one has no node exporter at all,
+  // and the deliberately stopped NAS has a target that is down — which is not a failure.
+  if (p === "/api/v1/targets") {
+    const t = (job: string, instance: string, address: string, health = "up") => ({ labels: { job, instance }, discoveredLabels: { __address__: address }, scrapeUrl: `http://${address}/metrics`, health, lastScrape: new Date(Date.now() - 4000).toISOString(), scrapeInterval: "15s", lastError: health === "up" ? "" : "connection refused" });
+    return { code: 200, body: { status: "success", data: { activeTargets: [t("node-pve", "192.0.2.10:9100", "192.0.2.10:9100"), t("node-docker", "192.0.2.24:9100", "192.0.2.24:9100"), t("cadvisor", "192.0.2.24:8080", "192.0.2.24:8080"), t("node-domotique", "domotique.lan:9100", "192.0.2.30:9100"), t("node-stockage", "192.0.2.22:9100", "192.0.2.22:9100", "down"), t("proxmox", "192.0.2.10:9221", "192.0.2.10:9221")] } } };
+  }
   if (p === "/api/v1/query_range" && /node_filesystem/.test(qs)) {   // SYNTHETIC disks: "/" slowly filling (regular), "/mnt/data" flat
     const a = Number(q.get("start")), b = Number(q.get("end")), st = Number(q.get("step")); const grow: [number, string][] = [], flat: [number, string][] = [];
     for (let t = a; t <= b; t += st) { const d = (t - a) / 86400; grow.push([t, (52 + 0.9 * d + Math.sin(t / 5000) * 0.3).toFixed(2)]); flat.push([t, (41 + Math.sin(t / 9000) * 0.2).toFixed(2)]); }
@@ -80,6 +86,9 @@ function apply(sc: Scenario) {
   if (empty) { stage(); return; }
   stage();
   db.prepare("UPDATE infra_nodes SET expected = ? WHERE id = 'nas'").run(sc === "nas-down" ? "running" : "stopped");
+  // B3-05e lot 5: the NAS has been deliberately stopped for longer than any availability window (SYNTHETIC period), or is expected to run again
+  db.prepare("DELETE FROM node_state_periods WHERE node_id = 'nas'").run();
+  if (sc !== "nas-down") db.prepare("INSERT INTO node_state_periods (node_id, kind, started_at, reason) VALUES ('nas', 'stopped', ?, 'Arrêt volontaire (synthétique)')").run(new Date(Date.now() - 45 * 86_400_000).toISOString());
   db.prepare("UPDATE events SET active = 0, resolved_at = datetime('now') WHERE category = 'alert' AND active = 1").run();
   for (const a of world.alerts) raiseAlert(a.source, a.severity, a.message);
   void incidentsTick(getSnapshot());
@@ -96,6 +105,12 @@ const app = createApp(); const server = http.createServer(app); const bc = creat
 setInterval(() => { if (!empty) world = build(scenario); const s = stage(); if (!empty) void incidentsTick(s); bc.broadcast(s); }, 10_000);
 server.on("listening", async () => {
   if (!empty) await runDiscovery().then((r) => console.log("[recette] discovery", JSON.stringify(r))).catch((e) => console.log("[recette] discovery failed", e?.message));
+  if (!empty) {
+    // B3-05e lot 3 (SYNTHETIC ghosts): proposals that a healthy collection stopped seeing — one recently (absent), one long ago (obsolete) — and a Compose-recreation duplicate
+    const now = Date.now(); const ghosts = db.prepare("SELECT id FROM infra_nodes WHERE source = 'discovered' AND review = 'proposed' AND kind = 'container' ORDER BY id LIMIT 3").all() as { id: string }[];
+    ghosts.forEach((g, i) => { if (i < 2) db.prepare("UPDATE infra_nodes SET absent_since = ?, first_seen_at = ? WHERE id = ?").run(new Date(now - (i === 0 ? 5 * 3_600_000 : 9 * 86_400_000)).toISOString(), new Date(now - 30 * 86_400_000).toISOString(), g.id); });
+    for (const [n, ref] of [["grafana", "grafana"], ["24d04b3ddbec_grafana", "24d04b3ddbec_grafana"]]) db.prepare("INSERT OR IGNORE INTO infra_nodes (id, type, kind, name, source, external_ref, review, parent_id, meta, first_seen_at, last_seen_at) VALUES (?, 'service', 'container', ?, 'discovered', ?, 'proposed', 'lxc-docker', ?, datetime('now', '-3 days'), datetime('now', '-3 days'))").run(`discovered:docker:${ref}-demo`, n, `docker:${ref}-demo`, JSON.stringify({ containerNames: [n] }));
+  }
   setTimeout(() => bc.broadcast(getSnapshot()), 500);
 });
 http.createServer((req, res) => {

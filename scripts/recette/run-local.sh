@@ -14,6 +14,7 @@ trap cleanup EXIT
 # + a Prometheus simulator for the history sparklines; nothing is injected in the browser.
 SYN_ENV=(); BACKEND_CMD=(npx tsx src/index.ts)
 if [ "${RECETTE_SYNTHETIC:-}" = "infra" ]; then
+  export FAKE_HA_EXTRA=1   # B3-05e: a synthetic Zigbee fleet (unreachable, unknown, orphaned) for the Home Assistant entity-health recette
   # B3-05: realistic synthetic infrastructure; Proxmox API (3110), Docker agent (3111) and Prometheus (3109) are simulated INSIDE the backend process
   SYN_ENV=(PROMETHEUS_ENABLED=true PROMETHEUS_URL=http://127.0.0.1:3109 PROXMOX_ENABLED=true PROXMOX_URL=http://127.0.0.1:3110 PROXMOX_TOKEN_ID=synthetic@pve!recette PROXMOX_TOKEN_SECRET=synthetic
     DOCKER_ENABLED=true DOCKER_AGENT_URL=http://127.0.0.1:3111 DOCKER_AGENT_KEY=synthetic-agent-key-synthetic

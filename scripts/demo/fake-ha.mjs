@@ -39,6 +39,15 @@ export function createFakeHa({ token = "ha-token", seed = true } = {}) {
     add("script.redemarrer_tout", "off", { friendly_name: "Script : redémarrer tout (jamais pilotable ici)" });
     add("lock.porte_entree", "locked", { friendly_name: "Entrée serrure (jamais pilotable ici)" });
   }
+  // B3-05e recette only (FAKE_HA_EXTRA=1): a Zigbee fleet that is mostly unreachable, unknown values and orphaned entities — SYNTHETIC, never in the contract tests
+  const extra = { devices: new Map(), integrations: [] };
+  if (process.env.FAKE_HA_EXTRA === "1") {
+    const rooms = ["Salon", "Chambre", "Cuisine", "Garage", "Bureau", "Cave"];
+    for (let i = 0; i < 48; i++) { const room = rooms[i % rooms.length], id = `light.zigbee_${i}`; add(id, i < 40 ? "unavailable" : "on", { friendly_name: `${room} ampoule ${i}` }); extra.devices.set(id, { room, device: `Ampoule ${room} ${Math.floor(i / 2)}`, deviceId: `dev-${Math.floor(i / 2)}`, integration: "mqtt" }); }
+    for (let i = 0; i < 14; i++) { const id = `sensor.valeur_${i}`; add(id, "unknown", { friendly_name: `Capteur ${i}` }); extra.devices.set(id, { room: rooms[i % rooms.length], device: `Capteur ${i}`, deviceId: `dev-s${i}`, integration: "mqtt" }); }
+    for (let i = 0; i < 9; i++) { const id = `sensor.ancien_${i}`; add(id, "unavailable", { friendly_name: `Ancien capteur ${i}`, restored: true, supported_features: 0 }); extra.devices.set(id, { room: "", device: "", deviceId: "", integration: "" }); }
+    add("binary_sensor.zigbee2mqtt_bridge_connection_state", "on", { friendly_name: "Zigbee2MQTT Bridge" });
+  }
   const view = (e) => ({ ...e });
 
   // default history: step-wise power every 15 min; a daily energy counter that resets at local midnight
@@ -71,6 +80,13 @@ export function createFakeHa({ token = "ha-token", seed = true } = {}) {
     if (req.method === "GET" && p === "/api/") return json(res, 200, { message: "API running." });
     if (req.method === "GET" && p === "/api/config") return json(res, 200, { version: "2025.1.0-simulator", location_name: "Maison (simulateur)", time_zone: "Europe/Paris" });
     if (req.method === "GET" && p === "/api/states") return json(res, 200, [...s.entities.values()].map(view));
+    // POST /api/template renders a read-only template: the simulator recognises the three fixed templates Squale sends (SYNTHETIC answers)
+    if (req.method === "POST" && p === "/api/template") {
+      const t = String((await readBody(req)).template ?? "");
+      if (t.includes("integration_entities(c)")) { const by = {}; for (const [id, d] of extra.devices) if (d.integration) (by[d.integration] ??= []).push(id); return json(res, 200, JSON.stringify(Object.entries(by))); }
+      if (t.includes("zigbee2mqtt_")) return json(res, 200, "24");
+      return json(res, 200, JSON.stringify([...s.entities.values()].filter((e) => e.state === "unavailable" || e.state === "unknown").map((e) => { const d = extra.devices.get(e.entity_id); return [e.entity_id, e.state, d?.room ?? "", d?.device ?? "", d?.deviceId ?? "", e.attributes.restored === true]; })));
+    }
     if (req.method === "GET" && (m = p.match(/^\/api\/states\/([a-z_]+\.[a-z0-9_]+)$/))) { const e = s.entities.get(m[1]); return e ? json(res, 200, view(e)) : json(res, 404, { message: "Entity not found." }); }
     if (req.method === "POST" && (m = p.match(/^\/api\/services\/([a-z_]+)\/([a-z_]+)$/))) {
       const [, domain, service] = m;
