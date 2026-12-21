@@ -84,3 +84,11 @@ Ne lancer aucune action Docker ou Proxmox pendant la recette.
 - Grafana : réutiliser vos tableaux existants reste à décider ; aucun n'a été modifié.
 - **Performance avant/après : non mesurée.** Coût ajouté par construction : une lecture partagée de `/api/v1/targets` par 10 s et une lecture des invités Proxmox par 5 min ; à mesurer sur le banc de perf existant avant d'affirmer quoi que ce soit.
 - **Limites connues** : la liaison sonde Kuma → ressource se fait par nom (exclusion appliquée seulement si le nom est unique) ; la détection « sonde qui surveille un Kuma » est suspectée d'après le nom ; la topologie ne propose pas encore de relation physique automatique (aucune n'est inventée) ni de rattachement automatique des conteneurs à l'invité LXC (désignation manuelle de l'hôte Docker).
+
+## 7. Archive de captures et état de la qualification (commit 1751a6c)
+
+- Archive : `Squale-B3-05e-captures-synthetiques.zip` (115 captures pleine résolution : bureau 1440, tablette 768, téléphone 390 ×2 ; clair et sombre ; scénarios normal, dégradé, connexions en erreur), avec `MANIFEST.json` (SHA-256 de chaque image) et rapport de contrôles. SHA-256 de l'archive : `3eefe7a69d767eb23f42af990794999e968a658129bf4ef1923da2d1627b3ad6`. **Données synthétiques uniquement.**
+- Contrôles automatiques : 24 sur 24 réussis, aucun débordement horizontal, aucune étape manquante.
+- Défauts trouvés par la recette puis corrigés : disponibilité « Indéterminée » invisible sans incident enregistré ; résumé d'inventaire en anglais ; champ de délai de reprise sans le style de l'application ; harnais (onglets, étiquette explicite incohérente).
+- Les 11 échecs de tests locaux sous Windows sont **identiques sur le commit antérieur au lot** (e8a5127) : chemins ESM, verrous de fichiers, fuseau ; aucune régression.
+- **Non fournis** : comparatifs avant/après (les écrans du lot n'existaient pas avant) ; mesure de performance ; topologie hiérarchique React Flow (le backend est prêt : invités proposés, hôte Docker désignable) ; tests Playwright e2e dédiés ; unités et fraîcheur au-delà des correctifs listés.
