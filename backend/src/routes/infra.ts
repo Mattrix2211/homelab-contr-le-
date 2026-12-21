@@ -6,6 +6,8 @@ import { filterSnapshot, filterTopology, isFullTech, requireFullTech } from "../
 import { CONTAINER_SERIES, HOST_SERIES, isPeriod, resourceSeries } from "../engines/seriesCatalog.js";
 import { promInstanceFor, type PromTarget } from "../integrations/prometheus.js";
 import { clearAssociation, refreshPromView, setAssociation } from "../engines/promResolver.js";
+import { RESUME_KEY, periodsList, resumeGraceMinutes } from "../engines/statePeriods.js";
+import { setSetting } from "../engines/permissions.js";
 import { TARGET_STATE_LABEL, targetState } from "../engines/promTargets.js";
 import { getSnapshot } from "../engines/monitoring.js";
 import { liveResolver } from "../engines/infraLive.js";
@@ -88,6 +90,14 @@ infraRouter.delete("/prometheus/associations/:id", requireRole("admin"), (req, r
   if (!clearAssociation(req.params.id)) return res.status(404).json({ error: "not_found" });
   audit(req, "infra.prometheus.dissociate", req.params.id); res.json({ ok: true });
 });
+
+// B3-05e lot 5: when a deliberately stopped resource is powered on again, supervision resumes after this delay (0 = immediately). Periods are kept as history.
+infraRouter.get("/supervision/resume-rule", requireFullTech, (_req, res) => res.json({ graceMinutes: resumeGraceMinutes(), max: 1440 }));
+infraRouter.put("/supervision/resume-rule", requireRole("admin"), (req, res) => {
+  const p = z.object({ graceMinutes: z.number().int().min(0).max(1440) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  setSetting(RESUME_KEY, String(p.data.graceMinutes), req.auth!.user.display_name); audit(req, "infra.resume_rule", "supervision", { graceMinutes: p.data.graceMinutes }); res.json({ graceMinutes: p.data.graceMinutes });
+});
+infraRouter.get("/nodes/:id/state-periods", requireFullTech, (req, res) => res.json({ periods: periodsList(req.params.id) }));
 
 infraRouter.post("/nodes", requireRole("admin"), (req, res) => {
   const p = nodeSchema.safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });

@@ -2,6 +2,7 @@
 // manual creation, rename / icon / role / layout, hide / archive, voluntary stop and maintenance. The static registry only SEEDS it.
 import { randomUUID } from "node:crypto";
 import { db } from "../db/client.js";
+import { closeStop, openStop } from "./statePeriods.js";
 import { HOSTS, SERVICES, DOCKER_HOST_ID, type HostDef, type ServiceDef } from "../config/registry.js";
 
 export type NodeType = "host" | "service" | "device";
@@ -88,6 +89,7 @@ export interface NodeInput { groupName?: string | null; type?: NodeType; kind?: 
 
 export function createManualNode(i: Required<Pick<NodeInput, "type" | "kind" | "name">> & NodeInput): string {
   const id = `manual:${randomUUID()}`;
+  if (i.expected === "stopped") openStop(id, "Déclaré arrêté à la création");
   db.prepare(`INSERT INTO infra_nodes (id, type, kind, name, icon, role, address, source, review, expected, parent_id, critical, meta, layout, group_name)
     VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 'accepted', ?, ?, ?, ?, ?, ?)`)
     .run(id, i.type, i.kind, i.name.trim(), i.icon ?? null, i.role ?? "", i.address ?? "", i.expected ?? "running", i.parentId ?? null, i.critical ? 1 : 0, JSON.stringify(i.meta ?? {}), i.layout ? JSON.stringify(i.layout) : null, i.groupName?.trim() || null);
@@ -100,6 +102,11 @@ export function updateNode(id: string, i: NodeInput): boolean {
       i.parentId === undefined ? cur.parentId : i.parentId, (i.critical ?? cur.critical) ? 1 : 0, i.expected ?? cur.expected,
       i.maintenanceUntil === undefined ? cur.maintenanceUntil : i.maintenanceUntil, i.maintenanceUntil === null ? null : (i.maintenanceReason === undefined ? cur.maintenanceReason : i.maintenanceReason), i.layout === undefined ? (cur.layout ? JSON.stringify(cur.layout) : null) : (i.layout ? JSON.stringify(i.layout) : null),
       i.review ?? cur.review, JSON.stringify({ ...cur.meta, ...(i.meta ?? {}) }), i.groupName === undefined ? cur.groupName : (i.groupName?.trim() || null), id);
+  // B3-05e lot 5: remember voluntary-stop periods (excluded from availability) and apply the configurable resume rule when the resource is powered on again
+  if (i.expected && i.expected !== cur.expected) {
+    if (i.expected === "stopped") openStop(id, i.maintenanceReason ?? "");
+    else { const end = closeStop(id); if (end && i.maintenanceUntil === undefined) db.prepare("UPDATE infra_nodes SET maintenance_until = ?, maintenance_reason = 'Reprise de supervision après arrêt volontaire' WHERE id = ?").run(new Date(end).toISOString(), id); }
+  }
   return true;
 }
 export function addEdge(from: string, to: string, kind: InfraEdge["kind"]): { error?: string; id?: string } {

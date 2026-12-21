@@ -1,3 +1,5 @@
+import { availability, merge, probeAvailability, total } from "../engines/availabilityCore.js";
+import { periodsFor } from "../engines/statePeriods.js";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/client.js";
@@ -84,24 +86,30 @@ incidentsRouter.get("/probes", requireFullTech, async (_req, res) => {
 incidentsRouter.get("/availability", requireFullTech, (req, res) => {
   const days = clamp(req.query.days, 30, 365); const now = Date.now(); const since = now - days * 86_400_000;
   const mem = db.prepare("SELECT node_id, node_name, first_down_at, recovered_at FROM incident_members WHERE recovered_at IS NULL OR recovered_at >= ?").all(new Date(since).toISOString()) as { node_id: string; node_name: string; first_down_at: string; recovered_at: string | null }[];
-  const down = new Map<string, { name: string; ms: number; outages: number }>();
+  const down = new Map<string, { name: string; ms: number; outages: number }>(); const downIntervals = new Map<string, { from: number; to: number }[]>();
   for (const m of mem) {
     const a = Math.max(since, Date.parse(m.first_down_at)), b = Math.min(now, m.recovered_at ? Date.parse(m.recovered_at) : now); if (b <= a) continue;
-    const cur = down.get(m.node_id) ?? { name: m.node_name, ms: 0, outages: 0 }; cur.ms += b - a; cur.outages++; down.set(m.node_id, cur);
+    const cur = down.get(m.node_id) ?? { name: m.node_name, ms: 0, outages: 0 }; cur.ms += b - a; cur.outages++; down.set(m.node_id, cur); downIntervals.set(m.node_id, [...(downIntervals.get(m.node_id) ?? []), { from: a, to: b }]);
   }
   const firstEver = (db.prepare("SELECT MIN(opened_at) AS t FROM incidents").get() as { t: string | null }).t;
-  const resources = listNodes().filter((n) => n.review === "accepted" && (n.type === "host" || n.type === "service" || n.kind === "lxc" || n.kind === "vm"))
-    .map((n) => { const d = down.get(n.id); return { id: n.id, name: n.name, kind: n.kind, downMs: d?.ms ?? 0, outages: d?.outages ?? 0, availability: Math.max(0, 1 - (d?.ms ?? 0) / (days * 86_400_000)) }; })
-    .sort((a, b) => a.availability - b.availability || a.name.localeCompare(b.name, "fr"));
+  // B3-05e lot 5: declared stops are not outages. They leave the denominator; with no observable time left the availability is null ("indéterminée").
+  const nodes = listNodes();
+  const resources = nodes.filter((n) => n.review === "accepted" && (n.type === "host" || n.type === "device" || n.type === "service" || n.kind === "lxc" || n.kind === "vm"))
+    .map((n) => { const d = down.get(n.id); const ex = periodsFor(n.id, now);
+      const av = availability(downIntervals.get(n.id) ?? [], ex, since, now);
+      return { id: n.id, name: n.name, kind: n.kind, downMs: av.downMs, outages: d?.outages ?? 0, availability: av.availability, observableMs: av.observableMs, excludedMs: av.excludedMs, voluntaryStop: n.expected === "stopped" || av.excludedMs > 0, indeterminate: av.availability === null }; })
+    .sort((a, b) => (a.availability ?? 2) - (b.availability ?? 2) || a.name.localeCompare(b.name, "fr"));
   const labels = new Map(kumaInstances().map((i) => [i.id, i.label]));
-  const probes: { instanceId: string; label: string; monitor: string; availability: number | null }[] = [];
+  const probes: { instanceId: string; label: string; monitor: string; availability: number | null; excludedMs: number; resource: string | null }[] = [];
   const ch = db.prepare("SELECT instance_id, monitor, at, status FROM probe_changes WHERE at >= ? ORDER BY instance_id, monitor, at").all(new Date(since).toISOString()) as { instance_id: string; monitor: string; at: string; status: string }[];
   const prev = db.prepare("SELECT status FROM probe_changes WHERE instance_id = ? AND monitor = ? AND at < ? ORDER BY at DESC LIMIT 1");
   const groups = new Map<string, typeof ch>(); for (const c of ch) groups.set(`${c.instance_id}\u0000${c.monitor}`, [...(groups.get(`${c.instance_id}\u0000${c.monitor}`) ?? []), c]);
+  // the monitor is tied to a resource by its name only when exactly one accepted resource carries that name: a doubtful link excludes nothing
+  const byName = new Map<string, string[]>(); for (const n of nodes) if (n.review === "accepted") byName.set(n.name.trim().toLowerCase(), [...(byName.get(n.name.trim().toLowerCase()) ?? []), n.id]);
   for (const [k, list] of groups) {
-    const [instanceId, monitor] = k.split("\u0000"); let status = (prev.get(instanceId, monitor, new Date(since).toISOString()) as { status: string } | undefined)?.status ?? null, t = status ? since : Date.parse(list[0].at), up = 0, tot = 0;
-    for (const c of [...list, { at: new Date(now).toISOString(), status: "end" } as any]) { const e = Date.parse(c.at); if (status === "up" || status === "down") { tot += e - t; if (status === "up") up += e - t; } t = e; status = c.status; }
-    probes.push({ instanceId, label: labels.get(instanceId) ?? instanceId, monitor, availability: tot > 0 ? up / tot : null });
+    const [instanceId, monitor] = k.split("\u0000"); const initial = (prev.get(instanceId, monitor, new Date(since).toISOString()) as { status: string } | undefined)?.status ?? null;
+    const ids = byName.get(monitor.trim().toLowerCase()); const rid = ids && ids.length === 1 ? ids[0] : null; const ex = rid ? periodsFor(rid, now) : [];
+    probes.push({ instanceId, label: labels.get(instanceId) ?? instanceId, monitor, availability: probeAvailability(list.map((c) => ({ at: Date.parse(c.at), status: c.status })), initial, ex, since, now), excludedMs: rid ? total(merge(ex, since, now)) : 0, resource: rid });
   }
   res.json({ days, since: new Date(since).toISOString(), recordedSince: firstEver, resources, probes });
 });
