@@ -1150,3 +1150,45 @@ export function useSetCapacityThresholds() {
     onSuccess: (r) => qc.setQueryData(["capacity"], r.view),
   });
 }
+
+// ---- B3-05e: Prometheus targets, inventory life cycle, resume rule, grouped events, Home Assistant entity health
+export interface PromTargetView { job: string; instance: string; address: string; health: string; lastScrape: string | null; lastError: string }
+export interface PromResourceView { id: string; name: string; address: string; expected: string; status: "confirmed" | "automatic" | "proposed" | "ambiguous" | "none"; instance: string | null; vanished: boolean; reason: string; targetState: string; targetStateLabel: string; candidates: { instance: string; job: string; via: string; health: string }[]; siblings: PromTargetView[] }
+export function usePromTargets(enabled = true) {
+  return useQuery({ queryKey: ["prom-targets"], enabled, queryFn: () => api.get<{ readable: boolean; error: string | null; checkedAt: string; targets: PromTargetView[]; resources: PromResourceView[] }>("/infra/prometheus/targets"), refetchInterval: 30_000 });
+}
+export function usePromAssociation() {
+  const qc = useQueryClient(); const done = () => { qc.invalidateQueries({ queryKey: ["prom-targets"] }); qc.invalidateQueries({ queryKey: ["infra"] }); qc.invalidateQueries({ queryKey: ["hosts"] }); };
+  return {
+    associate: useMutation({ mutationFn: ({ id, instance }: { id: string; instance: string }) => api.put(`/infra/prometheus/associations/${encodeURIComponent(id)}`, { instance }), onSuccess: done }),
+    dissociate: useMutation({ mutationFn: (id: string) => api.delete(`/infra/prometheus/associations/${encodeURIComponent(id)}`), onSuccess: done }),
+  };
+}
+export type LifecycleKey = "discovered" | "proposed" | "confirmed" | "active" | "voluntary_stop" | "temporarily_absent" | "obsolete" | "archived";
+export interface LifecycleItem { id: string; name: string; kind: string; source: string; review: string; critical: boolean; parentId: string | null; lifecycle: LifecycleKey; label: string; absentSince: string | null; lastSeenAt: string | null; duplicateOf: string | null }
+export interface LifecycleImpact { id: string; name?: string; ok: boolean; reason?: string; lifecycle?: LifecycleKey; impact?: { children: number; relations: number; permissions: number; incidents: number; prometheusAssociation: number } }
+export function useLifecycle(enabled = true) {
+  return useQuery({ queryKey: ["lifecycle"], enabled, queryFn: () => api.get<{ obsoleteAfterHours: number; counts: Record<string, number>; items: LifecycleItem[]; duplicates: { reason: string; ids: string[] }[] }>("/infra/lifecycle") });
+}
+export function useLifecycleActions() {
+  const qc = useQueryClient();
+  return {
+    preview: useMutation({ mutationFn: (b: { action: "archive" | "restore"; ids: string[] }) => api.post<{ items: LifecycleImpact[] }>("/infra/lifecycle/preview", b) }),
+    apply: useMutation({ mutationFn: (b: { action: "archive" | "restore"; ids: string[] }) => api.post<{ applied: number; refused: number; items: LifecycleImpact[] }>("/infra/lifecycle/apply", b), onSuccess: () => { qc.invalidateQueries({ queryKey: ["lifecycle"] }); qc.invalidateQueries({ queryKey: ["infra"] }); } }),
+    merge: useMutation({ mutationFn: ({ id, into }: { id: string; into: string }) => api.post(`/infra/nodes/${encodeURIComponent(id)}/merge`, { into }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["lifecycle"] }); qc.invalidateQueries({ queryKey: ["infra"] }); } }),
+    setRule: useMutation({ mutationFn: (obsoleteAfterHours: number) => api.put("/infra/lifecycle/rule", { obsoleteAfterHours }), onSuccess: () => qc.invalidateQueries({ queryKey: ["lifecycle"] }) }),
+  };
+}
+export function useResumeRule() {
+  const qc = useQueryClient();
+  return {
+    rule: useQuery({ queryKey: ["resume-rule"], queryFn: () => api.get<{ graceMinutes: number; max: number }>("/infra/supervision/resume-rule") }),
+    save: useMutation({ mutationFn: (graceMinutes: number) => api.put("/infra/supervision/resume-rule", { graceMinutes }), onSuccess: () => qc.invalidateQueries({ queryKey: ["resume-rule"] }) }),
+  };
+}
+export interface EventGroupView { key: string; category: string; severity: "info" | "warning" | "critical"; source: string; message: string; count: number; activeCount: number; firstAt: string; lastAt: string; lastResolvedAt: string | null; status: "active" | "resolved" }
+export function useGroupedEvents(enabled = true) { return useQuery({ queryKey: ["events-grouped"], enabled, queryFn: () => api.get<{ groups: EventGroupView[]; activeGroups: number }>("/events/grouped"), refetchInterval: 30_000 }); }
+export interface HaGroup { key: string; label: string; total: number; unavailable: number; unknown: number; orphan: number; share: number | null }
+export interface HaHealth { available: boolean; readable?: boolean; error?: string; enrichment?: "complete" | "partial" | "none"; totalEntities?: number; problemEntities?: number; counts?: { unavailable: number; unknown: number; orphan: number }; notObservable?: { disabled: string; unused: string };
+  byIntegration?: HaGroup[] | null; byDevice?: HaGroup[]; byDomain?: HaGroup[]; byZone?: HaGroup[]; causes?: { id: string; label: string; count: number; certainty: "certaine" | "probable" | "possible" }[] }
+export function useHaHealth(enabled = true) { return useQuery({ queryKey: ["ha-health"], enabled, queryFn: () => api.get<HaHealth>("/home-assistant/entities-health"), staleTime: 60_000 }); }

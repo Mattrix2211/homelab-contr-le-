@@ -168,7 +168,7 @@ export function ResourceSheet() {
           </Card>
           <Card title="Disponibilité sur 30 jours">
             {!av?.recordedSince ? <div className="ds-note">Aucune mesure enregistrée : la disponibilité est inconnue.</div> : (
-              <KpiGrid cols={2} compact><Kpi label="Disponibilité" value={myAv ? `${(Math.floor(myAv.availability * 10000) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} %` : "—"} tone={myAv && myAv.outages > 0 ? "warn" : "ok"} /><Kpi label="Pannes" value={myAv?.outages ?? 0} sub={myAv?.downMs ? duration(myAv.downMs) : undefined} /></KpiGrid>
+              <KpiGrid cols={2} compact><Kpi label="Disponibilité" value={myAv?.indeterminate ? "Indéterminée" : myAv && myAv.availability !== null ? `${(Math.floor(myAv.availability * 10000) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2 })} %` : "—"} sub={myAv?.indeterminate ? "arrêt volontaire : aucune durée observable" : undefined} tone={myAv && myAv.outages > 0 ? "warn" : "ok"} /><Kpi label="Pannes" value={myAv?.outages ?? 0} sub={myAv?.downMs ? duration(myAv.downMs) : undefined} /></KpiGrid>
             )}
           </Card>
         </div>

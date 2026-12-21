@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useAuditLog, useEvents } from "../api/hooks";
 import { EventRow } from "../components/EventRow";
 import { EmptyState } from "../components/EmptyState";
+import { EventGroupsPanel } from "../components/EventGroupsPanel";
 import { useAuth } from "../store/auth";
 import { formatClock } from "../lib/format";
 
@@ -58,6 +59,8 @@ export function Events() {
           <button className={`btn btn--sm ${tab === "audit" ? "btn--primary" : "btn--ghost"}`} onClick={() => setTab("audit")}>Journal d’audit</button>
         )}
       </div>
+
+      {tab === "alerts" && user?.techScope === "all" && <EventGroupsPanel />}
 
       {tab !== "audit" && (
         <div className="card" style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>

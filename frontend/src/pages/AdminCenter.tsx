@@ -10,8 +10,10 @@ import { Icon, Segmented, Switch } from "../ds/controls";
 import { ContainerRow } from "../components/ContainerRow";
 import { EmptyState } from "../components/EmptyState";
 import { InfoButton } from "../components/InfoButton";
+import { PrometheusPanel } from "../components/PrometheusPanel";
+import { InventoryCleanup } from "../components/InventoryCleanup";
 
-type Tab = "containers" | "maintenance" | "updates" | "protections" | "permissions" | "changes" | "links";
+type Tab = "containers" | "maintenance" | "updates" | "protections" | "permissions" | "changes" | "links" | "prometheus" | "inventory";
 const LINK_LABELS: Record<string, string> = { proxmox: "Proxmox", truenas: "TrueNAS", homeAssistant: "Home Assistant", portainer: "Portainer", adguard: "AdGuard Home", npm: "Nginx Proxy Manager", grafana: "Grafana", prometheus: "Prometheus", frigate: "Frigate", uptimeKuma: "Uptime Kuma", zigbee2mqtt: "Zigbee2MQTT" };
 
 /** Centralised administration of the Homelab: act on containers, plan maintenance, see updates, protect what must never stop, grant dedicated permissions.
@@ -27,7 +29,7 @@ export function AdminCenter() {
       <PageHeader title="Centre d’administration" actions={<InfoButton title="Centre d’administration">Actions sur les conteneurs, maintenance, mises à jour, protections et permissions dédiées. Rien n’est supprimé ni purgé, et aucune commande libre n’est possible.</InfoButton>} />
       <Segmented label="Sections" value={tab} onChange={setTab} options={[
         { value: "containers", label: "Conteneurs" }, { value: "maintenance", label: "Maintenance", count: (ov.data?.maintenance.length ?? 0) || undefined }, { value: "updates", label: "Mises à jour" },
-        { value: "protections", label: "Protections", count: ov.data?.protections.length || undefined }, { value: "permissions", label: "Permissions" }, { value: "changes", label: "Changements" }, { value: "links", label: "Interfaces natives" }]} />
+        { value: "protections", label: "Protections", count: ov.data?.protections.length || undefined }, { value: "permissions", label: "Permissions" }, { value: "changes", label: "Changements" }, { value: "links", label: "Interfaces natives" }, { value: "prometheus", label: "Prometheus" }, { value: "inventory", label: "Inventaire" }]} />
       {tab === "containers" && <ContainersSection />}
       {tab === "maintenance" && <MaintenanceSection />}
       {tab === "updates" && <UpdatesSection />}
@@ -35,6 +37,8 @@ export function AdminCenter() {
       {tab === "permissions" && <PermissionsSection />}
       {tab === "changes" && <ChangesSection />}
       {tab === "links" && <LinksSection />}
+      {tab === "prometheus" && <PrometheusPanel canEdit />}
+      {tab === "inventory" && <InventoryCleanup canEdit />}
     </div>
   );
 }

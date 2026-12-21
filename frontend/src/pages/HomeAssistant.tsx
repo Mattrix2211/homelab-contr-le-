@@ -5,6 +5,7 @@ import { OpenLinkButton } from "../components/OpenLinkButton";
 import { ActionButton } from "../components/ActionButton";
 import { MetricCard } from "../components/MetricCard";
 import { EmptyState } from "../components/EmptyState";
+import { HaEntityHealth } from "../components/HaEntityHealth";
 
 const DOMOTIQUE_IDS = ["home-assistant", "mosquitto", "zigbee2mqtt", "matterbridge"];
 
@@ -40,6 +41,8 @@ export function HomeAssistant() {
           ))}
         </div>
       )}
+
+      <HaEntityHealth />
 
       {entitiesData?.available === false ? (
         <EmptyState title="Santé des entités indisponible" description="Configurez HOMEASSISTANT_URL et HOMEASSISTANT_TOKEN pour voir le nombre d’entités et d’appareils Zigbee." />

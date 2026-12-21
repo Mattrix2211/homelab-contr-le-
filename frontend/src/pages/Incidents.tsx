@@ -126,9 +126,9 @@ export function Incidents() {
           <>
             <div className="ds-note">Mesures de Squale depuis le {new Date(avail.data.recordedSince).toLocaleDateString("fr-FR")}. Les arrêts volontaires et maintenances ne comptent pas comme indisponibilité.</div>
             <div className="row-list">
-              {avail.data.resources.filter((r) => r.outages > 0).slice(0, 12).map((r) => <div className="row" key={r.id}><span className="row__primary">{r.name}</span><span className="mono">{pct(r.availability)}</span><span className="text-tertiary" style={{ fontSize: 12.5 }}>{plural(r.outages, "panne", "pannes")} · {duration(r.downMs)}</span></div>)}
-              {avail.data.resources.every((r) => r.outages === 0) && <div className="ds-note">Aucune indisponibilité mesurée sur la période.</div>}
-              {avail.data.probes.slice(0, 12).map((p) => <div className="row" key={`${p.instanceId}${p.monitor}`}><span className="row__primary">{p.monitor} <span className="text-tertiary">{p.label}</span></span><span className="mono">{pct(p.availability)}</span></div>)}
+              {avail.data.resources.filter((r) => r.outages > 0 || r.indeterminate).slice(0, 12).map((r) => <div className="row" key={r.id}><span className="row__primary">{r.name}</span><span className="mono">{r.indeterminate ? "Indéterminée" : pct(r.availability)}</span><span className="text-tertiary" style={{ fontSize: 12.5 }}>{r.indeterminate ? "arrêt volontaire sur toute la période" : `${plural(r.outages, "panne", "pannes")} · ${duration(r.downMs)}`}</span></div>)}
+              {avail.data.resources.every((r) => r.outages === 0 && !r.indeterminate) && <div className="ds-note">Aucune indisponibilité mesurée sur la période.</div>}
+              {avail.data.probes.slice(0, 12).map((p) => <div className="row" key={`${p.instanceId}${p.monitor}`}><span className="row__primary">{p.monitor} <span className="text-tertiary">{p.label}</span></span><span className="mono">{p.availability === null ? "Indéterminée" : pct(p.availability)}</span></div>)}
             </div>
           </>
         )}

@@ -91,7 +91,9 @@ export function Monitoring() {
   const { data: available } = usePrometheusAvailable();
   const hosts = hostsData?.hosts ?? [];
   const [pickedHostId, setHostId] = useState<string | null>(null);
-  const hostId = pickedHostId ?? hosts[0]?.id ?? "";
+  // an explicit choice always wins; otherwise the first machine that is really being measured — a voluntarily stopped or unreachable one would open on an empty chart
+  const measurable = (h: (typeof hosts)[number]) => h.state === undefined ? h.status !== "offline" && h.status !== "unknown" : h.state === "operational" || h.state === "degraded" || h.state === "stale";
+  const hostId = pickedHostId ?? hosts.find(measurable)?.id ?? hosts[0]?.id ?? "";
   const [metricId, setMetricId] = useState<string>("cpu");
   const [period, setPeriod] = useState(PERIODS[1]);
 
