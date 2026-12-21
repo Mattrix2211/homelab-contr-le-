@@ -28,7 +28,7 @@ export function seedNodes(): { nodes: NodeSeed[]; edges: [string, string, "depen
   const nodes: NodeSeed[] = [
     { id: "pve", type: "host", kind: "proxmox", name: "Hyperviseur", role: "Virtualisation", address: "192.0.2.10", critical: true, meta: { promInstance: "192.0.2.10:9100" } },
     { id: "lxc-docker", type: "host", kind: "lxc", name: "Docker (LXC 100)", role: "Hôte Docker", address: "192.0.2.24", parent: "pve", critical: true, meta: { dockerHost: true, vmid: 100, promInstance: "192.0.2.24:9100" } },
-    { id: "ha", type: "host", kind: "standalone", name: "Domotique", role: "Passerelle domotique", address: "192.0.2.30", critical: true, meta: { promInstance: "192.0.2.30:9100" } },
+    { id: "ha", type: "host", kind: "standalone", name: "Domotique", role: "Passerelle domotique", address: "192.0.2.30", critical: true, meta: {} },
     { id: "pc-jeu", type: "host", kind: "standalone", name: "PC de jeu", role: "Poste Windows", address: "192.0.2.40", meta: {} },
     { id: "nas", type: "host", kind: "truenas", name: "NAS", role: "Stockage", address: "192.0.2.22", expected: "stopped", meta: {} },
     { id: "dev-routeur", type: "device", kind: "router", name: "Routeur", role: "Passerelle Internet", address: "192.0.2.1", meta: {} },
