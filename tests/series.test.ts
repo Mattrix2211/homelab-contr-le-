@@ -17,8 +17,10 @@ let admin: { cookie: string }, carla: { cookie: string }, carlaId: string, hostI
 beforeAll(async () => {
   // tests/setup.ts forbids real network: the fictitious Prometheus is a stubbed fetch, nothing leaves the process
   vi.stubGlobal('fetch', async (input: URL | string) => {
-    const u = new URL(String(input)); const q = u.searchParams.get('query') ?? ''; seen.push(q);
-    const reply = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body });
+    const u = new URL(String(input)); const reply0 = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body });
+    if (u.pathname === '/api/v1/targets') return reply0(200, { status: 'success', data: { activeTargets: [] } });   // B3-05e: the target list is a different endpoint from query_range
+    const q = u.searchParams.get('query') ?? ''; seen.push(q);
+    const reply = reply0;
     if (failing) return reply(500, {});
     if (silent && silent.test(q)) return reply(200, { data: { result: [] } });
     const start = Number(u.searchParams.get('start')), end = Number(u.searchParams.get('end')) - lastAgeSec, step = Number(u.searchParams.get('step'));

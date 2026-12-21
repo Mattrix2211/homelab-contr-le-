@@ -6,7 +6,7 @@ import { requireRole } from "../middleware/auth.js";
 import { filterSnapshot, filterTopology, isFullTech, requireFullTech } from "../engines/authz.js";
 import { CONTAINER_SERIES, HOST_SERIES, isPeriod, resourceSeries } from "../engines/seriesCatalog.js";
 import { promInstanceFor, type PromTarget } from "../integrations/prometheus.js";
-import { clearAssociation, refreshPromView, setAssociation } from "../engines/promResolver.js";
+import { clearAssociation, currentPromView, refreshPromView, setAssociation } from "../engines/promResolver.js";
 import { DEFAULT_OBSOLETE_AFTER_HOURS, LIFECYCLE_LABEL, duplicateGroups, lifecycleOf } from "../engines/lifecycle.js";
 import { allProtections } from "../engines/protection.js";
 import { RESUME_KEY, periodsList, resumeGraceMinutes } from "../engines/statePeriods.js";
@@ -48,9 +48,18 @@ infraRouter.get("/:id/series", requireFullTech, async (req, res) => {
   if (!n || n.review === "proposed") return res.status(404).json({ error: "not_found" });
   const period = req.query.period ?? "24h"; if (!isPeriod(period)) return res.status(400).json({ error: "invalid_period" });
   const compare = req.query.compare === "1";
-  if (n.type === "host" || (n.type === "device" && ["lxc", "vm", "docker-host"].includes(n.kind) && (n.meta as any).promInstance)) {
-    const inst = ((n.meta as any).promInstance as string | undefined) || promInstanceFor({ id: n.id, ip: n.address });
-    return res.json({ kind: "host", ...(await resourceSeries(HOST_SERIES, inst, period, compare)) });
+  const machine = n.type === "host" || (n.type === "device" && ["lxc", "vm", "docker-host"].includes(n.kind));
+  if (machine) {
+    // B3-05e lot 2: an explicit label wins; otherwise the instance Prometheus really scrapes for this machine (matched by address, confirmed by an administrator) — never "<ip>:9100" by assumption
+    let inst = (n.meta as any).promInstance as string | undefined;
+    if (!inst) {
+      await refreshPromView().catch(() => undefined); let r = currentPromView().resolutions.find((x) => x.resourceId === n.id);
+      if (!r) { await refreshPromView(true).catch(() => undefined); r = currentPromView().resolutions.find((x) => x.resourceId === n.id); }   // a resource added since the last shared read
+      inst = r?.instance ?? undefined;
+    }
+    if (!inst && n.type === "host") inst = promInstanceFor({ id: n.id, ip: n.address });
+    if (inst) return res.json({ kind: "host", ...(await resourceSeries(HOST_SERIES, inst, period, compare)) });
+    return res.status(404).json({ error: "no_prometheus_target", message: "Aucune cible Prometheus n’est associée à cette ressource : associez-la dans Administration › Prometheus" });
   }
   if (n.kind === "container" || (n.type === "service" && (n.meta as any).containerNames?.length)) {
     const cname = ((n.meta as any).containerNames?.[0] as string | undefined) ?? n.name;

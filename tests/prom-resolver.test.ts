@@ -10,7 +10,7 @@ import { promInstanceFor } from '../backend/src/integrations/prometheus.js';
 import { currentPromView, refreshPromView, resetPromViewForTests } from '../backend/src/engines/promResolver.js';
 
 // B3-05e / lot 2 — fictitious Prometheus (stubbed fetch, nothing leaves the process). Custom job names and a relabelled instance on purpose.
-let mode: 'ok' | 'down' = 'ok';
+let mode: 'ok' | 'down' = 'ok'; const queries: string[] = [];
 const target = (job: string, instance: string, address: string, health = 'up') =>
   ({ labels: { job, instance }, discoveredLabels: { __address__: address }, scrapeUrl: `http://${address}/metrics?secret=never-returned`, health, lastScrape: new Date().toISOString(), scrapeInterval: '15s', lastError: '' });
 const TARGETS = [
@@ -18,6 +18,7 @@ const TARGETS = [
   target('node-beta', 'beta-friendly-name', '10.1.0.3:9100'),                 // relabelled instance: only the scraped address says whose it is
   target('node-gamma', '10.1.0.4:9100', '10.1.0.4:9100', 'down'),
   target('exporter-pve', '10.1.0.2:9221', '10.1.0.2:9221'),
+  target('node-lxc', 'lxc-friendly', '10.1.0.8:9100'),
 ];
 const app = createApp(); const pw = 'fictional-password';
 const mk = (e: string, role: any, scope: any) => usersRepo.create(e, bcrypt.hashSync(pw, 4), role, e.split('@')[0], scope);
@@ -33,6 +34,7 @@ beforeAll(async () => {
   vi.stubGlobal('fetch', async (input: URL | string) => {
     const u = new URL(String(input)); const reply = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body });
     if (mode === 'down') return reply(503, {});
+    if (u.pathname === '/api/v1/query_range' || u.pathname === '/api/v1/query') queries.push(u.searchParams.get('query') ?? '');
     if (u.pathname === '/api/v1/targets') return reply(200, { status: 'success', data: { activeTargets: TARGETS } });
     return reply(200, { status: 'success', data: { result: [] } });
   });
@@ -90,5 +92,16 @@ describe('lot 2: Prometheus targets are discovered, not guessed', () => {
     mode = 'down';
     expect((await put(`/infra/prometheus/associations/${orphan}`, { instance: 'beta-friendly-name' })).status).toBe(503);
     mode = 'ok'; await refreshPromView(true);
+  });
+});
+
+describe('lot 2: histories follow the resolved instance', () => {
+  it('an LXC without any manual label gets its history from the instance Prometheus really scrapes; one with no target gets an explicit, actionable error', async () => {
+    const lxc = createManualNode({ type: 'device', kind: 'lxc', name: 'Conteneur fictif', address: '10.1.0.8' });
+    const none = createManualNode({ type: 'device', kind: 'lxc', name: 'Conteneur sans cible', address: '10.1.0.77' });
+    queries.length = 0; const ok = await get(`/infra/${encodeURIComponent(lxc)}/series?period=24h`);
+    expect(ok.status).toBe(200); expect(queries.some((q) => q.includes('lxc-friendly'))).toBe(true); expect(queries.some((q) => q.includes('10.1.0.8:9100'))).toBe(false);
+    const ko = await get(`/infra/${encodeURIComponent(none)}/series?period=24h`);
+    expect(ko.status).toBe(404); expect(ko.body.error).toBe('no_prometheus_target');
   });
 });
