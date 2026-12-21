@@ -1,13 +1,16 @@
 import { Router } from "express";
 import { z } from "zod";
+import { db } from "../db/client.js";
 import { auditRepo } from "../db/repo.js";
 import { requireRole } from "../middleware/auth.js";
 import { filterSnapshot, filterTopology, isFullTech, requireFullTech } from "../engines/authz.js";
 import { CONTAINER_SERIES, HOST_SERIES, isPeriod, resourceSeries } from "../engines/seriesCatalog.js";
 import { promInstanceFor, type PromTarget } from "../integrations/prometheus.js";
 import { clearAssociation, refreshPromView, setAssociation } from "../engines/promResolver.js";
+import { DEFAULT_OBSOLETE_AFTER_HOURS, LIFECYCLE_LABEL, duplicateGroups, lifecycleOf } from "../engines/lifecycle.js";
+import { allProtections } from "../engines/protection.js";
 import { RESUME_KEY, periodsList, resumeGraceMinutes } from "../engines/statePeriods.js";
-import { setSetting } from "../engines/permissions.js";
+import { getSetting, setSetting } from "../engines/permissions.js";
 import { TARGET_STATE_LABEL, targetState } from "../engines/promTargets.js";
 import { getSnapshot } from "../engines/monitoring.js";
 import { liveResolver } from "../engines/infraLive.js";
@@ -98,6 +101,47 @@ infraRouter.put("/supervision/resume-rule", requireRole("admin"), (req, res) => 
   setSetting(RESUME_KEY, String(p.data.graceMinutes), req.auth!.user.display_name); audit(req, "infra.resume_rule", "supervision", { graceMinutes: p.data.graceMinutes }); res.json({ graceMinutes: p.data.graceMinutes });
 });
 infraRouter.get("/nodes/:id/state-periods", requireFullTech, (req, res) => res.json({ periods: periodsList(req.params.id) }));
+
+// B3-05e lot 3: life cycle and cleanup of the inventory. Nothing is ever deleted: "archive" hides, "restore" brings back, history and associations are kept.
+const obsoleteAfterMs = () => { const n = Number(getSetting("infra.obsolete_after_hours", "")); return (getSetting("infra.obsolete_after_hours", "") !== "" && Number.isFinite(n) && n >= 1 ? n : DEFAULT_OBSOLETE_AFTER_HOURS) * 3_600_000; };
+const lifeOf = (n: ReturnType<typeof listNodes>[number]) => lifecycleOf(n, Date.now(), obsoleteAfterMs());
+infraRouter.get("/lifecycle", requireFullTech, (_req, res) => {
+  const nodes = listNodes({ includeInactive: true });
+  const items = nodes.map((n) => { const l = lifeOf(n); return { id: n.id, name: n.name, kind: n.kind, source: n.source, review: n.review, critical: n.critical, parentId: n.parentId, lifecycle: l, label: LIFECYCLE_LABEL[l], absentSince: n.absentSince, lastSeenAt: n.lastSeenAt, duplicateOf: n.duplicateOf }; });
+  const counts: Record<string, number> = {}; for (const i of items) counts[i.lifecycle] = (counts[i.lifecycle] ?? 0) + 1;
+  const dups = duplicateGroups(nodes.map((n) => ({ id: n.id, name: n.name, parentId: n.parentId, kind: n.kind, composeService: n.meta?.composeService, image: n.meta?.image, review: n.review })));
+  res.json({ obsoleteAfterHours: obsoleteAfterMs() / 3_600_000, counts, items, duplicates: dups });
+});
+const lifeBody = z.object({ action: z.enum(["archive", "restore"]), ids: z.array(z.string().max(120)).min(1).max(200) });
+function lifeImpact(action: "archive" | "restore", id: string) {
+  const n = getNode(id); if (!n) return { id, ok: false, reason: "Ressource introuvable" };
+  const l = lifeOf(n); const prot = allProtections().some((p) => p.kind === "container" && ((n.meta.containerNames ?? []) as string[]).some((c) => c.toLowerCase() === p.ref.toLowerCase()));
+  const count = (sql: string, ...a: unknown[]) => (db.prepare(sql).get(...a) as { n: number }).n;
+  const impact = { children: count("SELECT COUNT(*) n FROM infra_nodes WHERE parent_id = ? AND review != 'archived'", id), relations: count("SELECT COUNT(*) n FROM infra_edges WHERE from_id = ? OR to_id = ?", id, id), permissions: count("SELECT COUNT(*) n FROM resource_grants WHERE resource_id = ?", id), incidents: count("SELECT COUNT(*) n FROM incident_members WHERE node_id = ?", id), prometheusAssociation: count("SELECT COUNT(*) n FROM prom_target_map WHERE resource_id = ?", id) };
+  if (action === "restore") return n.review === "archived" || n.review === "hidden" ? { id, name: n.name, ok: true, lifecycle: l, impact } : { id, name: n.name, ok: false, lifecycle: l, reason: "Déjà active dans l’inventaire", impact };
+  if (n.review === "archived" || n.review === "hidden") return { id, name: n.name, ok: false, lifecycle: l, reason: "Déjà archivée", impact };
+  if (prot) return { id, name: n.name, ok: false, lifecycle: l, reason: "Ressource protégée : elle ne peut pas être retirée de l’inventaire", impact };
+  if (l === "active" || l === "voluntary_stop" || l === "confirmed") return { id, name: n.name, ok: false, lifecycle: l, reason: "Ressource encore active ou arrêtée volontairement : traitez-la individuellement", impact };
+  return { id, name: n.name, ok: true, lifecycle: l, impact };
+}
+infraRouter.post("/lifecycle/preview", requireRole("admin"), (req, res) => {
+  const p = lifeBody.safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  res.json({ action: p.data.action, items: p.data.ids.map((id) => lifeImpact(p.data.action, id)) });
+});
+infraRouter.post("/lifecycle/apply", requireRole("admin"), (req, res) => {
+  const p = lifeBody.safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  const results = p.data.ids.map((id) => {
+    const i = lifeImpact(p.data.action, id); if (!i.ok) return i;
+    if (p.data.action === "archive") updateNode(id, { review: "archived" });
+    else { updateNode(id, { review: "accepted" }); db.prepare("UPDATE infra_nodes SET duplicate_of = NULL, absent_since = NULL WHERE id = ?").run(id); }
+    audit(req, p.data.action === "archive" ? "infra.lifecycle.archive" : "infra.lifecycle.restore", id, {}); return i;
+  });
+  res.json({ action: p.data.action, applied: results.filter((r) => r.ok).length, refused: results.filter((r) => !r.ok).length, items: results });
+});
+infraRouter.put("/lifecycle/rule", requireRole("admin"), (req, res) => {
+  const p = z.object({ obsoleteAfterHours: z.number().int().min(1).max(8760) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  setSetting("infra.obsolete_after_hours", String(p.data.obsoleteAfterHours), req.auth!.user.display_name); audit(req, "infra.lifecycle.rule", "inventory", p.data); res.json(p.data);
+});
 
 infraRouter.post("/nodes", requireRole("admin"), (req, res) => {
   const p = nodeSchema.safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });

@@ -391,7 +391,7 @@ export async function refreshSnapshot(): Promise<Snapshot> {
     lastGoodContainers = fetched;
     lastGoodContainersAt = Date.now();
     // New containers become PROPOSALS in the topology (validated by an administrator); a container that disappears is never deleted.
-    if (fetched.length) { try { reconcileDiscovery(containerCandidates(fetched, dockerHostId())); } catch { /* discovery must never break monitoring */ } }
+    if (fetched.length) { try { reconcileDiscovery(containerCandidates(fetched, dockerHostId()), new Date().toISOString(), ["docker:", "stack:"]); } catch { /* discovery must never break monitoring */ } }
   }
 
   dockerFailTicks = fetchFailed ? dockerFailTicks + 1 : 0;

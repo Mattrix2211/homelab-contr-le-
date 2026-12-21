@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "../db/client.js";
 import { closeStop, openStop } from "./statePeriods.js";
+import { recreationBase } from "./lifecycle.js";
 import { HOSTS, SERVICES, DOCKER_HOST_ID, type HostDef, type ServiceDef } from "../config/registry.js";
 
 export type NodeType = "host" | "service" | "device";
@@ -12,14 +13,14 @@ export interface InfraNode {
   source: "registry" | "discovered" | "manual"; externalRef: string | null; review: Review; expected: "running" | "stopped";
   groupName: string | null; duplicateOf: string | null;
   maintenanceUntil: string | null; maintenanceReason: string | null; parentId: string | null; critical: boolean; meta: Record<string, any>; layout: { x: number; y: number } | null;
-  firstSeenAt: string; lastSeenAt: string | null;
+  firstSeenAt: string; lastSeenAt: string | null; absentSince: string | null;
 }
 export interface InfraEdge { id: string; from: string; to: string; kind: "depends_on" | "hosted_on" | "connected_to" }
 
 const rowToNode = (r: any): InfraNode => ({
   id: r.id, type: r.type, kind: r.kind, name: r.name, icon: r.icon, role: r.role, address: r.address, source: r.source, externalRef: r.external_ref,
   groupName: r.group_name ?? null, duplicateOf: r.duplicate_of ?? null, review: r.review, expected: r.expected, maintenanceUntil: r.maintenance_until, maintenanceReason: r.maintenance_reason ?? null, parentId: r.parent_id, critical: !!r.critical,
-  meta: JSON.parse(r.meta || "{}"), layout: r.layout ? JSON.parse(r.layout) : null, firstSeenAt: r.first_seen_at, lastSeenAt: r.last_seen_at,
+  meta: JSON.parse(r.meta || "{}"), layout: r.layout ? JSON.parse(r.layout) : null, firstSeenAt: r.first_seen_at, lastSeenAt: r.last_seen_at, absentSince: r.absent_since ?? null,
 });
 
 // One-time seeding from the legacy registry: historical ids are kept so existing grants keep working. Idempotent.
@@ -122,24 +123,40 @@ export const removeEdge = (id: string) => db.prepare("DELETE FROM infra_edges WH
 export interface Candidate { source: "discovered"; externalRef: string; type: NodeType; kind: string; name: string; address?: string; parentId?: string | null; meta?: Record<string, any> }
 // Reconcile what was seen with the stored topology. Never deletes. A candidate matching an existing node (same stable ref, or a container
 // already bound to a service/host) only refreshes last_seen_at; otherwise it becomes a PROPOSAL that an operator must validate.
-export function reconcileDiscovery(cands: Candidate[], now = new Date().toISOString()): { proposed: number; refreshed: number; matched: number } {
-  let proposed = 0, refreshed = 0, matched = 0;
+/** scope: prefixes of the external references this collection is authoritative for. Absence is only recorded from a healthy, NON-EMPTY collection. */
+export function reconcileDiscovery(cands: Candidate[], now = new Date().toISOString(), scope: string[] = []): { proposed: number; refreshed: number; matched: number; absent: number; returned: number } {
+  let proposed = 0, refreshed = 0, matched = 0, absent = 0, returned = 0;
   const bound = new Set<string>();
   for (const n of listNodes({ includeInactive: true })) for (const c of (n.meta.containerNames ?? []) as string[]) bound.add(`docker:${c}`);
   const sel = db.prepare("SELECT id FROM infra_nodes WHERE source = 'discovered' AND external_ref = ?");
-  const touch = db.prepare("UPDATE infra_nodes SET last_seen_at = ? WHERE id = ?");
+  const touch = db.prepare("UPDATE infra_nodes SET last_seen_at = ?, absent_since = NULL WHERE id = ?");
   const ins = db.prepare(`INSERT INTO infra_nodes (id, type, kind, name, address, source, external_ref, review, parent_id, meta, first_seen_at, last_seen_at)
     VALUES (?, ?, ?, ?, ?, 'discovered', ?, 'proposed', ?, ?, ?, ?)`);
+  const refs = new Set(cands.map((c) => c.externalRef));
   db.transaction(() => {
     for (const c of cands) {
       const have = sel.get(c.externalRef) as { id: string } | undefined;
       if (have) { touch.run(now, have.id); refreshed++; continue; }
       if (bound.has(c.externalRef)) { matched++; continue; }                 // already represented (legacy service bound to this container)
+      // a Compose recreation in progress ("<12 hex>_name") is the same resource as "name", not a new one
+      const base = c.externalRef.startsWith("docker:") ? recreationBase(c.externalRef.slice(7)) : null;
+      if (base && (refs.has(`docker:${base}`) || bound.has(`docker:${base}`) || sel.get(`docker:${base}`))) { const o = sel.get(`docker:${base}`) as { id: string } | undefined; if (o) touch.run(now, o.id); matched++; continue; }
       ins.run(`discovered:${c.externalRef}`, c.type, c.kind, c.name, c.address ?? "", c.externalRef, c.parentId || null, JSON.stringify(c.meta ?? {}), now, now);
       proposed++;
     }
+    if (scope.length && cands.length) {
+      const seenNames = new Set(cands.filter((c) => c.externalRef.startsWith("docker:")).map((c) => c.externalRef.slice(7).toLowerCase().replace(/^[0-9a-f]{12}_/, "")));
+      const rows = db.prepare("SELECT id, source, external_ref, meta, absent_since FROM infra_nodes WHERE review != 'archived'").all() as { id: string; source: string; external_ref: string | null; meta: string; absent_since: string | null }[];
+      for (const r of rows) {
+        let present: boolean | null = null;                                  // null = this collection says nothing about it
+        if (r.source === "discovered" && r.external_ref && scope.some((p) => r.external_ref!.startsWith(p))) present = refs.has(r.external_ref) || (r.external_ref.startsWith("docker:") && seenNames.has(r.external_ref.slice(7).toLowerCase()));
+        else if (scope.includes("docker:")) { const names = ((JSON.parse(r.meta || "{}").containerNames ?? []) as string[]); if (names.length) present = names.some((x) => seenNames.has(x.toLowerCase().replace(/^[0-9a-f]{12}_/, ""))); }
+        if (present === false && !r.absent_since) { db.prepare("UPDATE infra_nodes SET absent_since = ? WHERE id = ?").run(now, r.id); absent++; }
+        else if (present === true && r.absent_since) { db.prepare("UPDATE infra_nodes SET absent_since = NULL, last_seen_at = ? WHERE id = ?").run(now, r.id); returned++; }
+      }
+    }
   })();
-  return { proposed, refreshed, matched };
+  return { proposed, refreshed, matched, absent, returned };
 }
 
 // Candidates from what the collectors actually see (stable references, never display names that can change).
