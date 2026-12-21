@@ -502,7 +502,7 @@ export function useNotificationsLastSeen() {
 export function useUptimeKumaMonitors() {
   return useQuery({
     queryKey: ["uptime-kuma", "monitors"],
-    queryFn: () => api.get<{ available: boolean; monitors: UptimeKumaMonitor[]; instances?: ProbeInstance[] }>("/uptime-kuma/monitors"),
+    queryFn: () => api.get<{ available: boolean; monitors: UptimeKumaMonitor[] }>("/uptime-kuma/monitors"),
     refetchInterval: 30_000,
   });
 }

@@ -9,7 +9,7 @@ import { db } from "../db/client.js";
 import { consumptionTrend, forecastDisk, unavailableForecast, type Forecast } from "./capacityMath.js";
 import { listNodes } from "./infra.js";
 import { classifyFs, dedupeByDevice, type StorageLayer } from "./storageLayers.js";
-import { targetStateOf, resolutionStatusOf, associationEpoch } from "./promResolver.js";
+import { targetStateOf, resolutionStatusOf, associationEpoch, refreshPromView } from "./promResolver.js";
 
 export interface CapacityThresholds { diskWarnPercent: number; diskCritPercent: number; forecastWarnDays: number; minHistoryDays: number }
 const DEFAULTS: CapacityThresholds = { diskWarnPercent: 80, diskCritPercent: 90, forecastWarnDays: 30, minHistoryDays: 7 };
@@ -67,6 +67,7 @@ export async function getCapacity(force = false): Promise<CapacityView> {
 }
 
 async function compute(): Promise<CapacityView> {
+  await refreshPromView().catch(() => undefined);   // the target of each machine must be known BEFORE we decide what is measurable (never depend on another page having loaded it first)
   const thresholds = capacityThresholds();
   const base: CapacityView = { checkedAt: new Date().toISOString(), thresholds, available: prometheusAvailable(), reason: null, disks: [], unmeasured: [], hostTrends: [],
     topCpu: { source: "none", items: [] }, topRam: { source: "none", items: [] },

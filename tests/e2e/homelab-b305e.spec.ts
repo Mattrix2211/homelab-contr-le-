@@ -153,7 +153,7 @@ test('two Uptime Kuma instances stay separate: each shows its vantage point; an 
     { id: 'k1', label: 'Kuma principal', vantage: 'internal', available: true, error: null, checkedAt: new Date().toISOString(), counts: { up: 2, down: 0, pending: 0, maintenance: 0 }, monitors: [{ name: 'Proxy inverse', status: 'up', responseTimeMs: 40 }, { name: 'Caméras', status: 'up', responseTimeMs: 55 }] },
     { id: 'k2', label: 'Kuma HAOS', vantage: 'independent', available: false, error: 'délai dépassé', checkedAt: null, counts: { up: 0, down: 0, pending: 0, maintenance: 0 }, monitors: [] },
   ];
-  await mount(page, 'operator', 'all', { '/api/uptime-kuma/monitors': { available: true, monitors: inst[0].monitors.map((m) => ({ ...m, up: true })), instances: inst }, '/api/capacity': capacity() });
+  await mount(page, 'operator', 'all', { '/api/uptime-kuma/monitors': { available: true, monitors: inst[0].monitors.map((m) => ({ ...m, up: true })) }, '/api/incidents/probes': { configured: inst.length, independentConfigured: true, instances: inst, disagreements: [] }, '/api/capacity': capacity() });
   await page.goto('/monitoring');
   const cards = page.getByTestId('kuma-instance'); await expect(cards).toHaveCount(2);
   await expect(cards.nth(0)).toContainText('Vue interne'); await expect(cards.nth(0)).toContainText('Proxy inverse');

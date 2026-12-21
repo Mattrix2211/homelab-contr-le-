@@ -10,7 +10,7 @@ Statut des informations : les **licences et versions des bibliothèques adoptée
 | Placement automatique | **@dagrejs/dagre 3** | MIT | layout hiérarchique en couches ; ELK écarté (EPL-2.0/GPL-3, 8 Mo) |
 | Logos de technologies | **simple-icons 16** (icônes importées une à une, sous-ensemble tree-shaké) | CC0-1.0 | ~3 000 logos de marques, aucun fichier à maintenir ; marques déposées : usage d'identification |
 | Icônes d'équipements | **@mdi/js** (déjà présent) | Apache-2.0 | routeur, commutateur, serveur, stockage, caméra… |
-| Courbes | **SVG maison existant** (`SeriesChart`, ~120 lignes) conservé | — | uPlot (MIT, 0,5 Mo) et ECharts (Apache-2.0, 60 Mo) comparés : le besoin (lignes, comparaison, lecture clavier) ne justifie pas une dépendance de plus |
+| Courbes (vue Supervision) | **Recharts 2** (MIT, déjà livré pour Finance, Assets et Énergie) — v3 : `MetricChart` n'est plus un moteur SVG maison mais une couche mince (unités, min/moy./max, fraîcheur, trous conservés) au-dessus de Recharts | MIT | un seul moteur de courbes pour l'application ; ~150 lignes de dessin SVG supprimées ; coût navigateur nul (bibliothèque déjà dans le lot partagé). `SeriesChart` (fiches ressource) conservé : compact, lecture clavier, testé — voir DECISIONS-EN-ATTENTE |
 | Mesures machines / conteneurs | **Prometheus + node_exporter + cAdvisor** (déjà chez le PO) | Apache-2.0 | aucune collecte nouvelle |
 | Prévision de saturation | **`predict_linear` de PromQL** | — | calcul fait par Prometheus, pas dans Squale |
 | Sondes d'indisponibilité | **Uptime Kuma** (2 instances du PO, API `/metrics`) | MIT | historique, durée des incidents, disponibilité mensuelle viennent de Kuma |
@@ -54,3 +54,15 @@ Moteur de glisser-déposer et de zoom du graphe ; algorithme de placement ; coll
 
 ## 5. Mémoire et CPU
 Aucun conteneur ajouté. Le surcoût est côté navigateur (React Flow ≈ 150 Ko compressés, dagre ≈ 30 Ko, icônes ≈ 1 Ko l'unité). Les nouvelles lectures serveur passent par des caches partagés avec déduplication.
+
+## 6. Audit des développements maison (v3)
+| Développement | Verdict | Raison |
+|---|---|---|
+| `MetricChart` (Supervision) | **remplacé par Recharts** | deuxième moteur de courbes sans bénéfice ; gain démontré : cohérence visuelle et moins de code |
+| `SeriesChart` (fiches, widgets) | conservé | fonctionne, 60 lignes, lecture clavier testée ; remplacement = risque de régression sans gain mesuré |
+| Mise en page de la topologie | conservé (dagre) | ELK mesuré inutile : 1 690 ressources en 291 ms |
+| Icônes de technologies | simple-icons + MDI (déjà réutilisés) | rien à changer |
+| Classement de la couche de stockage | développé | aucun projet ne connaît notre modèle hôte → disque → volume → système de fichiers |
+| Prévision de saturation | `predict_linear` PromQL + règles maison (rotation, historique minimal) | le calcul est délégué ; la prudence (fourchette, confiance) est propre à Squale |
+| Fusion de doublons avec annulation | développé | spécifique au modèle de ressources de Squale |
+| Alertes Prometheus natives | non intégré | aucune règle sur l'installation décrite |

@@ -98,7 +98,16 @@ function Inner({ nodes, edges, visible: searchVisible, selectedId, onSelect, can
 
   // fit when the set of displayed resources changes (fold, filter, new resource), never below a readable size
   const sig = shown.map((n) => n.id).join("|");
-  useEffect(() => { const t = setTimeout(() => rf.fitView({ padding: 0.12, minZoom: 0.5, maxZoom: 1, duration: 0 }), 30); return () => clearTimeout(t); }, [sig, rf, full]);
+  // never below a readable size (0.5); when the map is taller than the canvas it opens on its TOP (roots visible), not cut in the middle
+  const fitReadable = useCallback((duration: number) => {
+    const el = document.querySelector<HTMLElement>(".topo__canvas .react-flow"); const ns = rf.getNodes().filter((n) => !n.hidden);
+    if (!el || !ns.length) { void rf.fitView({ padding: 0.12, minZoom: 0.5, maxZoom: 1, duration }); return; }
+    const b = rf.getNodesBounds(ns), W = el.clientWidth, H = el.clientHeight, pad = 24;
+    const z = Math.min(1, Math.max(0.5, Math.min((W - 2 * pad) / b.width, (H - 2 * pad) / b.height)));
+    const x = (W - b.width * z) / 2 - b.x * z, y = b.height * z + 2 * pad > H ? pad - b.y * z : (H - b.height * z) / 2 - b.y * z;
+    void rf.setViewport({ x, y, zoom: z }, { duration });
+  }, [rf]);
+  useEffect(() => { const t = setTimeout(() => fitReadable(0), 30); return () => clearTimeout(t); }, [sig, fitReadable, full]);
   useEffect(() => {
     const on = () => setFull(document.fullscreenElement === box.current);
     document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on);
@@ -135,7 +144,7 @@ function Inner({ nodes, edges, visible: searchVisible, selectedId, onSelect, can
       <div className="topo__tools">
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => rf.zoomIn({ duration: 150 })} aria-label="Agrandir">+</button>
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => rf.zoomOut({ duration: 150 })} aria-label="Réduire">−</button>
-        <button type="button" className="btn btn--sm btn--ghost" onClick={() => rf.fitView({ padding: 0.12, minZoom: 0.5, maxZoom: 1, duration: 200 })}>Ajuster</button>
+        <button type="button" className="btn btn--sm btn--ghost" onClick={() => fitReadable(200)}>Ajuster</button>
         <button type="button" className="btn btn--sm btn--ghost" disabled={!selectedId || !pos.has(selectedId)} onClick={() => selectedId && centre(selectedId)}>Recentrer</button>
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setCollapsed(new Set(nodes.filter((n) => nodes.some((c) => c.parentId === n.id) && n.parentId).map((n) => n.id)))}>Replier</button>
         <button type="button" className="btn btn--sm btn--ghost" onClick={() => setCollapsed(new Set())}>Tout déplier</button>

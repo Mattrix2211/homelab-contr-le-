@@ -2,7 +2,7 @@ import { PageHeader, Segmented } from "../ds";
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "../api/client";
-import { useAnomalies, useCapacity, useHosts, useMetricRange, usePrometheusAvailable, useUptimeKumaMonitors } from "../api/hooks";
+import { useAnomalies, useCapacity, useHosts, useMetricRange, usePrometheusAvailable, useProbes, useUptimeKumaMonitors } from "../api/hooks";
 import { MetricChart, type ChartUnit } from "../components/MetricChart";
 import { OpenLinkButton } from "../components/OpenLinkButton";
 import { EmptyState } from "../components/EmptyState";
@@ -44,7 +44,7 @@ function AnomaliesPanel() {
 }
 
 function UptimeKumaPanel() {
-  const { data } = useUptimeKumaMonitors();
+  const { data } = useUptimeKumaMonitors(); const probes = useProbes();
   if (data?.available === false) {
     return (
       <EmptyState
@@ -53,7 +53,7 @@ function UptimeKumaPanel() {
       />
     );
   }
-  const instances = data?.instances ?? [];
+  const instances = probes.data?.instances ?? [];   // the probes report: one entry per instance with its vantage point, freshness, counters
   if (instances.length > 1) {
     // several instances: never merged — each keeps its vantage point, its freshness and its own failure
     return (
@@ -139,9 +139,9 @@ export function Monitoring() {
 
   // phone: the page is split in three sections behind tabs whose counters are the summary (on a wide screen everything stays on one page)
   type Sec = "history" | "capacity" | "probes"; const [sec, setSec] = useState<Sec>("history");
-  const cap = useCapacity(); const anomalies = useAnomalies(); const kuma = useUptimeKumaMonitors();
+  const cap = useCapacity(); const anomalies = useAnomalies(); const kuma = useUptimeKumaMonitors(); const kumaProbes = useProbes();
   const capCount = (cap.data?.disks ?? []).filter((d) => d.level !== "ok").length + (cap.data?.unmeasured?.length ?? 0) + (anomalies.data?.anomalies?.length ?? 0);
-  const probeDown = (kuma.data?.instances ?? []).reduce((s, i) => s + i.counts.down + (i.available ? 0 : 1), 0) || (kuma.data?.monitors ?? []).filter((m) => !m.up).length;
+  const probeDown = (kumaProbes.data?.instances ?? []).reduce((s, i) => s + i.counts.down + (i.available ? 0 : 1), 0) || (kuma.data?.monitors ?? []).filter((m) => !m.up).length;
 
   return (
     <div className="page">
