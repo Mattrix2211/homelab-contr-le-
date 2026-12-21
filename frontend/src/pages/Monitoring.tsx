@@ -185,7 +185,7 @@ export function Monitoring() {
             </div>
           </div>
 
-          <div className="card">
+          <div className="card" style={{ marginTop: 16 }}>
             {isLoading ? (
               <EmptyState title="Chargement…" />
             ) : (

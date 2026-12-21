@@ -143,3 +143,27 @@ Légende : **C** complète (code + interface + tests automatisés) · **P** part
 | Unités, fraîcheur, états vides (lot 8) | P | corrections ciblées seulement |
 | Archive de captures v2 | P | 5 résolutions et toutes les pages en après ; comparatifs avant/après non produits |
 | Mesures de performance | P | § 8.3 |
+
+## 10. Passe v3 (nuit du 21 au 22 décembre 2026) — synthétique uniquement
+**Aucune validation sur l'infrastructure réelle.** Statuts : implémenté · testé localement · qualifié en CI · vérifié visuellement (captures) — la CI est indiquée dans `docs/SESSION-NUIT-HOMELAB.md`.
+
+### Anomalies de l'archive v2 : cause et correction
+| Écart observé | Cause exacte | Nature | Correction |
+|---|---|---|---|
+| Docker LXC 100 : alerte de saturation (Cockpit, événements) mais « Normal » dans Capacité | le niveau du badge ignorait la prévision que l'alerte utilisait | **application** (incohérence) | le niveau tient compte d'une prévision proche et fiable ; texte d'alerte « saturation estimée dans 20 à 26 jours » |
+| PC de jeu « sans cible » (Prometheus) / « à confirmer » (Supervision) | `targetState` fusionnait « aucune cible » et « proposée / ambiguë » ; cache de capacité plus long que les associations | **application** | `resolutionStatusOf()` distingue les deux ; le cache est invalidé à chaque changement d'association ; **la Capacité charge d'abord les cibles** (bug trouvé en CI : résultat faux si la page était ouverte avant toute autre) |
+| NAS : dernière remontée 20 déc. (Stockage) / dernière mesure disque 6 nov. (Supervision) | deux sources différentes (contact vs mesure) **et** simulateur incohérent (arrêt il y a 45 j côté Prometheus, 1 j côté Cockpit) | **simulateur** pour l'écart de dates ; **réel** pour la distinction contact / mesure | simulateur aligné (26 h) ; contrôle de recette : dernière mesure < 36 h ; la distinction est documentée dans la procédure de recette |
+| LXC « docker » proposé alors que Docker LXC 100 existe | la découverte ne rapprochait pas un invité Proxmox d'un nœud portant le même `vmid` | **application** | rapprochement par `vmid` (`reconcileDiscovery`), test dédié |
+
+### Autres changements
+- Topologie du quotidien : propositions, anciennes et archivées masquées par défaut (boutons avec compteurs), cartes 252×70, piles Compose repliées, couches de relations, ouverture sur le haut de la carte.
+- Graphiques : `MetricChart` bâti sur **Recharts** (déjà livré) ; réseau, disques, stockage, comparaison jusqu'à 4 machines ; téléphone : onglets Historique / Capacité / Sondes.
+- Stockage : couche physique / volume logique / système de fichiers, sans double comptage (`storageLayers.ts`).
+- Aide ⓘ pour toutes les procédures `.env`.
+- Correction : la page Supervision plantait sur un Kuma à deux instances (forme de réponse mal supposée) ; garde sur une réponse Capacité inutilisable.
+
+### Mesures (même machine, builds de production, API simulée, médianes de 2 passes)
+Voir `performance/perf-browser-table.md` : chargement prêt Cockpit 223→214 / 175→173 / 181→186 ms (15 / 150 / 600 ressources) ; Infrastructure 195→193 / 211→202 / 249→277 ms ; mémoire JS 5,6–13,5 Mo, inchangée ; nœuds DOM de l'Infrastructure à 15 ressources 867→515 (replis). Backend : `/api/infra` 4,9 / 5,7 / 14,4 ms (15 / 150 / 600), RSS 109–132 Mo, 600 ressources avec toutes les intégrations en 502 : réponse 200 en ~47 ms. Limites : machine de développement, pas le LXC de 6 Go ; mesures séquentielles volontairement légères.
+
+### Tests ajoutés
+Playwright : associations Prometheus (ambiguïté, saisie manuelle, illisible), deux Kuma, profil opérateur, couches de topologie, carte du quotidien, taille des cartes, comparaison de graphiques, onglets téléphone. Vitest : jours de prévision, invité Proxmox, couches de stockage, protections (changement d'hôte, recréation, perte d'inventaire), lignes de graphique, performances.

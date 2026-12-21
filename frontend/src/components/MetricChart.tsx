@@ -42,7 +42,7 @@ export function MetricChart({ samples, series, height = 240, unit = "", label = 
     <figure style={{ margin: 0 }} data-testid="metric-chart">
       <div role="img" aria-label={`${label || "Historique"} : ${list.map((s, i) => `${s.label} actuel ${fmtValue(calc.stats[i].last, u)}`).join(", ")}`} style={{ width: "100%", height, touchAction: "pan-y" }}>
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={calc.rows} margin={{ top: 8, right: 10, bottom: 0, left: 0 }}>
+          <AreaChart data={calc.rows} margin={{ top: 8, right: 22, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="var(--color-border)" strokeOpacity={0.6} vertical={false} />
             <XAxis dataKey="t" type="number" scale="time" domain={[calc.t0, calc.t1]} ticks={xTicks} tickFormatter={(t: number) => clock(t, calc.span)} tick={TICK} stroke="var(--color-border)" interval={0} />
             <YAxis type="number" domain={[calc.lo, calc.hi]} ticks={yTicks} tickFormatter={tick} tick={TICK} width={narrow ? 48 : 60} stroke="var(--color-border)" />

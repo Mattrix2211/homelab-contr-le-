@@ -219,3 +219,8 @@ Audit, matrice de couverture (≈ 70 exigences), inventaire des anomalies A-01�
 - **S5 livraison** — `docs/LIVRAISON-INT2.md`, `scripts/preflight.sh`, `scripts/bootstrap-update.sh` (depuis la bêta 2, `update.sh` sans `--rev`), `tests/update-from-beta2.test.ts` (6), `scripts/qualify/bootstrap-guards.sh` (19/19 en local), `scripts/qualify/update-from-beta2.sh` (CI étape 7, mise à jour réelle bêta 2 → cible → retour → mise à jour).
 - **Constat de qualification** : la mise à jour réelle depuis la bêta 2 en CI (étape 7) a trouvé un défaut de `update.sh` (agent Docker non attendu au contrôle initial → mise à jour impossible avec l'agent, y compris dans la bêta 2) ; corrigé. Un test de glisser-déposer instable (1/12 sous charge) a été stabilisé sans le désactiver. « Aucun conteneur remonté » n'est plus présenté comme rassurant.
 - **Non qualifié** : infrastructure réelle de l'utilisateur ; rien n'a été lancé chez lui.
+
+## B3-05e v3 — nuit du 2026-12-21 au 22 (synthétique uniquement)
+- **Réalisé** : topologie du quotidien, graphiques Recharts comparables (réseau, disques, stockage), couches de stockage, cohérence entre pages (4 écarts de l'archive v2 : cause et correction dans `docs/B3-05E-LIVRAISON.md` §10), protections (hôte, recréation, perte d'intégration), mesures navigateur et backend, doctrine « réutilisation prioritaire » dans `CLAUDE.md`, procédure de recette réelle `docs/RECETTE-REELLE.md`.
+- **Qualification** : voir `docs/SESSION-NUIT-HOMELAB.md` (CI par commit). Rien n'est validé sur l'infrastructure réelle.
+- **Reprise** : `docs/SESSION-NUIT-HOMELAB.md` (prochaine action précise) ; décisions à prendre : `docs/DECISIONS-EN-ATTENTE.md`.
