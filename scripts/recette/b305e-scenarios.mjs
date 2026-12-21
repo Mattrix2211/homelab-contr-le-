@@ -17,7 +17,7 @@ const FORMATS = [["bureau", 1440, 900], ["tablette", 768, 1024], ["telephone", 3
 const admin = await login(ADMIN);
 const browser = await launch();
 const go = async (page, path, ms = 1800) => { await page.goto(BASE + path); await settle(page, ms); };
-const tabTo = async (page, name) => { await page.getByRole("tab", { name }).first().click(); await settle(page, 1000); };
+const tabTo = async (page, name) => { await page.getByRole("radio", { name }).first().click(); await settle(page, 1000); };
 const has = async (page, text) => (await page.getByText(text).first().count()) > 0;
 
 for (const scenario of ["functional", "degraded", "connection-errors"]) {

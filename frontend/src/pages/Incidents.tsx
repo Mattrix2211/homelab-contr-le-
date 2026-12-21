@@ -122,7 +122,7 @@ export function Incidents() {
       </div>
 
       <Card title="Disponibilité" actions={<Segmented label="Période" value={String(days) as "7" | "30" | "90"} onChange={(v) => setDays(Number(v))} size="sm" options={[{ value: "7", label: "7 j" }, { value: "30", label: "30 j" }, { value: "90", label: "90 j" }]} />}>
-        {!avail.data ? <div className="ds-skel" aria-hidden="true"><i /></div> : !avail.data.recordedSince ? <div className="ds-note">Aucune mesure d’incident enregistrée pour le moment : la disponibilité est inconnue, pas de 100 % affiché.</div> : (
+        {!avail.data ? <div className="ds-skel" aria-hidden="true"><i /></div> : !avail.data.recordedSince ? (<>{avail.data.resources.filter((r) => r.indeterminate).map((r) => <div className="row" key={r.id}><span className="row__primary">{r.name}</span><span className="mono">Indéterminée</span><span className="text-tertiary" style={{ fontSize: 12.5 }}>arrêt volontaire sur toute la période</span></div>)}<div className="ds-note">Aucune mesure d’incident enregistrée pour le moment : la disponibilité est inconnue, pas de 100 % affiché.</div></>) : (
           <>
             <div className="ds-note">Mesures de Squale depuis le {new Date(avail.data.recordedSince).toLocaleDateString("fr-FR")}. Les arrêts volontaires et maintenances ne comptent pas comme indisponibilité.</div>
             <div className="row-list">
