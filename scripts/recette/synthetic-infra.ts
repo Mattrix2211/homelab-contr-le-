@@ -20,6 +20,19 @@ export const STACKS: Record<string, C[]> = {
   maison: [["grocy", "lscr.io/linuxserver/grocy:4", 0.4, 90, null, "Stock & courses"], ["mealie", "ghcr.io/mealie-recipes/mealie:v1", 1.5, 280, 512, "Recettes"], ["mealie-db", "postgres:16", 0.6, 74, null, null], ["zigbee2mqtt", "koenkk/zigbee2mqtt:1", 0.8, 88, null, "Passerelle Zigbee"], ["mosquitto", "eclipse-mosquitto:2", 0.1, 8, null, null]],
   outils: [["ntfy", "binwiederhier/ntfy:v2", 0.1, 20, null, null], ["dozzle", "amir20/dozzle:v8", 0.2, 26, null, null]],
 };
+// RECETTE_INFRA=user: a scenario shaped like the product owner's installation (15 containers, one Compose-recreated Frigate name, removed applications left behind as obsolete
+// proposals). Names are a QUALIFICATION SCENARIO only — nothing in the product depends on them.
+if (process.env.RECETTE_INFRA === "user") {
+  for (const k of Object.keys(STACKS)) delete STACKS[k];
+  Object.assign(STACKS, {
+    squale: [["squale-frontend", "squale/frontend:b3", 0.4, 14, null, null], ["squale-backend", "squale/backend:b3", 3, 168, 512, "Squale"], ["squale-docker-agent", "squale/docker-agent:b3", 0.3, 38, 128, null]],
+    garmin: [["garmin-mcp", "garmin/mcp:1", 0.5, 80, null, "Garmin MCP"]],
+    monitoring: [["prometheus", "prom/prometheus:v2", 5, 520, 1024, "Prometheus"], ["grafana", "grafana/grafana:11", 2, 210, 512, "Grafana"], ["cadvisor", "gcr.io/cadvisor/cadvisor:v0", 4, 95, null, null], ["node-exporter", "prom/node-exporter:v1", 0.6, 22, null, null], ["uptime-kuma", "louislam/uptime-kuma:1", 1.2, 130, null, "Supervision de disponibilité"], ["portainer", "portainer/portainer-ce:2", 0.8, 96, null, "Portainer"]],
+    reseau: [["npm", "jc21/nginx-proxy-manager:2", 1, 140, null, "Proxy inverse"], ["adguardhome", "adguard/adguardhome:v0", 2, 120, 256, "DNS filtrant"]],
+    maison: [["grocy", "lscr.io/linuxserver/grocy:4", 0.4, 90, null, "Stock & courses"], ["mealie", "ghcr.io/mealie-recipes/mealie:v1", 1.5, 280, 512, "Recettes"]],
+    securite: [["frigate-old-old", "ghcr.io/frigate/frigate:0.14", 38, 1860, 3072, "Caméras"]],
+  });
+}
 // Left OUT of the seeded topology on purpose: discovery proposes them, a human validates (outils is a whole new stack, the two others join an existing one).
 export const UNSEEDED = new Set(["ntfy", "dozzle", "mealie-db", "go2rtc"]);
 const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

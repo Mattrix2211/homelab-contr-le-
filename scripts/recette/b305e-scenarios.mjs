@@ -13,7 +13,11 @@ const report = { checks: [], overflow: [], missing: [], scenarios: [] };
 const check = (name, ok, detail = "") => { report.checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? "PASS" : "FAIL"} ${name} ${detail}`); };
 const step = async (label, fn) => { try { await fn(); } catch (e) { report.missing.push({ what: label, why: String(e.message).split("\n")[0] }); console.log("MISSING", label, String(e.message).split("\n")[0]); } };
 const shot = async (page, group, name, full = true) => { mkdirSync(join(SC, group), { recursive: true }); if (full) await hideNav(page); await page.screenshot({ path: join(SC, group, `${name}.png`), fullPage: full }); };
-const FORMATS = [["bureau", 1440, 900], ["tablette", 768, 1024], ["telephone", 390, 844]];
+// v2: five resolutions for the normal scenario, the two extremes for the degraded and unavailable ones (a capture is only worth taking where it can differ)
+const ALL = [["1920", 1920, 1080], ["bureau", 1440, 900], ["1366", 1366, 768], ["tablette", 768, 1024], ["telephone", 390, 844]];
+const EDGES = [["bureau", 1440, 900], ["telephone", 390, 844]];
+// pages of the whole Homelab module, captured as they are
+const PAGES = [["accueil", "/"], ["cockpit", "/homelab"], ["infrastructure", "/infrastructure"], ["fiche-hote-docker", "/infrastructure/lxc-docker"], ["services", "/services"], ["stockage", "/storage"], ["reseau", "/network"], ["administration-diagnostic", "/administration"]];
 const admin = await login(ADMIN);
 const browser = await launch();
 const go = async (page, path, ms = 1800) => { await page.goto(BASE + path); await settle(page, ms); };
@@ -24,8 +28,11 @@ for (const scenario of ["functional", "degraded", "connection-errors"]) {
   const r = await ensureScenario(scenario, admin).catch((e) => ({ error: String(e.message) })); report.scenarios.push({ scenario, ...(r.error ? { error: r.error } : { waitedMs: r.waitedMs }) });
   if (r.error) { check(`scénario ${scenario} stable`, false, r.error); continue; }
   const grp = (g) => `${scenario}/${g}`;
-  for (const [dev, w, h] of FORMATS) for (const theme of ["dark", "light"]) {
+  for (const [dev, w, h] of scenario === "functional" ? ALL : EDGES) for (const theme of ["dark", "light"]) {
     const tag = `${dev}-${theme}`;
+    for (const [slug, path] of PAGES) await step(`${scenario} ${tag}: ${slug}`, async () => {
+      const { ctx, page } = await context(browser, admin, { width: w, height: h, theme }); await go(page, path, 2200); await shot(page, grp(slug), `${slug}-${tag}`); report.overflow.push({ label: `${scenario} ${slug} ${tag}`, width: w, overflowPx: await overflowPx(page, w) }); await ctx.close();
+    });
     await step(`${scenario} ${tag}: Prometheus`, async () => {
       const { ctx, page } = await context(browser, admin, { width: w, height: h, theme }); await go(page, "/administration/centre"); await tabTo(page, "Prometheus");
       await shot(page, grp("prometheus"), `cibles-${tag}`); report.overflow.push({ label: `${scenario} prometheus ${tag}`, width: w, overflowPx: await overflowPx(page, w) });
@@ -66,6 +73,18 @@ for (const scenario of ["functional", "degraded", "connection-errors"]) {
     });
   }
 }
+// Cross-page coherence (v2): the same facts must read the same everywhere
+await step("cohérence entre les pages", async () => {
+  await ensureScenario("functional", admin);
+  const cap = (await api("GET", "/capacity", undefined, admin)).json; const nas = cap.disks.filter((d) => /NAS/i.test(d.hostName));
+  check("Capacité : le NAS arrêté n’a aucune mesure « en direct » ni prévision", nas.every((d) => d.freshness === "historical" && d.forecast.kind === "unavailable"), JSON.stringify(nas.map((d) => d.freshness)));
+  check("Capacité : une machine sans cible est listée « sans mesure » avec sa raison", cap.unmeasured.some((u) => /PC de jeu/.test(u.hostName) && u.code === "no_target"));
+  const distinct = new Set(cap.disks.filter((d) => d.freshness === "live").map((d) => d.usedPercent)).size;
+  check("Capacité : les machines n’ont pas toutes les mêmes valeurs (aucune série partagée)", distinct > 1, String(distinct));
+  const ev = (await api("GET", "/events/alerts", undefined, admin)).json; const alerts = ev.alerts ?? ev.events ?? [];
+  check("Événements : aucune alerte de saturation pour la machine arrêtée", !alerts.some((a) => /capacity:nas|NAS : disque/.test(`${a.source} ${a.message}`)));
+  check("Événements : aucune saturation annoncée pour un disque en rotation (Frigate)", !alerts.some((a) => /\/media\/frigate.*saturé/.test(String(a.message))));
+});
 // Kuma: two instances configurable from the catalogue (UI), values never shown
 await step("Intégrations: Uptime Kuma 2e instance", async () => {
   const cat = (await api("GET", "/integrations", undefined, admin)).json; const list = cat.integrations ?? cat;

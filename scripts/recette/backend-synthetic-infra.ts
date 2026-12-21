@@ -119,6 +119,10 @@ const app = createApp(); const server = http.createServer(app); const bc = creat
 setInterval(() => { if (!empty) world = build(scenario); const s = stage(); if (!empty) void incidentsTick(s); bc.broadcast(s); }, 10_000);
 server.on("listening", async () => {
   if (!empty) await runDiscovery().then((r) => console.log("[recette] discovery", JSON.stringify(r))).catch((e) => console.log("[recette] discovery failed", e?.message));
+  if (!empty && process.env.RECETTE_INFRA === "user") {
+    // applications removed from the installation: still proposed, absent for a long time (obsolete) — a healthy collection no longer sees them
+    for (const name of ["garminia", "whisper", "piper", "glances", "homarr", "homelab-control-center"]) db.prepare("INSERT OR IGNORE INTO infra_nodes (id, type, kind, name, source, external_ref, review, parent_id, meta, first_seen_at, last_seen_at, absent_since) VALUES (?, 'service', 'container', ?, 'discovered', ?, 'proposed', 'lxc-docker', ?, datetime('now', '-40 days'), datetime('now', '-20 days'), datetime('now', '-12 days'))").run(`discovered:docker:${name}`, name, `docker:${name}`, JSON.stringify({ containerNames: [name] }));
+  }
   if (!empty) {
     // B3-05e lot 3 (SYNTHETIC ghosts): proposals that a healthy collection stopped seeing — one recently (absent), one long ago (obsolete) — and a Compose-recreation duplicate
     const now = Date.now(); const ghosts = db.prepare("SELECT id FROM infra_nodes WHERE source = 'discovered' AND review = 'proposed' AND kind = 'container' ORDER BY id LIMIT 3").all() as { id: string }[];

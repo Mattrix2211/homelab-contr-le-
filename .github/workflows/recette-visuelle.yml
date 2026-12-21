@@ -114,7 +114,7 @@ jobs:
       - name: Capture the synthetic scenarios
         run: |
           export CHROMIUM_PATH="$(node -e "console.log(require('playwright').chromium.executablePath())")"
-          RECETTE_SYNTHETIC=infra RECETTE_CMD="node scripts/recette/b305e-scenarios.mjs --out recette-out/b305e" scripts/recette/run-local.sh b305e
+          RECETTE_SYNTHETIC=infra RECETTE_INFRA=user RECETTE_CMD="node scripts/recette/b305e-scenarios.mjs --out recette-out/b305e" scripts/recette/run-local.sh b305e
       - name: Pack with SHA-256
         if: always()
         run: |
