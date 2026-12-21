@@ -1,11 +1,12 @@
 # Squale — suivi d'avancement
 
-Unique fichier de suivi (état réel, pas d'estimation en %). Dernière mise à jour : 2026-12-19.
+Unique fichier de suivi (état réel, pas d'estimation en %). Dernière mise à jour : 2026-12-21.
 Distinction utilisée : **implémenté** (code), **testé** (tests automatisés exécutés), **qualifié réel** (validé sur
 l'intégration réelle). La section « Qualification » dit précisément ce qui l'est (instances locales réelles : Grocy, Mealie, Actual Budget) et ce qui ne
 l'est pas (CalDAV/iCloud, Home Assistant, agent Docker sur un vrai démon, Proxmox/TrueNAS/AdGuard/NPM : simulateurs ou non testés).
 
 ## Terminé (implémenté + testé en CI/local)
+- **B3-05e (2026-12-21) — fiabilisation du Homelab** : lots 1 à 8 implémentés et testés sur données SYNTHÉTIQUES (protections multi-signaux, cibles Prometheus et historiques, cycle de vie et nettoyage de l'inventaire, invités Proxmox proposés, arrêt volontaire et disponibilité indéterminée, Uptime Kuma multi-instance, regroupement d'alertes, santé des entités Home Assistant, Zigbee2MQTT via MQTT de HA). Migrations 032–035. **Aucune qualification réelle**, performance non mesurée : voir `docs/B3-05E-LIVRAISON.md` (causes racines, tableau, procédures, réglages restants).
 - L0, L0-B, L1-A acceptés. **L1-B/C/D** livrés (autorisation par ressource, WS filtré, coffre de secrets, agent Docker isolé) — voir `git log`.
 - **Foyers / design / navigation / accueil** : espaces privé/commun, modules par foyer, thèmes clair/sombre/système, accent,
   densité, navigation pilotée par les modules, accueil à widgets (dont widgets Finances).
