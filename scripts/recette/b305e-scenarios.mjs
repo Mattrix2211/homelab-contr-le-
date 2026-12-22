@@ -112,6 +112,19 @@ await step("Intégrations: Uptime Kuma 2e instance", async () => {
   check("Catalogue : aucune clé API n’est renvoyée au navigateur", !/synthetic-kuma-key/.test(JSON.stringify(list)));
   const { ctx, page } = await context(browser, admin, { width: 1440, height: 900, theme: "dark" }); await go(page, "/administration"); await shot(page, "integrations", "administration-bureau"); await ctx.close();
 });
+// V4: the detail panel of a Cockpit machine, opened after scrolling — anchored to the window, above every card, scrim over the whole page, desktop / tablet / phone, dark / light
+await step("V4: panneau latéral du Cockpit", async () => {
+  const hosts = (await api("GET", "/hosts", undefined, admin)).json.hosts ?? []; const h = hosts.find((x) => x.state === "operational") ?? hosts[0]; if (!h) throw new Error("aucune machine");
+  for (const [label, w, hh, theme] of [["bureau-sombre", 1440, 900, "dark"], ["bureau-clair", 1440, 900, "light"], ["tablette-clair", 820, 1100, "light"], ["telephone-sombre", 390, 844, "dark"]]) {
+    const { ctx, page } = await context(browser, admin, { width: w, height: hh, theme }); await go(page, "/homelab");
+    const card = page.getByRole("region", { name: "Machines" }).getByText(h.name).first(); await card.scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 200); await page.waitForTimeout(200);
+    await card.click(); const dlg = page.getByRole("dialog", { name: h.name }); await dlg.waitFor({ state: "visible", timeout: 8000 }); await page.waitForTimeout(500);
+    const g = await page.evaluate(() => { const d = document.querySelector(".drawer"); const o = document.querySelector(".overlay"); const r = d.getBoundingClientRect(); const c = d.querySelector(".drawer__close").getBoundingClientRect();
+      const at = (x, y) => document.elementFromPoint(x, y)?.closest(".drawer") !== null; return { right: Math.round(r.right), top: Math.round(r.top), height: Math.round(r.height), vw: innerWidth, vh: innerHeight, overlay: o.getBoundingClientRect().toJSON(), body: o.parentElement === document.body, closeReachable: at(c.left + c.width / 2, c.top + c.height / 2), midReachable: at(r.left + r.width / 2, r.top + r.height * 0.5), inert: document.getElementById("root").hasAttribute("inert") }; });
+    check(`Panneau Cockpit (${label}) : ancré au bord droit, pleine hauteur visible, au-dessus des cartes, voile sur toute la fenêtre`, g.right === g.vw && g.top === 0 && g.height === g.vh && g.body && g.closeReachable && g.midReachable && g.inert && g.overlay.width === g.vw && g.overlay.height === g.vh, JSON.stringify(g));
+    await shot(page, "v4-panneaux", `cockpit-panneau-${label}`, false); await page.keyboard.press("Escape"); await ctx.close();
+  }
+});
 await browser.close();
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const files = walk(SC).filter((f) => f.endsWith(".png")).map((f) => ({ file: relative(OUT, f).replace(/\\/g, "/"), bytes: statSync(f).size, sha256: createHash("sha256").update(readFileSync(f)).digest("hex") }));

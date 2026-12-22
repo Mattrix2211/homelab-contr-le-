@@ -1,6 +1,6 @@
 import { test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { mockApi, newState } from './dashboard-fixtures';
+import { mockApi, newState, lab } from './dashboard-fixtures';
 
 // Manual before/after captures (COMPARE=1, config playwright.perf.config.ts): the SAME mocked, fictitious API drives the reference build (e8a5127) and the new build,
 // so each pair differs by the product only. Nothing here is a qualification: it is the visual comparison asked for the review.
@@ -69,4 +69,18 @@ test.describe('before / after', () => {
     await page.route((u) => u.pathname === '/api/metrics/range', (r) => r.fulfill({ json: { available: true, samples: Array.from({ length: 180 }, (_, i) => ({ t: now - (180 - i) * 120, v: 35 + 18 * Math.sin(i / 14) })) } }));
     await page.goto('/monitoring'); await page.waitForSelector('svg'); await page.waitForTimeout(800); await page.screenshot({ path: `${OUT}/graphique-bureau-dark.png` });
   });
+});
+
+test.describe('V4 panneau latéral du Cockpit, avant / après', () => {
+  test.skip(!RUN, 'manual (COMPARE=1)');
+  mkdirSync(OUT, { recursive: true });
+  for (const [name, w, h, theme] of [['bureau-sombre', 1440, 900, 'dark'], ['bureau-clair', 1440, 900, 'light'], ['telephone-sombre', 390, 844, 'dark']] as const) {
+    test(`panneau cockpit ${name}`, async ({ page }) => {
+      await mockApi(page, lab()); await scene(page, w, h, theme);
+      await page.goto('/homelab'); await page.getByRole('region', { name: 'Machines' }).waitFor(); await page.waitForTimeout(700);
+      const card = page.getByRole('region', { name: 'Machines' }).getByText('Proxmox').first(); await card.scrollIntoViewIfNeeded(); await page.mouse.wheel(0, 240); await page.waitForTimeout(250);
+      await card.click(); await page.waitForTimeout(800);
+      await page.screenshot({ path: `${OUT}/cockpit-panneau-${name}.png` });
+    });
+  }
 });
