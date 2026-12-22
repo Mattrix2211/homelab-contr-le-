@@ -1,4 +1,4 @@
-import { availability, merge, probeAvailability, total } from "../engines/availabilityCore.js";
+import { availability, merge, observationWindow, probeAvailability, total } from "../engines/availabilityCore.js";
 import { periodsFor } from "../engines/statePeriods.js";
 import { Router } from "express";
 import { z } from "zod";
@@ -100,8 +100,9 @@ incidentsRouter.get("/availability", requireFullTech, (req, res) => {
   const nodes = listNodes();
   const resources = nodes.filter((n) => n.review === "accepted" && (n.type === "host" || n.type === "device" || n.type === "service" || n.kind === "lxc" || n.kind === "vm"))
     .map((n) => { const d = down.get(n.id); const ex = periodsFor(n.id, now);
-      const av = availability(downIntervals.get(n.id) ?? [], ex, since, now);
-      return { id: n.id, name: n.name, kind: n.kind, downMs: av.downMs, outages: d?.outages ?? 0, availability: av.availability, observableMs: av.observableMs, excludedMs: av.excludedMs, voluntaryStop: n.expected === "stopped" || av.excludedMs > 0, indeterminate: av.availability === null }; })
+      const w = observationWindow(since, now, n.firstSeenAt, n.absentSince ?? null);
+      const av = availability(downIntervals.get(n.id) ?? [], ex, w.from, w.to);
+      return { id: n.id, name: n.name, kind: n.kind, observedFrom: new Date(w.from).toISOString(), observedDays: Math.round(w.days * 10) / 10, partialWindow: w.partial, observationEnded: w.ended, downMs: av.downMs, outages: d?.outages ?? 0, availability: av.availability, observableMs: av.observableMs, excludedMs: av.excludedMs, voluntaryStop: n.expected === "stopped" || av.excludedMs > 0, indeterminate: av.availability === null }; })
     .sort((a, b) => (a.availability ?? 2) - (b.availability ?? 2) || a.name.localeCompare(b.name, "fr"));
   const labels = new Map(kumaInstances().map((i) => [i.id, i.label]));
   const probes: { instanceId: string; label: string; monitor: string; availability: number | null; excludedMs: number; resource: string | null }[] = [];

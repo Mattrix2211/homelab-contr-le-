@@ -382,7 +382,7 @@ export interface ProbeInstance {
 }
 export interface ProbeDisagreement { nodeId: string; name: string; cause: string; views: { instanceId: string; label: string; vantage: "internal" | "independent"; monitor: string; status: string }[] }
 export interface ProbesReport { configured: number; independentConfigured: boolean; instances: ProbeInstance[]; disagreements: ProbeDisagreement[] }
-export interface AvailabilityReport { days: number; since: string; recordedSince: string | null; resources: { id: string; name: string; kind: string; downMs: number; outages: number; availability: number | null; indeterminate?: boolean; voluntaryStop?: boolean; excludedMs?: number; observableMs?: number }[]; probes: { instanceId: string; label: string; monitor: string; availability: number | null; excludedMs?: number; resource?: string | null }[] }
+export interface AvailabilityReport { days: number; since: string; recordedSince: string | null; resources: { id: string; name: string; kind: string; observedFrom?: string; observedDays?: number; partialWindow?: boolean; observationEnded?: boolean; downMs: number; outages: number; availability: number | null; indeterminate?: boolean; voluntaryStop?: boolean; excludedMs?: number; observableMs?: number }[]; probes: { instanceId: string; label: string; monitor: string; availability: number | null; excludedMs?: number; resource?: string | null }[] }
 
 // --- B3-05d administration -------------------------------------------------
 export type PermissionKey = "logs.view" | "proxmox.actions";
