@@ -3,6 +3,7 @@ import { useCapacity, useSetCapacityThresholds } from "../api/hooks";
 import { useAuth } from "../store/auth";
 import { InfoButton } from "./InfoButton";
 import { StatusBadge } from "./StatusBadge";
+import { formatBytes } from "../lib/format";
 import type { CapacityForecast, CapacityView } from "../api/types";
 
 const SRC = { cadvisor: "cAdvisor", agent: "agent Docker", none: "" } as const;
@@ -69,7 +70,7 @@ export function CapacityPanel() {
           <div className="row-list">
             {data.disks.map((d) => (
               <div className="row" key={`${d.hostId}:${d.mountpoint}`} data-testid="capacity-disk">
-                <span className="row__primary">{d.hostName} · <span className="mono">{d.mountpoint}</span>{d.layer && d.layer.kind !== "unknown" && <span className="text-tertiary" style={{ fontSize: 12.5 }} data-testid="capacity-layer" title={`Système de fichiers ${d.layer.fstype || "?"} sur ${d.layer.device || "support inconnu"}${d.alsoMountedAt?.length ? ` — aussi monté sur ${d.alsoMountedAt.join(", ")}` : ""}`}> · {d.layer.label.toLowerCase()}</span>}{d.freshness === "historical" && <span className="text-tertiary" style={{ fontSize: 12.5 }}> · {d.voluntaryStop ? "arrêt volontaire" : "mesure ancienne"}, dernière valeur le {d.lastSampleAt ? new Date(d.lastSampleAt).toLocaleDateString("fr-FR") : "date inconnue"}</span>}</span>
+                <span className="row__primary">{d.hostName} · <span className="mono">{d.mountpoint}</span>{d.sizeBytes ? <span className="text-tertiary" style={{ fontSize: 12.5 }} data-testid="capacity-bytes" title={d.source ?? undefined}> · {formatBytes(d.usedBytes ?? undefined)} utilisés sur {formatBytes(d.sizeBytes)}{d.availBytes != null ? ", " + formatBytes(d.availBytes) + " libres" : ""}</span> : null}{d.layer && d.layer.kind !== "unknown" && <span className="text-tertiary" style={{ fontSize: 12.5 }} data-testid="capacity-layer" title={`Système de fichiers ${d.layer.fstype || "?"} sur ${d.layer.device || "support inconnu"}${d.alsoMountedAt?.length ? ` — aussi monté sur ${d.alsoMountedAt.join(", ")}` : ""}`}> · {d.layer.label.toLowerCase()}</span>}{d.freshness === "historical" && <span className="text-tertiary" style={{ fontSize: 12.5 }}> · {d.voluntaryStop ? "arrêt volontaire" : "mesure ancienne"}, dernière valeur le {d.lastSampleAt ? new Date(d.lastSampleAt).toLocaleDateString("fr-FR") : "date inconnue"}</span>}</span>
                 <span className="mono" style={{ width: 70 }}>{d.usedPercent === null ? "—" : `${d.usedPercent} %`}</span>
                 <span style={{ flex: 1, minWidth: 220 }}><Forecast f={d.forecast} /></span>
                 {d.trend && <span className="mono text-tertiary" title="Moyenne des 7 derniers jours contre les 7 jours précédents">{d.trend.delta > 0 ? "+" : ""}{d.trend.delta} pt/7 j</span>}

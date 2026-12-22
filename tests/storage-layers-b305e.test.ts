@@ -20,3 +20,25 @@ describe('storage layers', () => {
     const root = r.find((x) => x.series.metric.device === '/dev/sda1')!; expect(root.series.metric.mountpoint).toBe('/'); expect(root.alsoMountedAt).toEqual(['/var/lib/docker/volumes/x/_data']);
   });
 });
+
+import { mergeSameFs, isTechnicalMount, fsDisplayName } from '../backend/src/engines/storageLayers.js';
+describe('V4: same file system under two device labels, technical mounts', () => {
+  const e = (mountpoint: string, device: string, size: number | null, avail: number | null, fstype = 'ext4') => ({ mountpoint, layer: { fstype, device }, sizeBytes: size, availBytes: avail, alsoMountedAt: [] as string[] });
+  it('identical type, size and free space = one file system: shortest mount point speaks, the other is listed', () => {
+    const r = mergeSameFs([e('/etc/hosts', '/dev/mmcblk0p7', 1e10, 1.26e9), e('/tmp', '/dev/zram2', 1e10, 1.26e9)]);
+    expect(r).toHaveLength(1); expect(r[0].mountpoint).toBe('/tmp'); expect(r[0].alsoMountedAt).toEqual(['/etc/hosts']);
+  });
+  it('different sizes stay two disks (a real saturation is never hidden), and unknown sizes are never merged', () => {
+    expect(mergeSameFs([e('/etc/hosts', 'a', 1e10, 1.2e9), e('/tmp', 'b', 2e9, 2.6e8)])).toHaveLength(2);
+    expect(mergeSameFs([e('/a', 'a', null, null), e('/b', 'b', null, null)])).toHaveLength(2);
+  });
+  it('a technical bind mount never represents the disk when a real mount point carries the same file system', () => {
+    const r = mergeSameFs([e('/etc/hosts', 'd', 5e9, 1e9), e('/data', 'd2', 5e9, 1e9)]);
+    expect(r).toHaveLength(1); expect(r[0].mountpoint).toBe('/data');
+  });
+  it('technical mounts are named after their partition', () => {
+    expect(isTechnicalMount('/etc/hosts')).toBe(true); expect(isTechnicalMount('/tmp')).toBe(false); expect(isTechnicalMount('/')).toBe(false);
+    expect(fsDisplayName('/etc/hosts', { device: '/dev/mmcblk0p7' })).toBe('partition système /dev/mmcblk0p7');
+    expect(fsDisplayName('/data', { device: 'x' })).toBe('/data');
+  });
+});

@@ -25,3 +25,26 @@ export function dedupeByDevice<T extends { metric: Record<string, string> }>(ser
   const out = [...groups.values()].map((g) => { const sorted = [...g].sort((a, b) => (a.metric.mountpoint ?? "").length - (b.metric.mountpoint ?? "").length || (a.metric.mountpoint ?? "").localeCompare(b.metric.mountpoint ?? "")); return { series: sorted[0], alsoMountedAt: sorted.slice(1).map((x) => x.metric.mountpoint ?? "?") }; });
   return [...out, ...alone.map((s) => ({ series: s, alsoMountedAt: [] as string[] }))];
 }
+
+/** Files Docker / the init system bind-mount from the host disk into a container (node_exporter then reports each one as a "disk"). They are the SAME disk as the
+ *  one that holds them: an alert must name the disk, not "/etc/hosts". */
+const TECHNICAL_MOUNT = /^\/(etc\/(hosts|hostname|resolv\.conf|sysctl\.d|modprobe\.d|modules-load\.d)|var\/lib\/(docker|containers)\/.*|run\/.*|snap\/.*)$/;
+export const isTechnicalMount = (mountpoint: string) => TECHNICAL_MOUNT.test(mountpoint);
+/** What to call a measured file system for a human: the mount point, except for technical bind mounts where the device (or "partition système") is the honest name. */
+export const fsDisplayName = (mountpoint: string, layer: { device: string }) => (isTechnicalMount(mountpoint) ? (layer.device ? `partition système ${layer.device}` : "partition système") : mountpoint);
+
+/** The same file system reached through different device labels (a bind mount seen as another block device, an overlay over the root disk) reports
+ *  EXACTLY the same size and free space: a distinct disk practically never does. Merge those, keep the shortest mount point, list the others. Needs both figures. */
+export interface FsEntry { mountpoint: string; layer: { fstype: string }; sizeBytes: number | null; availBytes: number | null; alsoMountedAt: string[] }
+export function mergeSameFs<T extends FsEntry>(entries: T[]): T[] {
+  const out: T[] = []; const by = new Map<string, T>();
+  for (const e of entries) {
+    if (e.sizeBytes === null || e.availBytes === null || e.sizeBytes <= 0) { out.push(e); continue; }
+    const key = `${e.layer.fstype}|${e.sizeBytes}|${e.availBytes}`; const have = by.get(key);
+    if (!have) { by.set(key, e); out.push(e); continue; }
+    const [keep, drop] = (e.mountpoint.length < have.mountpoint.length || (isTechnicalMount(have.mountpoint) && !isTechnicalMount(e.mountpoint))) ? [e, have] : [have, e];
+    keep.alsoMountedAt = [...new Set([...keep.alsoMountedAt, drop.mountpoint, ...drop.alsoMountedAt])].filter((m) => m !== keep.mountpoint);
+    if (keep !== have) { out[out.indexOf(have)] = keep; by.set(key, keep); }
+  }
+  return out;
+}
