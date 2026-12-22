@@ -23,3 +23,16 @@ describe("tally", () => {
     expect(containerResource({ state: "running", status: "online", health: "unhealthy" }).state).toBe("degraded");
   });
 });
+
+describe("tally V4: services without a live source are 'non suivis', not unknowns", () => {
+  it("9 operational + 2 never-associated services + 1 removed app still unknown: the denominator only holds what is measurable", () => {
+    const nc = { status: "unknown" as const, state: "not_configured" as const };
+    const v = tallyView(tally([on, on, on, nc, nc, { status: "unknown", state: "unknown" }]));
+    expect([v.value, v.of]).toEqual(["3", "4"]);
+    expect(v.sub).toBe("1 inconnue · 2 non suivis");
+  });
+  it("only untracked resources: no ratio, no failure tone", () => {
+    const v = tallyView(tally([{ status: "unknown", state: "not_configured" }]));
+    expect([v.value, v.of, v.tone, v.sub]).toEqual(["—", null, "muted", "1 non suivi"]);
+  });
+});

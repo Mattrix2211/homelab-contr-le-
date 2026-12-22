@@ -3,15 +3,17 @@
 import type { ResourceState, Status } from "../api/types";
 import { plural } from "./plural";
 
-export interface Tally { total: number; expected: number; operational: number; deliberate: number; down: number; degraded: number; stale: number; unavailable: number; unknown: number }
+export interface Tally { total: number; expected: number; operational: number; deliberate: number; untracked: number; down: number; degraded: number; stale: number; unavailable: number; unknown: number }
 type R = { status: Status; state?: ResourceState };
 export const stateOf = (r: R): ResourceState => r.state ?? (r.status === "online" ? "operational" : r.status === "offline" ? "down" : r.status === "unknown" ? "unknown" : "degraded");
 
 export function tally(rs: R[]): Tally {
-  const t: Tally = { total: rs.length, expected: 0, operational: 0, deliberate: 0, down: 0, degraded: 0, stale: 0, unavailable: 0, unknown: 0 };
+  const t: Tally = { total: rs.length, expected: 0, operational: 0, deliberate: 0, untracked: 0, down: 0, degraded: 0, stale: 0, unavailable: 0, unknown: 0 };
   for (const r of rs) {
     const s = stateOf(r);
     if (s === "stopped" || s === "maintenance") { t.deliberate++; continue; }
+    // no live source was ever associated: nothing is measured, so nothing can be "lost" — apart from the denominator, listed as "non suivi(s)", never as a failure or an unknown
+    if (s === "not_configured") { t.untracked++; continue; }
     t.expected++;
     if (s === "operational") t.operational++; else if (s === "down") t.down++; else if (s === "degraded") t.degraded++;
     else if (s === "stale") t.stale++; else if (s === "unavailable") t.unavailable++; else t.unknown++;
@@ -30,6 +32,7 @@ export function tallyView(t: Tally, deliberateLabel: [string, string] = ["arrêt
   if (t.unavailable) bits.push(plural(t.unavailable, "mesure indisponible", "mesures indisponibles"));
   if (t.unknown) bits.push(`${t.unknown} inconnue${t.unknown > 1 ? "s" : ""}`);
   if (t.deliberate) bits.push(plural(t.deliberate, deliberateLabel[0], deliberateLabel[1]));
+  if (t.untracked) bits.push(plural(t.untracked, "non suivi", "non suivis"));
   const sub = bits.join(" · ");
   if (t.total === 0) return { value: "—", of: null, tone: "muted", sub: "" };
   if (t.expected === 0) return { value: "—", of: null, tone: "muted", sub: sub || "tout est arrêté volontairement" };
