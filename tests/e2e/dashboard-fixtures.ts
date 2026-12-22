@@ -68,3 +68,29 @@ export async function mockApi(ctx: BrowserContext | Page, s: State): Promise<voi
   });
   await ctx.routeWebSocket('**/*', (socket) => socket.close());
 }
+
+// shared Cockpit fixtures (also used by overlays-v4.spec.ts)
+export const cfg = (items: [string, string, number][], extra: Partial<Config['items'][number]> = {}): Config => {
+  let x = 0, y = 0;
+  const desktop = items.map(([id, , w]) => { if (x + w > 12) { x = 0; y += 6; } const c = { i: id, x, y, w, h: 'auto' as const, hidden: false }; x += w; return c; });
+  return { schema: 1, items: items.map(([id, type]) => ({ id, type, format: 'standard', settings: {}, ...extra })), layouts: { desktop, mobile: items.map(([id], order) => ({ i: id, order, hidden: false })) } };
+};
+export const lab = (): State => {
+  const s = newState();
+  s.hosts = [
+    { id: 'pve', name: 'Proxmox', role: 'Hyperviseur', ip: '192.0.2.10', kind: 'standalone', status: 'online', state: 'operational', cpuPercent: 31, ramPercent: 62, tempC: 48, uptimeSeconds: 864000 },
+    { id: 'nas', name: 'NAS', role: 'Stockage', ip: '192.0.2.11', kind: 'standalone', status: 'degraded', state: 'degraded', cpuPercent: 12, ramPercent: 88, uptimeSeconds: 432000 },
+  ];
+  s.services = [{ id: 'ag', name: 'AdGuard', category: 'network', status: 'online', state: 'operational', critical: true, hostId: 'pve' }, { id: 'gr', name: 'Grafana', category: 'monitoring', status: 'offline', state: 'failed', critical: true, hostId: 'pve' }];
+  s.containers = [
+    { id: 'c1', name: 'adguard', image: 'adguard/adguardhome', status: 'online', state: 'running', cpuPercent: 1.2, ramMb: 120, ports: [], createdAt: '2026-01-01T00:00:00Z' },
+    { id: 'c2', name: 'grafana', image: 'grafana/grafana', status: 'offline', state: 'exited', ports: [], createdAt: '2026-01-01T00:00:00Z' },
+    { id: 'c3', name: 'frigate', image: 'frigate', status: 'online', state: 'running', cpuPercent: 40, ramMb: 900, ports: [], createdAt: '2026-01-01T00:00:00Z' },
+  ];
+  s.alerts = [{ id: 'a1', severity: 'critical', category: 'service', message: 'Grafana est arrêté', source: 'gr', created_at: new Date().toISOString() }];
+  s.events = [{ id: 'e1', severity: 'warning', category: 'service', message: 'Grafana est arrêté', source: 'gr', created_at: new Date().toISOString() }];
+  s.dashboards = [{ id: 'k1', target: 'homelab', name: 'Cockpit', isDefault: true, version: 1, position: 0,
+    config: cfg([['status', 'cockpit-status', 12], ['alerts', 'alerts', 6], ['activity', 'cockpit-activity', 6], ['machines', 'cockpit-machines', 12], ['containers', 'cockpit-containers', 6], ['services', 'cockpit-services', 6], ['resources', 'cockpit-resources', 12]]) }];
+  return s;
+};
+

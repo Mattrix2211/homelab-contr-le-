@@ -557,7 +557,9 @@ button {
   backdrop-filter: blur(2px);
   z-index: 100;
   display: flex;
+  overscroll-behavior: contain;
 }
+.overlay:focus { outline: none; }
 
 .modal {
   margin: auto;
@@ -586,16 +588,24 @@ button {
   gap: var(--space-3);
 }
 
+/* anchored to the right edge of the WINDOW (the layer lives in <body>, see ModalLayer): visible height, header and close
+   button always reachable, only the body scrolls */
 .drawer {
   margin-left: auto;
   height: 100vh;
+  height: 100dvh;
   width: min(400px, 92vw);
   background: var(--color-surface);
   border-left: 1px solid var(--color-border);
-  padding: var(--space-5);
-  overflow-y: auto;
+  padding: var(--space-5) var(--space-5) 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   animation: slide-in var(--transition-base);
 }
+.drawer:focus { outline: none; }
+.drawer__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); }
+@media (max-width: 640px) { .drawer { width: 100vw; border-left: 0; } }
 @keyframes slide-in {
   from { transform: translateX(24px); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }

@@ -1,5 +1,6 @@
 import { InfoButton } from "../../components/InfoButton";
 import { useState } from "react";
+import { ModalLayer } from "../../components/ModalLayer";
 import { useFoodMutations, useFoodStock, useFoodSuggestions, useFoodUnmapped, type FoodRecipe } from "../../api/hooks";
 import { EmptyState, ErrorState, Skeleton } from "../../components/EmptyState";
 import { useToast } from "../../store/toast";
@@ -67,8 +68,8 @@ export function Recipes({ h, canWrite }: { h: string; canWrite: boolean }) {
       )}
 
       {open && (
-        <div className="overlay" onClick={() => setOpen(null)}>
-          <div role="dialog" aria-modal="true" aria-label={open.name} className="modal" style={{ maxWidth: 520, width: "94vw" }} onClick={(e) => e.stopPropagation()}>
+        <ModalLayer onClose={() => setOpen(null)}>
+          <div role="dialog" aria-modal="true" aria-label={open.name} className="modal" style={{ maxWidth: 520, width: "94vw" }}>
             <div className="modal__title">{open.name}</div>
             <div className="modal__body">
               <Coverage r={open} />
@@ -84,7 +85,7 @@ export function Recipes({ h, canWrite }: { h: string; canWrite: boolean }) {
             </div>
             <div className="modal__actions"><button className="btn btn--ghost" onClick={() => setOpen(null)}>Fermer</button></div>
           </div>
-        </div>
+        </ModalLayer>
       )}
     </>
   );

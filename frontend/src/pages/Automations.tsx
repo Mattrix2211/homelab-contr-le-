@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { useHouseholds } from "../api/hooks";
 import { useFlowCatalog, useFlowMutations, useFlows, type ActionDef, type Flow, type ParamDef, type TriggerDef } from "../api/flows";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { ModalLayer } from "../components/ModalLayer";
 import { EmptyState } from "../components/EmptyState";
 import { useToast } from "../store/toast";
 
@@ -44,8 +45,8 @@ function Builder({ onClose }: { onClose: () => void }) {
   const defaults = (defs: ParamDef[], v: Record<string, string | number>) => Object.fromEntries(defs.map((p) => [p.key, v[p.key] ?? p.default ?? ""]));
 
   return (
-    <div className="overlay" onClick={onClose}>
-      <form className="modal" role="dialog" aria-modal="true" aria-label="Nouvelle automatisation" style={{ maxWidth: 560, width: "94vw", maxHeight: "90vh", overflow: "auto" }} onClick={(e) => e.stopPropagation()}
+    <ModalLayer onClose={onClose}>
+      <form className="modal" role="dialog" aria-modal="true" aria-label="Nouvelle automatisation" style={{ maxWidth: 560, width: "94vw", maxHeight: "90vh", overflow: "auto" }}
         onSubmit={(e) => {
           e.preventDefault();
           if (!space || !trigger || !action) return;
@@ -83,7 +84,7 @@ function Builder({ onClose }: { onClose: () => void }) {
           <button type="submit" className="btn btn--primary" disabled={!trigger || !action || m.create.isPending}>Créer</button>
         </div>
       </form>
-    </div>
+    </ModalLayer>
   );
 }
 

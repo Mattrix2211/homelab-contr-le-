@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSearch } from "../api/hooks";
-import { useEscapeKey } from "../lib/useEscapeKey";
+import { ModalLayer } from "./ModalLayer";
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
@@ -13,8 +13,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     inputRef.current?.focus();
   }, []);
 
-  useEscapeKey(onClose);
-
   function go(path: string) {
     navigate(path);
     onClose();
@@ -24,10 +22,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     data && (data.pages.length + data.hosts.length + data.services.length + data.containers.length > 0);
 
   return (
-    <div className="overlay" onClick={onClose} style={{ alignItems: "flex-start" }}>
-      <div className="palette" onClick={(e) => e.stopPropagation()}>
+    <ModalLayer onClose={onClose} style={{ alignItems: "flex-start" }}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Recherche">
         <input
           ref={inputRef}
+          data-autofocus
           className="palette__input"
           placeholder="Rechercher machines, services, conteneurs, pages…"
           value={query}
@@ -86,6 +85,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </div>
-    </div>
+    </ModalLayer>
   );
 }
