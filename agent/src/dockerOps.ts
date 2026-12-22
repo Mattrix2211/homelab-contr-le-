@@ -1,5 +1,6 @@
 import Dockerode from "dockerode";
 import type { Action, Ops, Resolved } from "./server.js";
+import { startedAtOf, uptimeSecondsSince } from "./uptime.js";
 
 function mapState(state: string, health?: string): string {
   if (health === "unhealthy") return "degraded";
@@ -31,6 +32,16 @@ export function createDockerOps(socketPath: string): Ops {
           } catch {
             /* stats unavailable right now */
           }
+          // the list payload has no StartedAt: one inspect per container gives the current run start and the restart count
+          let startedAt: string | null = null;
+          let restartCount: number | undefined;
+          try {
+            const info: any = await docker.getContainer(c.Id).inspect();
+            startedAt = startedAtOf(info.State);
+            restartCount = typeof info.RestartCount === "number" ? info.RestartCount : undefined;
+          } catch {
+            /* inspect unavailable right now: uptime stays unknown rather than derived from Created */
+          }
           const status = (c as any).Status as string | undefined;
           const health = status?.includes("(healthy)") ? "healthy" : status?.includes("(unhealthy)") ? "unhealthy" : undefined;
           return {
@@ -40,7 +51,9 @@ export function createDockerOps(socketPath: string): Ops {
             status: mapState(c.State, health),
             state: c.State,
             health,
-            uptimeSeconds: c.State === "running" ? Math.max(0, Math.floor(Date.now() / 1000 - c.Created)) : undefined,
+            uptimeSeconds: c.State === "running" ? uptimeSecondsSince(startedAt, Date.now()) : undefined,
+            startedAt: c.State === "running" ? (startedAt ?? undefined) : undefined,
+            restartCount,
             cpuPercent,
             ramMb,
             ramLimitMb,

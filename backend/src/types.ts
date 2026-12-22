@@ -82,11 +82,16 @@ export interface ContainerInfo {
   status: Status;
   state: string;
   health?: string;
+  /** seconds since the CURRENT run began (Docker State.StartedAt) — never derived from createdAt; undefined = unknown */
   uptimeSeconds?: number;
+  /** when the current run began (Docker State.StartedAt) */
+  startedAt?: string;
+  restartCount?: number;
   cpuPercent?: number;
   ramMb?: number;
   ramLimitMb?: number;
   ports: string[];
+  /** when the container was created (a recreation resets it; a restart does not) */
   createdAt: string;
   /** Docker Compose project (label com.docker.compose.project) when the agent reports it */
   stack?: string;

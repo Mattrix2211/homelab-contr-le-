@@ -43,7 +43,10 @@ export interface ContainerInfo {
   status: Status;
   state: string;
   health?: string;
+  /** seconds since the CURRENT run began (Docker State.StartedAt); undefined = unknown, never derived from createdAt */
   uptimeSeconds?: number;
+  startedAt?: string;
+  restartCount?: number;
   cpuPercent?: number;
   ramMb?: number;
   ramLimitMb?: number;

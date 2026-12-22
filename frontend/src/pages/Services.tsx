@@ -168,6 +168,18 @@ export function Services() {
               <span className="metric-row__label">Actif depuis</span>
               <span className="metric-row__value">{formatUptime(open.uptimeSeconds)}</span>
             </div>
+            <div className="metric-row" style={{ padding: "6px 0", borderBottom: "1px solid var(--color-border)" }}>
+              <span className="metric-row__label">Dernier démarrage</span>
+              <span className="metric-row__value">{open.startedAt ? formatRelativeTime(open.startedAt) : "—"}</span>
+            </div>
+            <div className="metric-row" style={{ padding: "6px 0", borderBottom: "1px solid var(--color-border)" }}>
+              <span className="metric-row__label">Créé</span>
+              <span className="metric-row__value">{formatRelativeTime(open.createdAt)}</span>
+            </div>
+            <div className="metric-row" style={{ padding: "6px 0", borderBottom: "1px solid var(--color-border)" }}>
+              <span className="metric-row__label">Redémarrages</span>
+              <span className="metric-row__value">{open.restartCount ?? "—"}</span>
+            </div>
             <div className="metric-row" style={{ padding: "6px 0" }}>
               <span className="metric-row__label">Ports</span>
               <span className="metric-row__value">{open.ports.join(", ") || "—"}</span>
