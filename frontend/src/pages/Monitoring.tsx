@@ -126,7 +126,9 @@ export function Monitoring() {
   const [picked, setPicked] = useState<string[] | null>(null);
   // an explicit choice always wins; otherwise the first machine that is really being measured — a voluntarily stopped or unreachable one would open on an empty chart
   const measurable = (h: (typeof hosts)[number]) => h.state === undefined ? h.status !== "offline" && h.status !== "unknown" : h.state === "operational" || h.state === "degraded" || h.state === "stale";
-  const selectedIds = picked ?? [hosts.find(measurable)?.id ?? hosts[0]?.id ?? ""].filter(Boolean);
+  // "degraded" is not enough: a machine whose Prometheus target is down is degraded AND returns no figure — a chart opened on it would be empty. First choice: a machine that reports a live measure.
+  const hasMeasure = (h: (typeof hosts)[number]) => h.cpuPercent !== undefined || h.ramPercent !== undefined;
+  const selectedIds = picked ?? [(hosts.find((h) => measurable(h) && hasMeasure(h)) ?? hosts.find(measurable))?.id ?? hosts[0]?.id ?? ""].filter(Boolean);
   const toggleHost = (id: string) => setPicked((cur) => { const base = cur ?? selectedIds; return base.includes(id) ? (base.length > 1 ? base.filter((x) => x !== id) : base) : base.length >= 4 ? base : [...base, id]; });
   const [metricId, setMetricId] = useState<string>("cpu");
   const [period, setPeriod] = useState(PERIODS[1]);
