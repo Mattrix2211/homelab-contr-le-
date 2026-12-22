@@ -47,3 +47,39 @@ Chaque ligne : cocher **Conforme / Écart** et noter la capture éventuelle.
 ## 5. Critères de décision
 - **Go** : points 1–11 conformes.
 - **Retour arrière** : échec du diagnostic, ressource inaccessible à un compte qui doit la voir, ou fuite vers un compte qui ne doit pas la voir (à signaler aussitôt).
+
+---
+
+## V4 — mise à jour adaptée à l'installation de référence (ajout du 22/12/2026)
+> Statut : **préparée, jamais exécutée.** Aucune migration nouvelle dans la V4 (la dernière reste `036_node_merges.sql`) : la base n'est pas modifiée, le retour arrière ne perd donc aucune donnée.
+> Révision cible : indiquée dans `00_LIRE_EN_PREMIER.md` (commit dont les trois workflows sont verts). Ne jamais mettre à jour sur « la dernière version de la branche ».
+
+Installation de référence : répertoire `/opt/master-dashboard`, fichier `.env.beta`, projet Docker `md-beta`, LXC Docker 100 (192.168.1.24).
+
+```bash
+cd /opt/master-dashboard
+git fetch origin
+git status --short                                          # attendu : rien (aucune modification locale)
+git rev-parse HEAD                                          # noter la révision actuelle (retour arrière manuel)
+scripts/preflight.sh --env-file .env.beta                   # lecture seule : Docker, disque, mémoire, secrets
+scripts/update.sh --env-file .env.beta --rev <REVISION> --auto-rollback
+```
+`update.sh` : santé initiale → **sauvegarde chiffrée copiée et re-vérifiée** → passage à la révision exacte → build → santé + smoke → retour arrière automatique en cas d'échec.
+Copier **avant** la phrase de passe de sauvegarde (`secrets/backup-passphrase.md-beta`) hors du LXC.
+
+### Vérifications spécifiques V4 (en plus des points 1–13 ci-dessus)
+14. **Durées de fonctionnement** : Prometheus ≈ 1 j (dernier démarrage) et non 255 j ; Frigate et NPM idem. Panneau d'un conteneur (*Services*) : « Dernier démarrage », « Créé », « Redémarrages ». Attention : un conteneur créé il y a longtemps mais redémarré hier doit afficher « hier ».
+15. **Panneau latéral du Cockpit** : cliquer sur la carte M83 *après avoir fait défiler la page* — le panneau est ancré au bord droit, en-tête et ✕ visibles, fond assombri sur toute la fenêtre, rien ne passe devant ; Échap ferme, la page retrouve sa position.
+16. **Cockpit** : « Services » ne compte plus Matterbridge, Mosquitto, Zigbee2MQTT, TrueNAS (aucune source associée) comme « inconnus » : ils apparaissent « non suivis ». Glances et Homarr restent « conteneur introuvable » tant qu'ils ne sont pas archivés (action de votre part : *Infrastructure*).
+17. **Alertes disque du Raspberry Pi** : plus de « /etc/hosts » : le message nomme la partition ; la page *Supervision › Capacité* indique pour chaque système de fichiers total / utilisé / libre et « source : node_exporter ». Si deux systèmes de fichiers ont la même taille et le même espace libre, ils sont fusionnés ; sinon ils restent deux disques (une vraie saturation n'est jamais masquée).
+18. **Frigate** : n'apparaît plus « absent temporairement » (son conteneur `frigate-old-old` correspond au service « frigate »).
+19. **Inventaire** : *Infrastructure › propositions* : chaque ligne explique pourquoi, à quoi elle ressemble, l'action recommandée. Le LXC « Docker » est rattaché au M83. **Ne rien valider avant d'avoir lu** ; « Valider les propositions certaines » affiche un récapitulatif avant d'agir.
+20. **Disponibilité** (*Incidents*, fiche d'une ressource) : Glances, Homarr affichent « mesurée sur N j » au lieu de 99,99 % sur 30 j.
+21. **Supervision** : s'ouvre sur une machine qui remonte une mesure (pas le M710q).
+22. **Recréation d'un conteneur** (à ne faire qu'avec votre accord, sur un service non critique) : après un `docker rename x x-old` + nouvel `x`, `x-old` apparaît « Ancienne instance, remplacée par x » et ne fait pas passer les compteurs à 15/16.
+
+### Raccorder le second Uptime Kuma (192.168.1.152:3001) après la mise à jour
+*Administration › Intégrations › Uptime Kuma (2ᵉ instance)* : nom « Uptime Kuma HAOS », URL `http://192.168.1.152:3001`, point de vue **indépendant**, identifiants en écriture seule ; bouton *Tester* (lecture seule). Squale ne doit jamais fusionner les sondes des deux instances ; un désaccord est affiché. La sonde « HAOS » de la 1ʳᵉ instance reste une simple sonde de disponibilité.
+
+### Déclarer le M710q volontairement éteint (à faire par vous, pas fait par Squale)
+*Infrastructure › M710q › Arrêt volontaire* (interrupteur) — il disparaît des pannes, de la disponibilité (durée retirée du dénominateur) et des alertes ; une reprise inattendue est signalée. Pour une maintenance temporaire : *Planifier une maintenance* (motif obligatoire).
