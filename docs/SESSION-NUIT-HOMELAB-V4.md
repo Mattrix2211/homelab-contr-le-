@@ -1,44 +1,42 @@
-# Session de nuit Homelab V4 — journal de reprise
+# Session de nuit Homelab V4 — journal
 
-Branche `develop/master-dashboard`. Base : `7494959` (dernier code déployé : `3467598`).
-Aucune action sur l'infrastructure réelle. Chaque ligne distingue : **Implémenté / Testé localement / Qualifié en CI / Vérifié visuellement / Déployé / Validé en réel**. Rien n'est « Déployé » ni « Validé en réel » tant que l'utilisateur n'a pas mis à jour son serveur.
-
-## Reprise
-1. Relire ce fichier, `docs/DECISIONS-EN-ATTENTE.md`, `git log --oneline -10`.
-2. Reprendre à « Prochaine action ».
+Branche `develop/master-dashboard`. Base : `7494959` (code installé par l'utilisateur : `3467598`).
+Aucune action sur l'infrastructure réelle (lecture seule via GET et l'interface). Légende : **Dév** = implémenté · **Local** = testé localement · **CI** = qualifié en CI (Linux) · **Visuel** = vérifié sur capture · **Déployé** / **Réel** = jamais, pour la V4.
 
 ## Tâches
-| # | Sujet | État |
-|---|---|---|
-| 1 | Complément prioritaire : panneau latéral du Cockpit (empilement, `transform` de la grille) | Implémenté, testé localement (150 tests Playwright : 130 verts, 20 ignorés déjà avant) |
-| 2 | Durées de fonctionnement : `State.StartedAt` et non `Created` | à faire |
-| 3 | Recréation de conteneurs / `-old` / faux « hors ligne » transitoires | à faire |
-| 4 | Cockpit : six services inconnus, dénominateurs, service supprimé | à faire |
-| 5 | Alertes disque : montages techniques (`/etc/hosts`, `/tmp`) | à faire |
-| 6 | Arrêts volontaires déclarables dans l'interface | à faire |
-| 7 | Inventaire / propositions groupées | à faire |
-| 8 | Topologie (priorité) | à faire |
-| 9 | Kuma multi-instances, disponibilité sur période réellement observée | à faire |
-| 10 | Supervision : machine par défaut mesurée | à faire |
-| 11 | Revue UX grands écrans | à faire |
-| 12 | Qualification, recette visuelle, livraison V4 | à faire |
+| # | Sujet | Dév | Local | CI | Visuel | Réel |
+|---|---|---|---|---|---|---|
+| 1 | Panneau latéral du Cockpit (cause : `transform` de react-grid-layout) ; `ModalLayer` pour les 5 calques `.overlay` | oui | 9 tests e2e + suite complète 130 verts | oui | avant/après (3 scènes) | non |
+| 2 | Durées de fonctionnement depuis `State.StartedAt` (inconnue si non mesurable, jamais `Created`) | oui | 4 tests | oui | — | non |
+| 3 | Recréation / `-old` : prédécesseur déduit des faits moteur (étiquettes compose, image, ordre de création), jamais du suffixe seul ; « Ancienne instance, remplacée par X » | oui | 10 tests | oui | — | non |
+| 4 | Cockpit : « non suivi » hors dénominateur ; `replacedBy` hors compteurs | oui | tally 7 | oui | — | non |
+| 5 | Disques : total / utilisé / libre / système de fichiers / source ; montages techniques nommés par partition ; fusion uniquement si type+taille+libre identiques | oui | 25 | oui | — | non |
+| 6 | Arrêts volontaires : machine, service, maintenance déjà déclarables ; ressource retirée = archivage. **Service périodique : non fait** (voir décisions) | partiel | — | — | — | non |
+| 7 | Propositions : pourquoi / ressemble à / action / certitude, groupées par hôte, validation et archivage par lot avec récapitulatif | oui | 6 + e2e | oui | — | non |
+| 8 | Frigate : présence par la même règle que la supervision ; LXC découvert avant son hôte : parent rempli après coup | oui | 3 | oui | — | non |
+| 9 | Topologie : ≥ 5 ressources sans enfant sous un même parent = bloc en grille (2–4 colonnes) | oui | 1 + 17 e2e | en cours | non (voir « Reste ») | non |
+| 10 | Disponibilité sur la période réellement observée (premier vu → dernier vu) ; horodatages SQLite lus en UTC | oui | 5 | oui | — | non |
+| 11 | Supervision s'ouvre sur une machine qui remonte une mesure | oui | e2e | oui | — | non |
+| 12 | Libellés : « 1 service dépendant touché / 4 services touchés », ancienneté « il y a 5 h 12 » au lieu de secondes | oui | 1 | en cours | — | non |
+| 13 | Recette visuelle : scénario « panneau Cockpit » (géométrie réelle, 4 contextes) | oui | — | tag `[recette-b305e]` sur `745e21b` | voir livraison | non |
 
-## Audit de l'installation réelle (Chrome)
-Non commencé à ce stade : état initial à consigner avant toute correction (lecture seule).
+## Audit de l'installation réelle (lecture seule, 22/12 au soir)
+- Cockpit : Prometheus « actif 255 j » et Frigate « 43 j » = date de **création** (bug 2). Services 9/15, six inconnus : Glances et Homarr (conteneur introuvable : retirés), Matterbridge, Mosquitto, Zigbee2MQTT (aucune source associée), TrueNAS (intégration non configurée).
+- `/api/capacity` Raspberry Pi : `/etc/hosts` = `/dev/mmcblk0p7` (ext4), `/tmp` = `/dev/zram2` (ext4), tous deux 87,4 % : de vrais systèmes de fichiers, pas un faux positif ; seul le nom du point de montage était trompeur.
+- `/api/infra` : 48 nœuds ; LXC « Docker » et piles seulement **proposés**, services acceptés rattachés directement au M83 ; Frigate, Glances, Homarr « temporairement absents » (Frigate à tort : `frigate-old-old` est le Frigate actif).
+- Uptime Kuma : une seule instance lisible (8 up / 1 down) ; la seconde n'est pas raccordée. Disponibilité 30 j : Glances 99,99 %, Homarr 99,99 % alors que connus depuis ~2 jours.
+- Détail et classement A–F / P0–P3 : livraison `01_AUDIT_REEL.md`, `02_ANOMALIES_ET_CAUSES.md`.
 
-## Décisions
-- Calque modal unique `components/ModalLayer.tsx` plutôt qu'une bibliothèque (Radix/React Aria) : `InfoButton` utilise déjà `<dialog>` natif ; le besoin se limite à portail + focus + inert + défilement, ~90 lignes, sans dépendance.
+## Décisions techniques
+- Calque modal unique `components/ModalLayer.tsx` (portail + focus + inert + défilement verrouillé) plutôt qu'une bibliothèque : `InfoButton` utilise déjà `<dialog>` natif. Monté dans le `<dialog>` modal ouvert s'il y en a un (sinon la confirmation passait derrière).
+- Une seule règle de correspondance conteneur ↔ ressource (`containerMatches`), partagée par supervision et découverte.
+- Les recommandations d'inventaire sont **calculées, jamais appliquées**.
+- Aucune migration nouvelle (dernière : 036).
 
-## Anomalies / causes
-- **Panneau Cockpit** (D/B, P1) : `react-grid-layout` positionne chaque carte avec `transform` ; un `position: fixed` dans un ancêtre transformé se règle sur cet ancêtre. Le panneau (`ResourceDrawer`) était rendu dans la carte. Même défaut potentiel pour `ConfirmModal`, palette, modales Automations / Recettes (tous migrés). Les `<dialog>` natifs (`InfoButton`, gestionnaire de tableaux) n'étaient pas concernés (couche supérieure du navigateur).
-- Régression évitée en cours de route : une confirmation ouverte depuis un `<dialog>` natif passait derrière lui ; le calque se monte donc dans le `<dialog>` modal ouvert, sinon dans `<body>`.
-
-## Résultats de tests
-- `tests/e2e/overlays-v4.spec.ts` : 9 tests (bureau/tablette/téléphone × sombre/clair, défilement, empilement réel par `elementFromPoint`, page inerte, focus, Échap, clic extérieur, restauration du défilement, palette). Ils échouent sur l'ancien code (vérifié) et passent sur le nouveau.
-- Suite Playwright complète : 130 passés, 20 ignorés, 0 échec.
-
-## Commits / CI
-(à compléter)
-
-## Prochaine action
-Commit + push du correctif panneau ; puis tâche 2 (durées de fonctionnement).
+## Reste (non fait, honnêtement)
+- Topologie : pas de comparatif visuel de plusieurs dispositions, pas de recherche avec centrage ni de plein écran revus, pas de vue téléphone dédiée, pas de logos : seul le bloc en grille est livré.
+- Second Uptime Kuma : procédure écrite (`RECETTE-REELLE.md`), rien de raccordé (lecture seule).
+- Service périodique (arrêt récurrent déclaré) : demande un modèle de données (migration 037) : en attente de décision.
+- Revue UX multi-résolutions complète (7 tailles) : non faite ; seuls les 3 contextes du panneau et les e2e existants.
+- Autres calques (`NotificationCenter`, menus) : jugés non concernés par lecture du code, pas testés un par un.
+- Performances : aucune mesure dédiée.
