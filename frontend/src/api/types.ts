@@ -47,6 +47,8 @@ export interface ContainerInfo {
   uptimeSeconds?: number;
   startedAt?: string;
   restartCount?: number;
+  /** a stopped leftover taken over by a running container (set by the server): not a failure, not counted as expected */
+  replacedBy?: string;
   cpuPercent?: number;
   ramMb?: number;
   ramLimitMb?: number;

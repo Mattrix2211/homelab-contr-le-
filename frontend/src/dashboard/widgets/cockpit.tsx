@@ -9,7 +9,7 @@ import { ErrorState } from "../../components/EmptyState";
 import { ResourceDrawer, DrawerMetricRow } from "../../components/ResourceDrawer";
 import { formatMb, formatPercent, formatRatio, formatRelativeTime, formatUptime, averageMeasured } from "../../lib/format";
 import { overallHealth } from "../../lib/health";
-import { tally, tallyView, stateOf, containerResource, type Tally } from "../../lib/tally";
+import { tally, tallyView, stateOf, containerResource, currentContainers, type Tally } from "../../lib/tally";
 import { moreText } from "../../lib/plural";
 import { loadTone, useDisplaySettings } from "../../lib/displaySettings";
 import { useAuth } from "../../store/auth";
@@ -99,11 +99,11 @@ export function CockpitMachines(_p: WidgetProps) {
 export function CockpitContainers({ settings, format }: WidgetProps) {
   const { data, isLoading, isError, refetch } = useContainers();
   const all = data?.containers ?? [];
-  const list = (settings.onlyProblems ? all.filter((c) => c.state !== "running" || c.health === "unhealthy") : all)
+  const list = (settings.onlyProblems ? currentContainers(all).filter((c) => c.state !== "running" || c.health === "unhealthy") : all)
     .slice().sort((a, b) => Number(a.state === "running" && a.health !== "unhealthy") - Number(b.state === "running" && b.health !== "unhealthy") || a.name.localeCompare(b.name));
   const limit = num(settings.limit, format === "detail" ? 10 : 5);
   const shown = list.slice(0, limit);
-  const ct = tally(all.map(containerResource)), ctv = tallyView(ct);
+  const ct = tally(currentContainers(all).map(containerResource)), ctv = tallyView(ct);
   const noData = all.length === 0;   // nothing reported at all: Docker unavailable, or nothing authorised for this account — never a reassuring "all good"
   useReportEmpty(!isLoading && !isError && list.length === 0, noData ? "Aucun conteneur remonté" : settings.onlyProblems ? "Aucun conteneur en difficulté" : "Aucun conteneur remonté");
   if (isError) return <ErrorState title="Conteneurs indisponibles" onRetry={() => refetch()} />;
@@ -148,7 +148,7 @@ export function CockpitResources({ format }: WidgetProps) {
   const hosts = h?.hosts ?? [], services = s?.services ?? [], containers = c?.containers ?? [];
   useReportEmpty(!!h && !!c && hosts.length === 0 && containers.length === 0, "Aucune ressource remontée");
   const avgCpu = averageMeasured(hosts.map((x) => x.cpuPercent)), avgRam = averageMeasured(hosts.map((x) => x.ramPercent));
-  const containersT = tally(containers.map(containerResource)), servicesT = tally(services);
+  const containersT = tally(currentContainers(containers).map(containerResource)), servicesT = tally(services);
   const top = [...containers].filter((x) => x.ramMb !== undefined).sort((a, b) => (b.ramMb ?? 0) - (a.ramMb ?? 0)).slice(0, format === "compact" ? 0 : format === "detail" ? 6 : 4);
   const max = Math.max(1, ...top.map((x) => x.ramMb ?? 0));
   return (

@@ -11,6 +11,7 @@ import { getStatus as getHaStatus, homeAssistantAvailable, homeAssistantLastErro
 import { eventsRepo } from "../db/repo.js";
 import { incidentsTick } from "./incidents.js";
 import { containerGuards } from "./protection.js";
+import { predecessorsOf } from "./lifecycle.js";
 import type { ContainerInfo, HostStatus, ResourceTimestamps, ServiceStatus, Status } from "../types.js";
 
 export interface Snapshot {
@@ -24,9 +25,15 @@ let snapshot: Snapshot = { hosts: [], services: [], containers: [], generatedAt:
 let lastGoodContainers: ContainerInfo[] = [];
 let lastGoodContainersAt = 0;
 
-function findContainer(containers: ContainerInfo[], names: string[] | undefined): ContainerInfo | undefined {
+export function findContainer(containers: ContainerInfo[], names: string[] | undefined): ContainerInfo | undefined {
   if (!names) return undefined;
-  return containers.find((c) => names.some((n) => c.name.toLowerCase().includes(n.toLowerCase())));
+  const hit = (c: ContainerInfo) => names.some((n) => c.name.toLowerCase().includes(n.toLowerCase()));
+  // exact name first, then a running match, then the rest: "adguardhome-old" (stopped leftover) must never answer for the service "adguardhome"
+  const lower = names.map((n) => n.toLowerCase());
+  return containers.find((c) => lower.includes(c.name.toLowerCase()))
+    ?? containers.find((c) => hit(c) && c.state === "running")
+    ?? containers.find((c) => hit(c) && !c.replacedBy)
+    ?? containers.find(hit);
 }
 
 // For a host, its own management API (Proxmox node API, TrueNAS API, Home
@@ -425,10 +432,11 @@ export async function refreshSnapshot(): Promise<Snapshot> {
   reconcileAlerts(hosts, services);
 
   // Which containers may be interrupted is decided HERE, server-side, once per snapshot: the browser only displays it.
-  let guarded = containers;
+  const preds = predecessorsOf(containers);
+  let guarded = containers.map((c) => (preds.has(c.name) ? { ...c, replacedBy: preds.get(c.name) } : c));
   try {
     const g = containerGuards({ containers });
-    guarded = containers.map((c) => { const { guard: _drop, ...rest } = c; return g.has(c.name) ? { ...rest, guard: g.get(c.name)! } : rest; });
+    guarded = guarded.map((c) => { const { guard: _drop, ...rest } = c; return g.has(c.name) ? { ...rest, guard: g.get(c.name)! } : rest; });
   } catch { /* a guard failure must never break monitoring: the action path (runAction) still enforces */ }
 
   appliedSeq = mine;

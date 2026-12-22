@@ -28,3 +28,26 @@ export function duplicateGroups(nodes: DupInput[]): { reason: string; ids: strin
   }
   return [...groups.values()].filter((g) => g.ids.length > 1).map((g) => ({ ...g, ids: [...new Set(g.ids)] })).filter((g) => g.ids.length > 1);
 }
+
+/** A STOPPED container that a running one has taken over (docker rename + run, Compose recreation, image update): its old incarnation.
+ *  It is shown and kept, but it is not a failure and not an "expected to run" resource — otherwise every update flips the counters to 15/16
+ *  and raises a false alert until somebody removes the leftover. Identity comes from the engine’s own facts, NEVER from a name suffix alone:
+ *   1. same Compose project + service (stable labels), except between two numbered replicas (`-1` / `-2`), where a stopped replica IS a failure;
+ *   2. same image reference, created BEFORE the running one, whose name is the running name plus a rename suffix (`adguardhome` ← `adguardhome-old`).
+ *  A running "frigate-old-old" with no sibling is therefore untouched, and a stopped "frigate-old" is only a predecessor if "frigate" runs. */
+export interface PredInput { name: string; image: string; state: string; stack?: string; composeService?: string; createdAt: string }
+const RENAME_SUFFIX = /[-_.](old|bak|backup|prev|previous|ancien|\d{6,})$/i;
+const REPLICA = /-\d+$/;
+export function predecessorsOf<T extends PredInput>(cs: T[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const running = cs.filter((c) => c.state === "running");
+  for (const c of cs) {
+    if (c.state === "running" || c.state === "restarting" || c.state === "paused") continue;
+    const t = Date.parse(c.createdAt);
+    let by: T | undefined;
+    if (c.stack && c.composeService) by = running.find((r) => r.stack === c.stack && r.composeService === c.composeService && r.name !== c.name && !(REPLICA.test(c.name) && REPLICA.test(r.name)) && Date.parse(r.createdAt) > t);
+    if (!by && RENAME_SUFFIX.test(c.name)) { const base = c.name.replace(RENAME_SUFFIX, "").toLowerCase(); by = running.find((r) => r.name.toLowerCase() === base && r.image === c.image && Date.parse(r.createdAt) > t); }
+    if (by) out.set(c.name, by.name);
+  }
+  return out;
+}

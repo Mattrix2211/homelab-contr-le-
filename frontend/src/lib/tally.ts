@@ -38,6 +38,9 @@ export function tallyView(t: Tally, deliberateLabel: [string, string] = ["arrêt
   return { value: String(t.operational), of: String(t.expected), tone, sub };
 }
 
+/** Stopped leftovers that a running container took over (rename / recreation / update) are neither failures nor "expected to run": left out of every count, still listed. */
+export const currentContainers = <T extends { replacedBy?: string }>(cs: T[]): T[] => cs.filter((c) => !c.replacedBy);
+
 /** Docker containers carry a raw Docker state: a container the backend flags offline is a failure, one that merely exited is not counted as expected-running. */
 export function containerResource(c: { state: string; status: Status; health?: string }): R {
   if (c.state === "running") return { status: c.health === "unhealthy" ? "degraded" : "online", state: c.health === "unhealthy" ? "degraded" : "operational" };

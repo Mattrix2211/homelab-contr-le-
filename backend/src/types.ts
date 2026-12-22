@@ -91,6 +91,8 @@ export interface ContainerInfo {
   ramMb?: number;
   ramLimitMb?: number;
   ports: string[];
+  /** set server-side on a STOPPED leftover that a running container took over (rename, recreation, update): not a failure, not counted as expected */
+  replacedBy?: string;
   /** when the container was created (a recreation resets it; a restart does not) */
   createdAt: string;
   /** Docker Compose project (label com.docker.compose.project) when the agent reports it */

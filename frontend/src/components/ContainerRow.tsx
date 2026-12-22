@@ -29,6 +29,7 @@ export function ContainerRow({
           </span>
         )}
         <div className="row__secondary mono">{container.image}</div>
+        {container.replacedBy && <div className="row__secondary" data-testid="replaced-by">Ancienne instance, remplacée par {container.replacedBy} · ni panne ni arrêt volontaire</div>}
         {guard && <div className="row__secondary" data-testid="guard-reason">{guard.kind === "protected" ? guard.reason : "Arrêt et redémarrage indisponibles : Squale n’est pas encore sûr de ne pas s’interrompre lui-même (voir Administration › Protections)."}</div>}
       </div>
       <div style={{ width: 110 }}>

@@ -91,7 +91,7 @@ export function Services() {
   const filtered = useMemo(() => {
     return containers.filter((c) => {
       if (filter === "running" && c.state !== "running") return false;
-      if (filter === "stopped" && c.state === "running") return false;
+      if (filter === "stopped" && (c.state === "running" || c.replacedBy)) return false;   // a replaced leftover is not "a stopped container to look at"
       if (filter === "unhealthy" && c.health !== "unhealthy") return false;
       if (filter === "updates" && updatesById.get(c.id) !== true) return false;
       if (query && !c.name.toLowerCase().includes(query.toLowerCase()) && !c.image.toLowerCase().includes(query.toLowerCase())) {
