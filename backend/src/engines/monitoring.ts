@@ -279,7 +279,7 @@ export function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) 
       const affected = services.filter((s) => s.hostId === h.id && s.critical).map((s) => s.name);
       const message =
         affected.length > 0
-          ? `${h.name} est hors ligne — ${affected.length} service(s) dépendant(s) touché(s) : ${affected.join(", ")}`
+          ? `${h.name} est hors ligne — ${affected.length} ${affected.length > 1 ? "services dépendants touchés" : "service dépendant touché"} : ${affected.join(", ")}`
           : `${h.name} est hors ligne`;
       raiseAlert(source, "critical", message);
     } else {
@@ -297,7 +297,7 @@ export function reconcileAlerts(hosts: HostStatus[], services: ServiceStatus[]) 
     const affected = services.filter((s) => !!dockerHostId() && s.hostId === dockerHostId() && s.critical).map((s) => s.name);
     const message =
       affected.length > 0
-        ? `Docker injoignable sur ${dockerHost?.name ?? (dockerHostId() || "l’hôte Docker")} — ${affected.length} service(s) touché(s) : ${affected.join(", ")}`
+        ? `Docker injoignable sur ${dockerHost?.name ?? (dockerHostId() || "l’hôte Docker")} — ${affected.length} ${affected.length > 1 ? "services touchés" : "service touché"} : ${affected.join(", ")}`
         : `Docker injoignable sur ${dockerHost?.name ?? (dockerHostId() || "l’hôte Docker")}`;
     raiseAlert(dockerSource, "critical", message);
   } else {

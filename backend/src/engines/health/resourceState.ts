@@ -2,6 +2,13 @@
 // and "operational" is only ever produced from an online status with fresh data. Missing / failing / unconfirmed data is never "fine".
 import type { Freshness, ReasonCode, ResourceState, Status } from "../../types.js";
 
+/** "il y a 3 min", "il y a 5 h 12", "il y a 4 j 2 h" — never a raw count of seconds */
+export function agoText(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000)); if (s < 90) return `${s} s`;
+  const m = Math.round(s / 60); if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60); return h < 48 ? `${h} h ${String(m % 60).padStart(2, "0")}` : `${Math.floor(h / 24)} j ${h % 24} h`;
+}
+
 export interface StateInput {
   status: Status;
   reasonCode?: ReasonCode;
@@ -22,7 +29,7 @@ export function deriveState(i: StateInput): StateOut {
   if (i.expectedStopped && i.status !== "online") return i.maintenance ? { state: "maintenance", stateReason: i.reason ?? "Maintenance en cours" } : { state: "stopped", stateReason: "Arrêt volontaire" };
   switch (i.status) {
     case "online":
-      if (i.dataAgeMs !== undefined && i.dataAgeMs > stale) return { state: "stale", stateReason: `Dernière donnée il y a ${Math.round(i.dataAgeMs / 1000)} s` };
+      if (i.dataAgeMs !== undefined && i.dataAgeMs > stale) return { state: "stale", stateReason: `Dernière donnée il y a ${agoText(i.dataAgeMs)}` };
       if (i.freshness === "unverified") return { state: "operational", confirmed: false, stateReason: "En ligne, mais la fraîcheur des mesures n'est pas vérifiable (source sans horodatage d'échantillon)" };
       return { state: "operational", confirmed: true, stateReason: i.expectedStopped ? "En ligne alors qu'il est marqué arrêté" : undefined };
     case "degraded":

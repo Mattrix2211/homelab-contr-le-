@@ -1,4 +1,6 @@
 import { plural } from "./plural";
+import { duration } from "./incidentText";
+const ago = (ms: number) => (ms < 90_000 ? `${Math.round(ms / 1000)} s` : duration(ms));
 import type { ResourceState, Status } from "../api/types";
 
 // Overall technical health shown by the Cockpit. Hard rule: "all good" is only ever returned when there is at least one
@@ -50,7 +52,7 @@ export function overallHealth(i: HealthInput): OverallHealth {
   if (i.generatedAt) {
     const age = now - new Date(i.generatedAt).getTime();
     if (Number.isFinite(age) && age > staleAfter) {
-      return { kind: "stale", status: "unknown", label: "DONNÉES ANCIENNES", reason: `Dernière collecte il y a ${Math.round(age / 1000)} s.` };
+      return { kind: "stale", status: "unknown", label: "DONNÉES ANCIENNES", reason: `Dernière collecte il y a ${ago(age)}.` };
     }
   }
   // Effective state: the server's presented state when available, else derived from the status (older servers).
