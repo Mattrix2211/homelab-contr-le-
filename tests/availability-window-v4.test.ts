@@ -24,3 +24,10 @@ describe('observationWindow — availability only counts the time a resource was
     expect(observationWindow(SINCE, NOW, new Date(NOW + D).toISOString(), null).from).toBe(NOW);
   });
 });
+
+describe('observationWindow — SQLite timestamps without a zone are UTC', () => {
+  it('"2026-12-20 18:38:40" is read as UTC (the value the real instance stores), not in the server time zone', () => {
+    const w = observationWindow(SINCE, NOW, '2026-12-20 18:38:40', null);
+    expect(w.from).toBe(Date.parse('2026-12-20T18:38:40Z'));
+  });
+});

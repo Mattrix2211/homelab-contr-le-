@@ -29,7 +29,9 @@ export function probeAvailability(changes: { at: number; status: string }[], ini
 /** The window over which a resource was really OBSERVED. A resource Squale has known for two days is not "99.99 % over 30 days": the denominator starts at its first
  *  observation, and a resource that disappeared stops counting when it was last seen (otherwise a removed app keeps a flattering score forever). */
 export function observationWindow(since: number, now: number, firstSeenAt: string | null, absentSince: string | null): { from: number; to: number; days: number; partial: boolean; ended: boolean } {
-  const first = firstSeenAt ? Date.parse(firstSeenAt) : NaN, gone = absentSince ? Date.parse(absentSince) : NaN;
+  // SQLite's datetime('now') is UTC but carries no zone ("2026-12-20 18:38:40"): read it as UTC, whatever the server's own time zone
+  const utc = (v: string | null) => (v ? Date.parse(/^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(v) ? v.replace(" ", "T") + "Z" : v) : NaN);
+  const first = utc(firstSeenAt), gone = utc(absentSince);
   const from = Number.isFinite(first) ? Math.min(Math.max(since, first), now) : since;
   const to = Number.isFinite(gone) ? Math.max(from, Math.min(now, gone)) : now;
   const days = (to - from) / 86_400_000;
