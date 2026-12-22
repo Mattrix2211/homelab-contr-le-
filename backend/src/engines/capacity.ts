@@ -46,7 +46,7 @@ export interface CapacityView {
   topStorage: { measurable: false; reason: string };
 }
 
-let cache: { at: number; view: CapacityView; epoch: number } | null = null;
+let cache: { at: number; view: CapacityView; epoch: number; sig: string } | null = null;
 const TTL = 5 * 60_000;
 /** hourly steps: a sample older than this is no longer a live measure */
 const FRESH_SECONDS = 2.5 * 3600;
@@ -58,11 +58,17 @@ function lastSizeChange(samples?: { t: number; v: number }[]): number | null {
 }
 const FS = `fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|fuse.*|nsfs|proc|sysfs"`;
 
+/** What the cached reading depends on besides the associations: which machines exist, which are stopped on purpose, and whether Prometheus answers at all. */
+const worldSig = () => { const ex = new Map(listNodes().map((n) => [n.id, n.expected])); return `${prometheusAvailable()}|${activeHostDefs().map((h) => `${h.id}:${ex.get(h.id) ?? ""}:${h.ip}`).join(",")}`; };
+/** A degraded reading (Prometheus unreadable, nothing measured) is kept only a few seconds: a recovery must show at once, never five minutes later. */
+const degraded = (v: CapacityView) => !v.available || v.reason !== null || v.disks.length + v.unmeasured.length === 0;
+
 export async function getCapacity(force = false): Promise<CapacityView> {
-  if (!force && cache && Date.now() - cache.at < TTL && cache.epoch === associationEpoch()) return cache.view;   // a changed association invalidates the cached reading at once
+  const sig = worldSig();
+  if (!force && cache && cache.sig === sig && cache.epoch === associationEpoch() && Date.now() - cache.at < (degraded(cache.view) ? 15_000 : TTL)) return cache.view;   // a changed association or world invalidates the cached reading at once
   const epoch = associationEpoch();
   const view = await compute();
-  cache = { at: Date.now(), view, epoch };
+  cache = { at: Date.now(), view, epoch, sig };
   return view;
 }
 
