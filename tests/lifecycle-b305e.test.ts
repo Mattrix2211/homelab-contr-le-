@@ -42,7 +42,8 @@ const S = ['docker:', 'stack:'];
 
 describe('lot 3: discovery marks absence only from a healthy collection', () => {
   it('a resource missing from a non-empty inventory becomes absent; seen again, it returns; nothing is deleted', () => {
-    reconcileDiscovery(containerCandidates([ct('keep'), ct('ghost')], host), ago(0), S);
+    // seeded with the REAL clock: the API derives "discovered" (first seen < 24 h ago) from Date.now(), so a fixed date turned this into a time bomb
+    reconcileDiscovery(containerCandidates([ct('keep'), ct('ghost')], host), new Date().toISOString(), S);
     expect(absent('docker:ghost')).toBeNull();
     reconcileDiscovery(containerCandidates([ct('keep')], host), new Date().toISOString(), S);
     expect(absent('docker:ghost')).not.toBeNull(); expect(absent('docker:keep')).toBeNull();
