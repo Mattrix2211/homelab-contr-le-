@@ -20,10 +20,10 @@ Réutilisation prioritaire concrète (CLAUDE.md « Réutilisation prioritaire »
 | 6 | Topologie du quotidien (propositions / anciennes masquées, cartes agrandies, piles repliées, filtres) | **fait** |
 | 7 | Graphiques réseau, disque, stockage, comparaison, téléphone | **fait** (Recharts) |
 | 8 | Aide ⓘ pour les procédures .env | **fait** (EmptyState `help`) |
-| 9 | Audit des développements maison / réutilisation | en cours (`docs/B3-05E-REUTILISATION.md`) |
-| 10 | Documentation : mise à jour, sauvegarde, retour arrière, recette réelle, guides | à faire |
-| 11 | Revue graphique complète des captures v3 + comparatifs avant/après | en cours |
-| 12 | Archive V3 + livraison `C:\Users\matth\Squale-Livraison-Nuit\` + `00_LIRE_EN_PREMIER.md` | à faire |
+| 9 | Audit des développements maison / réutilisation | **fait** |
+| 10 | Documentation : mise à jour, sauvegarde, retour arrière, recette réelle, guides | **fait** |
+| 11 | Revue graphique complète des captures v3 + comparatifs avant/après | **fait** |
+| 12 | Archive V3 + livraison `C:\Users\matth\Squale-Livraison-Nuit\` + `00_LIRE_EN_PREMIER.md` | **fait** |
 | 13 | CI verte sur le dernier commit (3 workflows) | à vérifier à chaque push |
 
 ## Décisions techniques
@@ -32,10 +32,11 @@ Réutilisation prioritaire concrète (CLAUDE.md « Réutilisation prioritaire »
 - Aucun service ni iframe ajouté.
 
 ## Commits
-`daeab8d` (v3 lot 1) · suivants dans `git log`.
+`daeab8d` v3 lot 1 · `add696a` Recharts, stockage, protections, mesures, doctrine · `50bd016` correctif Supervision (Kuma) + capacité · `21eac75` finitions courbes · `3467598` cache de capacité (**dernier commit de code**).
 
 ## CI
-`26705db` : 3 workflows verts. `daeab8d` : à vérifier.
+- `3467598` : Squale qualification ✅ · Installation qualification ✅ · Recette visuelle ✅ (263 captures, 44 contrôles, 0 échec, 0 débordement).
+- Incidents rencontrés et corrigés : `add696a` (Supervision plantait : forme de réponse Kuma mal supposée ; Capacité dépendait de l'ordre des pages) ; `21eac75` (cache de capacité servant un résultat vide 5 min — contrôles de recette instables ; une installation en échec sur le téléchargement de better-sqlite3, relancée).
 
-## Prochaine action précise
-Commit + push du lot Recharts/couches de stockage, surveiller la CI, puis rédiger `docs/RECETTE-REELLE.md` (mise à jour, sauvegarde, retour arrière, recette) et régénérer l'archive v3.
+## État
+Mission terminée dans son périmètre. Livrables : `C:\\Users\\matth\\Squale-Livraison-Nuit\\`. Prochaine action : recette réelle selon `docs/RECETTE-REELLE.md` (décision du PO).
