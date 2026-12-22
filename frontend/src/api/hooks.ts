@@ -1167,8 +1167,9 @@ export function usePromAssociation() {
 export type LifecycleKey = "discovered" | "proposed" | "confirmed" | "active" | "voluntary_stop" | "temporarily_absent" | "obsolete" | "archived";
 export interface LifecycleItem { id: string; name: string; kind: string; source: string; review: string; critical: boolean; parentId: string | null; lifecycle: LifecycleKey; label: string; absentSince: string | null; lastSeenAt: string | null; duplicateOf: string | null }
 export interface LifecycleImpact { id: string; name?: string; ok: boolean; reason?: string; lifecycle?: LifecycleKey; impact?: { children: number; relations: number; permissions: number; incidents: number; prometheusAssociation: number } }
+export interface ProposalAdvice { id: string; action: "accept" | "archive" | "check"; certainty: "certain" | "probable" | "to_check"; why: string; matches?: { id: string; name: string }; consequence: string }
 export function useLifecycle(enabled = true) {
-  return useQuery({ queryKey: ["lifecycle"], enabled, queryFn: () => api.get<{ obsoleteAfterHours: number; counts: Record<string, number>; items: LifecycleItem[]; duplicates: { reason: string; ids: string[] }[] }>("/infra/lifecycle") });
+  return useQuery({ queryKey: ["lifecycle"], enabled, queryFn: () => api.get<{ obsoleteAfterHours: number; counts: Record<string, number>; items: LifecycleItem[]; duplicates: { reason: string; ids: string[] }[]; advice?: ProposalAdvice[] }>("/infra/lifecycle") });
 }
 export function useLifecycleActions() {
   const qc = useQueryClient();

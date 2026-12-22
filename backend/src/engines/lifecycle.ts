@@ -59,3 +59,21 @@ export const containerMatches = (containerName: string, configured: string): boo
   const c = (recreationBase(containerName) ?? containerName).toLowerCase(), n = configured.toLowerCase().replace(/^[0-9a-f]{12}_/, "");
   return !!n && (c === n || c.includes(n));
 };
+
+/** What to do with a PROPOSED resource, and why — computed, never applied: the operator decides. "certain" = nothing in the data argues against it. */
+export interface AdviceNode { id: string; name: string; kind: string; review: string; parentId: string | null; lifecycle: Lifecycle; absentSince: string | null; meta?: { composeService?: string } }
+export interface Advice { id: string; action: "accept" | "archive" | "check"; certainty: "certain" | "probable" | "to_check"; why: string; matches?: { id: string; name: string }; consequence: string }
+export function adviceFor(n: AdviceNode, all: AdviceNode[]): Advice | null {
+  if (n.review !== "proposed") return null;
+  const accepted = all.filter((x) => x.review === "accepted" && x.id !== n.id);
+  const base = recreationBase(n.name);
+  const twin = (base ? accepted.find((x) => x.name.toLowerCase() === base.toLowerCase()) : undefined)
+    ?? (n.meta?.composeService ? accepted.find((x) => x.parentId === n.parentId && x.meta?.composeService?.toLowerCase() === n.meta!.composeService!.toLowerCase()) : undefined);
+  const matches = twin ? { id: twin.id, name: twin.name } : undefined;
+  if (base) return { id: n.id, action: "archive", certainty: "certain", why: "Copie transitoire créée pendant la recréation d’un conteneur (nom préfixé par un identifiant).", matches, consequence: "Archivée : masquée, historique conservé, restaurable. Aucun conteneur n’est touché." };
+  if (n.lifecycle === "temporarily_absent" || n.lifecycle === "obsolete") return { id: n.id, action: "archive", certainty: n.lifecycle === "obsolete" ? "certain" : "probable", why: `N’est plus vue depuis${n.absentSince ? ` le ${n.absentSince.slice(0, 10)}` : " un moment"} : probablement supprimée ou renommée.`, matches, consequence: "Archivée : masquée, historique conservé, restaurable. Si elle revient, restaurez-la." };
+  if (twin) return { id: n.id, action: "check", certainty: "to_check", why: `Ressemble à « ${twin.name} », déjà validée (même service ou même nom).`, matches, consequence: "À fusionner avec la ressource validée plutôt que validée séparément : les historiques et protections restent attachés à la ressource validée." };
+  const parent = n.parentId ? all.find((x) => x.id === n.parentId) : undefined;
+  if (n.parentId && parent && parent.review === "proposed") return { id: n.id, action: "check", certainty: "to_check", why: `Hébergée par « ${parent.name} », qui n’est pas encore validée.`, consequence: "Validez d’abord son hébergeur : la hiérarchie s’affichera complète." };
+  return { id: n.id, action: "accept", certainty: "certain", why: "Vue régulièrement, sans doublon ni ancienne copie.", consequence: "Ajoutée à l’inventaire et à la topologie. Aucune permission n’est accordée automatiquement." };
+}

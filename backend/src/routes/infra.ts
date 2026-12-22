@@ -7,7 +7,7 @@ import { filterSnapshot, filterTopology, isFullTech, requireFullTech } from "../
 import { CONTAINER_SERIES, HOST_SERIES, isPeriod, resourceSeries } from "../engines/seriesCatalog.js";
 import { promInstanceFor, type PromTarget } from "../integrations/prometheus.js";
 import { clearAssociation, currentPromView, refreshPromView, resolvedInstance, setAssociation } from "../engines/promResolver.js";
-import { DEFAULT_OBSOLETE_AFTER_HOURS, LIFECYCLE_LABEL, duplicateGroups, lifecycleOf } from "../engines/lifecycle.js";
+import { DEFAULT_OBSOLETE_AFTER_HOURS, LIFECYCLE_LABEL, adviceFor, duplicateGroups, lifecycleOf } from "../engines/lifecycle.js";
 import { allProtections } from "../engines/protection.js";
 import { RESUME_KEY, periodsList, resumeGraceMinutes } from "../engines/statePeriods.js";
 import { getSetting, setSetting } from "../engines/permissions.js";
@@ -129,7 +129,9 @@ infraRouter.get("/lifecycle", requireFullTech, (_req, res) => {
   const items = nodes.map((n) => { const l = lifeOf(n); return { id: n.id, name: n.name, kind: n.kind, source: n.source, review: n.review, critical: n.critical, parentId: n.parentId, lifecycle: l, label: LIFECYCLE_LABEL[l], absentSince: n.absentSince, lastSeenAt: n.lastSeenAt, duplicateOf: n.duplicateOf }; });
   const counts: Record<string, number> = {}; for (const i of items) counts[i.lifecycle] = (counts[i.lifecycle] ?? 0) + 1;
   const dups = duplicateGroups(nodes.map((n) => ({ id: n.id, name: n.name, parentId: n.parentId, kind: n.kind, composeService: n.meta?.composeService, image: n.meta?.image, review: n.review })));
-  res.json({ obsoleteAfterHours: obsoleteAfterMs() / 3_600_000, counts, items, duplicates: dups });
+  const an = nodes.map((n) => ({ id: n.id, name: n.name, kind: n.kind, review: n.review, parentId: n.parentId, lifecycle: lifeOf(n), absentSince: n.absentSince ?? null, meta: n.meta as { composeService?: string } }));
+  const advice = an.map((n) => adviceFor(n, an)).filter((a): a is NonNullable<typeof a> => !!a);
+  res.json({ obsoleteAfterHours: obsoleteAfterMs() / 3_600_000, counts, items, duplicates: dups, advice });
 });
 const lifeBody = z.object({ action: z.enum(["archive", "restore"]), ids: z.array(z.string().max(120)).min(1).max(200) });
 function lifeImpact(action: "archive" | "restore", id: string) {

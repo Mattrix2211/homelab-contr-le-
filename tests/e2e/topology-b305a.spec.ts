@@ -26,6 +26,8 @@ async function mount(page: Page, user: Record<string, unknown>, canManage = true
     else if (p === '/api/infra') body = { nodes: data, edges, generatedAt: new Date().toISOString(), canManage };
     else if (p.startsWith('/api/infra/nodes/') && req.method() === 'PATCH') { patches.push(req.postDataJSON()); body = { ok: true }; }
     else if (p === '/api/infra/discover') body = { proposed: 2, refreshed: 0, matched: 0 };
+    else if (p === '/api/infra/lifecycle') body = { obsoleteAfterHours: 72, counts: {}, duplicates: [], items: data.map((n: any) => ({ id: n.id, name: n.name, kind: n.kind, source: n.source ?? 'discovered', review: n.review, critical: false, parentId: n.parentId ?? null, lifecycle: n.lifecycle ?? 'proposed', label: '', absentSince: null, lastSeenAt: null, duplicateOf: null })),
+      advice: data.filter((n: any) => n.review === 'proposed').map((n: any) => ({ id: n.id, action: 'accept', certainty: 'certain', why: 'Vue régulièrement, sans doublon ni ancienne copie.', consequence: 'Ajoutée à l’inventaire et à la topologie. Aucune permission n’est accordée automatiquement.' })) };
     else if (p === '/api/hosts') body = { hosts: [] }; else if (p === '/api/services') body = { services: [] };
     else if (p === '/api/events/alerts') body = { alerts: [] }; else if (p === '/api/events') body = { events: [] };
     else if (p === '/api/households/me') body = { households: [] }; else if (p === '/api/me/notifications') body = { notifications: [], unread: 0 }; else if (p === '/api/me/channels') body = { channels: [] };
@@ -134,9 +136,13 @@ test('administration: a proposal is validated, a resource is renamed and put in 
   await page.setViewportSize({ width: 1440, height: 900 });
   const patches = await mount(page, { role: 'admin' });
   await page.goto('/infrastructure');
-  await expect(page.getByText('1 ressource à valider')).toBeVisible();
-  await page.getByRole('button', { name: /^Examiner/ }).click();
-  await page.getByRole('button', { name: 'Valider', exact: true }).click();
+  const adv = page.getByTestId('proposals-advisor');
+  await expect(adv).toContainText('1 proposition');
+  await expect(adv).toContainText('Vue régulièrement');                              // why it is proposed, in plain words
+  await adv.getByRole('button', { name: 'Valider', exact: true }).click();         // asks for confirmation with the consequence
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('aucune permission n’est accordée automatiquement');
+  await confirm.getByRole('button', { name: 'Valider' }).click();
   await expect.poll(() => patches).toContainEqual({ review: 'accepted' });
   await page.getByRole('button', { name: /^adguard/ }).click();
   const dlg = page.getByRole('dialog', { name: 'adguard' });

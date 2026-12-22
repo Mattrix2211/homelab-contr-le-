@@ -10,6 +10,7 @@ import { SkeletonGrid } from "../components/Skeleton";
 import { TopologyGraph } from "../components/TopologyGraph";
 import { TopologyTree } from "../components/TopologyTree";
 import { InfraNodeActions } from "../components/InfraNodeActions";
+import { ProposalsAdvisor } from "../components/ProposalsAdvisor";
 import { ResourceHistory } from "../components/ResourceHistory";
 import { ContainerDeep, DockerHostDeep, ProxmoxDeep } from "../components/ResourceDeep";
 import { formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
@@ -39,7 +40,6 @@ export function Infrastructure() {
   const [q, setQ] = useState("");
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [allProposals, setAllProposals] = useState(false);
   const [draft, setDraft] = useState({ kind: 0, name: "", address: "", parentId: "" });
 
   const canManage = !!data?.canManage;
@@ -90,25 +90,7 @@ export function Infrastructure() {
         </div>
       )}
 
-      {canManage && proposals.length > 0 && (
-        <div className="card" style={{ marginBottom: 12, padding: "8px 14px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span className="section-title" style={{ margin: 0, flex: 1 }}>{proposals.length} ressource{proposals.length > 1 ? "s" : ""} à valider</span>
-            <button className="btn btn--sm btn--ghost" aria-expanded={allProposals} onClick={() => setAllProposals((v) => !v)}>{allProposals ? "Réduire" : `Examiner (${proposals.length})`}</button>
-          </div>
-          {allProposals && (
-            <div className="row-list" style={{ marginTop: 8 }}>
-              {proposals.slice(0, 30).map((p) => (
-                <div className="row" key={p.id}>
-                  <span className="row__primary" style={{ overflowWrap: "anywhere" }}>{p.name} <span className="text-tertiary">{kindLabel(p)}</span></span>
-                  <button className="btn btn--sm btn--primary" onClick={() => patch.mutate({ id: p.id, patch: { review: "accepted" } })}>Valider</button>
-                  <button className="btn btn--sm btn--ghost" onClick={() => patch.mutate({ id: p.id, patch: { review: "hidden" } })}>Masquer</button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {canManage && proposals.length > 0 && <ProposalsAdvisor canEdit={canManage} />}
 
       {isLoading ? (
         <SkeletonGrid />
