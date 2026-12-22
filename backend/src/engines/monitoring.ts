@@ -11,7 +11,7 @@ import { getStatus as getHaStatus, homeAssistantAvailable, homeAssistantLastErro
 import { eventsRepo } from "../db/repo.js";
 import { incidentsTick } from "./incidents.js";
 import { containerGuards } from "./protection.js";
-import { predecessorsOf } from "./lifecycle.js";
+import { predecessorsOf, containerMatches } from "./lifecycle.js";
 import type { ContainerInfo, HostStatus, ResourceTimestamps, ServiceStatus, Status } from "../types.js";
 
 export interface Snapshot {
@@ -27,7 +27,7 @@ let lastGoodContainersAt = 0;
 
 export function findContainer(containers: ContainerInfo[], names: string[] | undefined): ContainerInfo | undefined {
   if (!names) return undefined;
-  const hit = (c: ContainerInfo) => names.some((n) => c.name.toLowerCase().includes(n.toLowerCase()));
+  const hit = (c: ContainerInfo) => names.some((n) => containerMatches(c.name, n));
   // exact name first, then a running match, then the rest: "adguardhome-old" (stopped leftover) must never answer for the service "adguardhome"
   const lower = names.map((n) => n.toLowerCase());
   return containers.find((c) => lower.includes(c.name.toLowerCase()))

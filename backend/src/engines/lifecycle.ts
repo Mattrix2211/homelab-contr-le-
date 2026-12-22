@@ -51,3 +51,11 @@ export function predecessorsOf<T extends PredInput>(cs: T[]): Map<string, string
   }
   return out;
 }
+
+/** ONE rule to say "this container is the one a resource is configured with": exact name, or the configured fragment contained in the container name
+ *  (Compose and renamed containers: "frigate" ↔ "frigate-old-old"). Used by the live monitoring AND by discovery, so that a resource is never "absent" in the
+ *  inventory while its service answers "online" on the Cockpit. */
+export const containerMatches = (containerName: string, configured: string): boolean => {
+  const c = (recreationBase(containerName) ?? containerName).toLowerCase(), n = configured.toLowerCase().replace(/^[0-9a-f]{12}_/, "");
+  return !!n && (c === n || c.includes(n));
+};

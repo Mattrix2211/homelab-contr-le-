@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "../db/client.js";
 import { closeStop, openStop } from "./statePeriods.js";
-import { recreationBase } from "./lifecycle.js";
+import { recreationBase, containerMatches } from "./lifecycle.js";
 import { HOSTS, SERVICES, DOCKER_HOST_ID, type HostDef, type ServiceDef } from "../config/registry.js";
 
 export type NodeType = "host" | "service" | "device";
@@ -136,11 +136,13 @@ export function reconcileDiscovery(cands: Candidate[], now = new Date().toISOStr
   const touch = db.prepare("UPDATE infra_nodes SET last_seen_at = ?, absent_since = NULL WHERE id = ?");
   const ins = db.prepare(`INSERT INTO infra_nodes (id, type, kind, name, address, source, external_ref, review, parent_id, meta, first_seen_at, last_seen_at)
     VALUES (?, ?, ?, ?, ?, 'discovered', ?, 'proposed', ?, ?, ?, ?)`);
+  // a resource first seen BEFORE its host was known (a Proxmox guest discovered while the node was still unreachable) is left unattached: attach it once the host is known, never override an existing parent
+  const fillParent = db.prepare("UPDATE infra_nodes SET parent_id = ? WHERE id = ? AND parent_id IS NULL AND source = 'discovered' AND review IN ('proposed', 'accepted')");
   const refs = new Set(cands.map((c) => c.externalRef));
   db.transaction(() => {
     for (const c of cands) {
       const have = sel.get(c.externalRef) as { id: string } | undefined;
-      if (have) { touch.run(now, have.id); refreshed++; continue; }
+      if (have) { touch.run(now, have.id); if (c.parentId) fillParent.run(c.parentId, have.id); refreshed++; continue; }
       if (bound.has(c.externalRef)) { matched++; continue; }                 // already represented (legacy service bound to this container)
       if (c.externalRef.startsWith("pve:") && typeof c.meta?.vmid === "number" && boundGuests.has(c.meta.vmid)) { matched++; continue; }
       // a Compose recreation in progress ("<12 hex>_name") is the same resource as "name", not a new one
@@ -155,7 +157,7 @@ export function reconcileDiscovery(cands: Candidate[], now = new Date().toISOStr
       for (const r of rows) {
         let present: boolean | null = null;                                  // null = this collection says nothing about it
         if (r.source === "discovered" && r.external_ref && scope.some((p) => r.external_ref!.startsWith(p))) present = refs.has(r.external_ref) || (r.external_ref.startsWith("docker:") && seenNames.has(r.external_ref.slice(7).toLowerCase()));
-        else if (scope.includes("docker:")) { const names = ((JSON.parse(r.meta || "{}").containerNames ?? []) as string[]); if (names.length) present = names.some((x) => seenNames.has(x.toLowerCase().replace(/^[0-9a-f]{12}_/, ""))); }
+        else if (scope.includes("docker:")) { const names = ((JSON.parse(r.meta || "{}").containerNames ?? []) as string[]); if (names.length) present = names.some((x) => [...seenNames].some((seen) => containerMatches(seen, x))); }
         if (present === false && !r.absent_since) { db.prepare("UPDATE infra_nodes SET absent_since = ? WHERE id = ?").run(now, r.id); absent++; }
         else if (present === true && r.absent_since) { db.prepare("UPDATE infra_nodes SET absent_since = NULL, last_seen_at = ? WHERE id = ?").run(now, r.id); returned++; }
       }

@@ -91,3 +91,32 @@ describe('lot 4: Proxmox guests are proposed like containers, never validated au
     expect(getNode('discovered:pve:pve:101')!.absentSince).not.toBeNull(); expect(getNode('discovered:pve:pve:101')!.review).toBe('proposed');   // still there, never deleted
   });
 });
+
+import { guestCandidates } from '../backend/src/engines/infra.js';
+import { containerMatches } from '../backend/src/engines/lifecycle.js';
+describe('V4: Frigate "absent" while online, and a guest discovered before its host', () => {
+  it('a resource configured with "frigate" stays present when the live container is "frigate-old-old" (same rule as the monitoring)', () => {
+    const svc = createManualNode({ type: 'service', kind: 'container', name: 'Frigate fictif', meta: { containerNames: ['frigate'] } });
+    reconcileDiscovery(containerCandidates([ct('frigate-old-old'), ct('keep')], host), new Date().toISOString(), S);
+    expect(getNode(svc)!.absentSince ?? null).toBeNull();
+    expect(containerMatches('frigate-old-old', 'frigate')).toBe(true);
+    expect(containerMatches('24d04b3ddbec_frigate', 'frigate')).toBe(true);
+    expect(containerMatches('grafana', 'frigate')).toBe(false);
+  });
+  it('a resource whose container really vanished is still marked absent', () => {
+    const svc = createManualNode({ type: 'service', kind: 'container', name: 'Glances fictif', meta: { containerNames: ['glances'] } });
+    reconcileDiscovery(containerCandidates([ct('keep')], host), new Date().toISOString(), S);
+    expect(getNode(svc)!.absentSince).not.toBeNull();
+  });
+  it('a Proxmox guest first seen with no known host gets its parent once the host is known, and a parent already set is never overridden', () => {
+    const g = [{ vmid: 777, name: 'docker fictif', type: 'lxc' as const }];
+    reconcileDiscovery(guestCandidates(g, 'pve', null), new Date().toISOString(), ['pve:']);
+    const id = 'discovered:pve:pve:777';
+    expect(getNode(id)!.parentId).toBeNull();
+    reconcileDiscovery(guestCandidates(g, 'pve', host), new Date().toISOString(), ['pve:']);
+    expect(getNode(id)!.parentId).toBe(host);
+    const other = createManualNode({ type: 'device', kind: 'standalone', name: 'Autre hôte' });
+    reconcileDiscovery(guestCandidates(g, 'pve', other), new Date().toISOString(), ['pve:']);
+    expect(getNode(id)!.parentId).toBe(host);
+  });
+});
