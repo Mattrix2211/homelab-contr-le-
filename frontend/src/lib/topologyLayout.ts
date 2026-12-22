@@ -4,6 +4,20 @@ import type { InfraEdge, InfraNode } from "../api/types";
 import { buildForest, hasProblem } from "./topology";
 
 export const NODE = { w: 252, h: 70 };
+const GAP = 20, MIN_LEAVES = 5;
+/** parents whose shown children are ALL leaves (and at least MIN_LEAVES of them): columns grow with the count (2 → 4), never more than 4 */
+function leafBlocks(shown: InfraNode[], ids: Set<string>): Map<string, { leaves: InfraNode[]; cols: number; w: number; h: number }> {
+  const kids = new Map<string, InfraNode[]>(); for (const n of shown) if (n.parentId && ids.has(n.parentId) && n.parentId !== n.id) kids.set(n.parentId, [...(kids.get(n.parentId) ?? []), n]);
+  const out = new Map<string, { leaves: InfraNode[]; cols: number; w: number; h: number }>();
+  for (const [p, list] of kids) {
+    const leaves = list.filter((c) => !kids.has(c.id) && !(c as InfraNode & { layout?: unknown }).layout);
+    if (leaves.length < MIN_LEAVES || leaves.length !== list.length) continue;
+    const sorted = [...leaves].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    const cols = Math.min(4, Math.max(2, Math.ceil(sorted.length / 4))), rows = Math.ceil(sorted.length / cols);
+    out.set(p, { leaves: sorted, cols, w: cols * NODE.w + (cols - 1) * GAP, h: rows * NODE.h + (rows - 1) * GAP });
+  }
+  return out;
+}
 
 /** Hosting hierarchy is the layout skeleton (parent → child). Manual positions (node.layout) always win over the computed ones. */
 export function autoLayout(nodes: InfraNode[], collapsedIds: Set<string>, visible?: Set<string>): { pos: Map<string, { x: number; y: number }>; shown: InfraNode[]; hiddenKids: Map<string, number> } {
@@ -24,12 +38,20 @@ export function autoLayout(nodes: InfraNode[], collapsedIds: Set<string>, visibl
   g.setGraph({ rankdir: "LR", nodesep: 20, ranksep: 96, marginx: 12, marginy: 12 });
   g.setDefaultEdgeLabel(() => ({}));
   const ids = new Set(shown.map((n) => n.id));
-  for (const n of shown) g.setNode(n.id, { width: NODE.w, height: NODE.h });
-  for (const n of shown) if (n.parentId && ids.has(n.parentId) && n.parentId !== n.id) g.setEdge(n.parentId, n.id);
+  // A host with many childless resources would give a tall, one-card-wide column and leave the width unused. Those leaves are laid out as ONE block (a grid whose
+  // column count follows their number) that dagre treats as a single node, so neighbouring blocks can never overlap; each leaf is then placed inside its block.
+  const blocks = leafBlocks(shown, ids);
+  const inBlock = new Map<string, { blk: string; i: number; cols: number }>();
+  for (const [p, b] of blocks) b.leaves.forEach((l, i) => inBlock.set(l.id, { blk: p, i, cols: b.cols }));
+  for (const n of shown) if (!inBlock.has(n.id)) g.setNode(n.id, { width: NODE.w, height: NODE.h });
+  for (const [p, b] of blocks) { g.setNode(`blk:${p}`, { width: b.w, height: b.h }); g.setEdge(p, `blk:${p}`); }
+  for (const n of shown) if (!inBlock.has(n.id) && n.parentId && ids.has(n.parentId) && n.parentId !== n.id) g.setEdge(n.parentId, n.id);
   dagre.layout(g);
   const pos = new Map<string, { x: number; y: number }>();
   for (const n of shown) {
-    const d = g.node(n.id); const manual = (n as InfraNode & { layout?: { x: number; y: number } | null }).layout;
+    const ib = inBlock.get(n.id);
+    const d = ib ? (() => { const bd = g.node(`blk:${ib.blk}`); return { x: bd.x - bd.width / 2 + (ib.i % ib.cols) * (NODE.w + GAP) + NODE.w / 2, y: bd.y - bd.height / 2 + Math.floor(ib.i / ib.cols) * (NODE.h + GAP) + NODE.h / 2 }; })() : g.node(n.id);
+    const manual = (n as InfraNode & { layout?: { x: number; y: number } | null }).layout;
     pos.set(n.id, manual && Number.isFinite(manual.x) && Number.isFinite(manual.y) ? { x: manual.x, y: manual.y } : { x: d.x - NODE.w / 2, y: d.y - NODE.h / 2 });
   }
   void byId;

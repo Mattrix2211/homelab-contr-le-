@@ -34,3 +34,18 @@ describe('topology layout', () => {
     expect(nodeTone({ ...base, review: 'proposed', live: { status: 'online', state: 'operational' } })).toBe('muted');
   });
 });
+
+describe('V4 — many childless resources are laid out as one grid block', () => {
+  it('12 leaves under one host never overlap and use more than one column', async () => {
+    const { autoLayout, NODE } = await import('../frontend/src/lib/topologyLayout.js');
+    const mk = (id: string, parentId: string | null): any => ({ id, name: id, type: 'service', kind: 'container', parentId, review: 'accepted', layout: null });
+    const nodes = [mk('h', null), ...Array.from({ length: 12 }, (_, i) => mk(`c${i}`, 'h'))];
+    const { pos, shown } = autoLayout(nodes, new Set());
+    expect(shown.length).toBe(13);
+    const xs = new Set(nodes.slice(1).map((n) => pos.get(n.id)!.x)); expect(xs.size).toBeGreaterThan(1);
+    const r = nodes.map((n) => pos.get(n.id)!);
+    for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
+      const o = r[i].x < r[j].x + NODE.w && r[j].x < r[i].x + NODE.w && r[i].y < r[j].y + NODE.h && r[j].y < r[i].y + NODE.h; expect(o).toBe(false);
+    }
+  });
+});
