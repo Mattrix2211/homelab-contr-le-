@@ -242,11 +242,12 @@ test('layers: dependency edges can be hidden, a proposed resource is drawn dashe
   await page.goto('/infrastructure');
   const graph = page.getByRole('group', { name: 'Graphe de l’infrastructure' });
   const dep = page.locator('.topo-edge--dependency, .react-flow__edge.topo-edge--dep, .react-flow__edge[class*="depend"]');
-  await expect(page.locator('.react-flow__edge').first()).toBeAttached(); const before = await page.locator('.react-flow__edge').count();
+  await expect(page.locator('.react-flow__edge').first()).toBeAttached(); await page.waitForTimeout(600);   // the canvas width is measured once, then the layout settles
+  const edges = () => page.locator('.react-flow__edge').count(); const before = await edges(); expect(before).toBeGreaterThan(0);
   await graph.getByRole('group', { name: 'Couches de relations' }).getByRole('button', { name: 'Dépendances' }).click();
-  expect(await page.locator('.react-flow__edge').count()).toBeLessThan(before);
+  await expect.poll(edges).toBeLessThan(before);
   await graph.getByRole('group', { name: 'Couches de relations' }).getByRole('button', { name: 'Dépendances' }).click();
-  expect(await page.locator('.react-flow__edge').count()).toBe(before);
+  await expect.poll(edges).toBe(before);
   void dep;
   await graph.getByRole('group', { name: 'Couches de relations' }).getByRole('button', { name: 'Sources' }).click();
   await expect(graph.getByRole('group', { name: 'Couches de relations' }).getByRole('button', { name: 'Sources' })).toHaveAttribute('aria-pressed', 'true');
