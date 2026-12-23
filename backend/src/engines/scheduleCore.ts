@@ -7,10 +7,10 @@ export interface Schedule {
 }
 const DAY = 86_400_000;
 export const validTz = (tz: string): boolean => { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; } };
-const parts = (tz: string, ms: number) => {
-  const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  return Object.fromEntries(f.formatToParts(new Date(ms)).map((p) => [p.type, Number(p.value)])) as Record<"year" | "month" | "day" | "hour" | "minute" | "second", number>;
-};
+// building an Intl.DateTimeFormat costs ~50 µs: one per zone, kept
+const fmts = new Map<string, Intl.DateTimeFormat>();
+const fmt = (tz: string) => { let f = fmts.get(tz); if (!f) { f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }); fmts.set(tz, f); } return f; };
+const parts = (tz: string, ms: number) => Object.fromEntries(fmt(tz).formatToParts(new Date(ms)).map((p) => [p.type, Number(p.value)])) as Record<"year" | "month" | "day" | "hour" | "minute" | "second", number>;
 const offsetMs = (tz: string, ms: number) => { const p = parts(tz, ms); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000; };
 /** local wall-clock → UTC instant. A time skipped by a clock change moves forward, an ambiguous one takes the first occurrence. */
 export function zonedToUtc(tz: string, y: number, m: number, d: number, hh: number, mm: number): number {

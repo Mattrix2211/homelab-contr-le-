@@ -99,7 +99,7 @@ incidentsRouter.get("/availability", requireFullTech, (req, res) => {
   // B3-05e lot 5: declared stops are not outages. They leave the denominator; with no observable time left the availability is null ("indéterminée").
   const nodes = listNodes();
   const resources = nodes.filter((n) => n.review === "accepted" && (n.type === "host" || n.type === "device" || n.type === "service" || n.kind === "lxc" || n.kind === "vm"))
-    .map((n) => { const d = down.get(n.id); const ex = periodsFor(n.id, now);
+    .map((n) => { const d = down.get(n.id); const ex = periodsFor(n.id, now, days + 1);
       const w = observationWindow(since, now, n.firstSeenAt, n.absentSince ?? null);
       const av = availability(downIntervals.get(n.id) ?? [], ex, w.from, w.to);
       return { id: n.id, name: n.name, kind: n.kind, observedFrom: new Date(w.from).toISOString(), observedDays: Math.round(w.days * 10) / 10, partialWindow: w.partial, observationEnded: w.ended, downMs: av.downMs, outages: d?.outages ?? 0, availability: av.availability, observableMs: av.observableMs, excludedMs: av.excludedMs, voluntaryStop: n.expected === "stopped" || av.excludedMs > 0, indeterminate: av.availability === null }; })
@@ -113,7 +113,7 @@ incidentsRouter.get("/availability", requireFullTech, (req, res) => {
   const byName = new Map<string, string[]>(); for (const n of nodes) if (n.review === "accepted") byName.set(n.name.trim().toLowerCase(), [...(byName.get(n.name.trim().toLowerCase()) ?? []), n.id]);
   for (const [k, list] of groups) {
     const [instanceId, monitor] = k.split("\u0000"); const initial = (prev.get(instanceId, monitor, new Date(since).toISOString()) as { status: string } | undefined)?.status ?? null;
-    const ids = byName.get(monitor.trim().toLowerCase()); const rid = ids && ids.length === 1 ? ids[0] : null; const ex = rid ? periodsFor(rid, now) : [];
+    const ids = byName.get(monitor.trim().toLowerCase()); const rid = ids && ids.length === 1 ? ids[0] : null; const ex = rid ? periodsFor(rid, now, days + 1) : [];
     probes.push({ instanceId, label: labels.get(instanceId) ?? instanceId, monitor, availability: probeAvailability(list.map((c) => ({ at: Date.parse(c.at), status: c.status })), initial, ex, since, now), excludedMs: rid ? total(merge(ex, since, now)) : 0, resource: rid });
   }
   res.json({ days, since: new Date(since).toISOString(), recordedSince: firstEver, resources, probes });
