@@ -184,10 +184,10 @@ test('full-page sheet: sections follow the nature of the resource, nothing irrel
   await expect(page.getByText('Ressource introuvable')).toBeVisible();
 });
 
-test('phone: hierarchy is the default, folds, opens the sheet, no horizontal overflow', async ({ browser }) => {
+test('phone: the Hiérarchie view folds, opens the sheet, no horizontal overflow', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const page = await ctx.newPage();
   await mount(page, { role: 'admin' });
-  await page.goto('/infrastructure');
+  await page.goto('/infrastructure'); await page.getByRole('button', { name: 'Hiérarchie', exact: true }).tap();
   const tree = page.getByRole('tree', { name: 'Hiérarchie de l’infrastructure' });
   await expect(tree).toBeVisible();
   await expect(tree.getByText('Hyperviseur-Alpha')).toBeVisible();

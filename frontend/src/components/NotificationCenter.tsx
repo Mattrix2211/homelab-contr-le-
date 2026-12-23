@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useEvents, useNotificationsLastSeen, useMarkNotificationsSeen } from "../api/hooks";
 import { formatRelativeTime } from "../lib/format";
 import { Link } from "react-router-dom";
@@ -6,6 +6,13 @@ import { useMarkMyNotificationsRead, useMyNotifications } from "../api/calendar"
 
 export function NotificationCenter() {
   const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null); const wrap = useRef<HTMLDivElement>(null);
+  // Escape closes the panel and gives the focus back to the bell (keyboard users, and a hardware keyboard on a phone)
+  useEffect(() => { if (!open) return; const on = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); btn.current?.focus(); } }; document.addEventListener("keydown", on, true);
+    // any press outside the bell and the panel closes it (the sidebar sits above a full-screen backdrop, so a backdrop alone misses that area)
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (!wrap.current?.contains(t)) setOpen(false); };
+    document.addEventListener("pointerdown", away, true);
+    return () => { document.removeEventListener("keydown", on, true); document.removeEventListener("pointerdown", away, true); }; }, [open]);
   const { data: eventsData } = useEvents(30);
   const { data: lastSeenData } = useNotificationsLastSeen();
   const markSeen = useMarkNotificationsSeen();
@@ -34,20 +41,20 @@ export function NotificationCenter() {
   }
 
   return (
-    <div style={{ position: "relative" }}>
-      <button className="btn btn--ghost btn--sm" onClick={toggle} aria-label="Notifications">
+    <div style={{ position: "relative" }} ref={wrap}>
+      <button ref={btn} className="btn btn--ghost btn--sm" onClick={toggle} aria-label="Notifications" aria-expanded={open} aria-haspopup="true">
         🔔{totalUnread > 0 && <span style={{ marginLeft: 4, color: "var(--color-amber)" }}>{totalUnread}</span>}
       </button>
       {open && (
         <>
-          <div style={{ position: "fixed", inset: 0, zIndex: 90 }} onClick={() => setOpen(false)} />
           <div
             className="card"
+            role="region" aria-label="Notifications récentes"
             style={{
               position: "absolute",
               right: 0,
               top: "calc(100% + 8px)",
-              width: 340,
+              width: "min(340px, calc(100vw - 16px))",
               maxHeight: 400,
               overflowY: "auto",
               zIndex: 91,
