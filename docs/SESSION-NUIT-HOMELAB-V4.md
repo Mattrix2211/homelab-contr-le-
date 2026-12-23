@@ -22,7 +22,7 @@ Aucune action sur l'infrastructure réelle (lecture seule via GET et l'interface
 
 ## Audit de l'installation réelle (lecture seule, 22/12 au soir)
 - Cockpit : Prometheus « actif 255 j » et Frigate « 43 j » = date de **création** (bug 2). Services 9/15, six inconnus : Glances et Homarr (conteneur introuvable : retirés), Matterbridge, Mosquitto, Zigbee2MQTT (aucune source associée), TrueNAS (intégration non configurée).
-- `/api/capacity` Raspberry Pi : `/etc/hosts` = `/dev/mmcblk0p7` (ext4), `/tmp` = `/dev/zram2` (ext4), tous deux 87,4 % : de vrais systèmes de fichiers, pas un faux positif ; seul le nom du point de montage était trompeur.
+- `/api/capacity` Raspberry Pi : `/etc/hosts` = `/dev/mmcblk0p7` (ext4), `/tmp` = `/dev/zram2` (ext4), tous deux 87,4 %. **Correction (V4.1)** : la saturation de `mmcblk0p7` est réelle, mais l'idée de « deux partitions distinctes » n'est pas établie : pente, R² et prévision sont strictement identiques sur 30 j (même mesure vue deux fois, probablement). Voir `docs/STOCKAGE-RASPBERRY-PI.md`.
 - `/api/infra` : 48 nœuds ; LXC « Docker » et piles seulement **proposés**, services acceptés rattachés directement au M83 ; Frigate, Glances, Homarr « temporairement absents » (Frigate à tort : `frigate-old-old` est le Frigate actif).
 - Uptime Kuma : une seule instance lisible (8 up / 1 down) ; la seconde n'est pas raccordée. Disponibilité 30 j : Glances 99,99 %, Homarr 99,99 % alors que connus depuis ~2 jours.
 - Détail et classement A–F / P0–P3 : livraison `01_AUDIT_REEL.md`, `02_ANOMALIES_ET_CAUSES.md`.
