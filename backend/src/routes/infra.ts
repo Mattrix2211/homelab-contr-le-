@@ -11,6 +11,7 @@ import { DEFAULT_OBSOLETE_AFTER_HOURS, LIFECYCLE_LABEL, adviceFor, duplicateGrou
 import { allProtections } from "../engines/protection.js";
 import { RESUME_KEY, periodsList, resumeGraceMinutes } from "../engines/statePeriods.js";
 import { getSetting, setSetting } from "../engines/permissions.js";
+import { createSchedule, deleteSchedule, getSchedule, patchSchedule, scheduleLog, scheduleOverview, validateSchedule } from "../engines/schedules.js";
 import { TARGET_STATE_LABEL, targetState } from "../engines/promTargets.js";
 import { getSnapshot } from "../engines/monitoring.js";
 import { liveResolver } from "../engines/infraLive.js";
@@ -118,6 +119,31 @@ infraRouter.get("/supervision/resume-rule", requireFullTech, (_req, res) => res.
 infraRouter.put("/supervision/resume-rule", requireRole("admin"), (req, res) => {
   const p = z.object({ graceMinutes: z.number().int().min(0).max(1440) }).safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
   setSetting(RESUME_KEY, String(p.data.graceMinutes), req.auth!.user.display_name); audit(req, "infra.resume_rule", "supervision", { graceMinutes: p.data.graceMinutes }); res.json({ graceMinutes: p.data.graceMinutes });
+});
+// V4.1: optional recurring schedules (recurring voluntary stop, expected operating hours, exceptional period). Reading follows full technical access; writing is administrator-only and audited.
+const scheduleSchema = z.object({
+  label: z.string().trim().max(80).optional(), mode: z.enum(["off", "on"]), kind: z.enum(["weekly", "once"]), days: z.array(z.number().int().min(1).max(7)).max(7).optional(),
+  start: z.string().max(5).nullable().optional(), end: z.string().max(5).nullable().optional(), tz: z.string().max(64).optional(),
+  onceFrom: z.string().datetime().nullable().optional(), onceTo: z.string().datetime().nullable().optional(), graceMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+});
+infraRouter.get("/nodes/:id/schedules", requireFullTech, (req, res) => { if (!getNode(req.params.id)) return res.status(404).json({ error: "not_found" }); res.json({ ...scheduleOverview(req.params.id), log: scheduleLog(req.params.id) }); });
+infraRouter.post("/nodes/:id/schedules", requireRole("admin"), (req, res) => {
+  const p = scheduleSchema.safeParse(req.body); if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  if (!getNode(req.params.id)) return res.status(404).json({ error: "not_found" });
+  const bad = validateSchedule(p.data); if (bad) return res.status(400).json({ error: bad });
+  const id = createSchedule(req.params.id, p.data, req.auth!.user.display_name); audit(req, "infra.schedule.create", req.params.id, { scheduleId: id, mode: p.data.mode, kind: p.data.kind });
+  res.status(201).json({ id, ...scheduleOverview(req.params.id) });
+});
+infraRouter.patch("/schedules/:sid", requireRole("admin"), (req, res) => {
+  const p = z.object({ enabled: z.boolean().optional(), suspendedUntil: z.string().datetime().nullable().optional(), label: z.string().trim().max(80).optional(), graceMinutes: z.number().int().min(0).max(1440).nullable().optional() }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "invalid_input" });
+  const sid = Number(req.params.sid); const cur = Number.isInteger(sid) ? getSchedule(sid) : null; if (!cur) return res.status(404).json({ error: "not_found" });
+  if (p.data.suspendedUntil && Date.parse(p.data.suspendedUntil) <= Date.now()) return res.status(400).json({ error: "suspension_in_past" });
+  patchSchedule(sid, p.data, req.auth!.user.display_name); audit(req, "infra.schedule.update", cur.nodeId, { scheduleId: sid, fields: Object.keys(p.data) }); res.json(scheduleOverview(cur.nodeId));
+});
+infraRouter.delete("/schedules/:sid", requireRole("admin"), (req, res) => {
+  const sid = Number(req.params.sid); const cur = Number.isInteger(sid) ? getSchedule(sid) : null; if (!cur) return res.status(404).json({ error: "not_found" });
+  deleteSchedule(sid, req.auth!.user.display_name); audit(req, "infra.schedule.delete", cur.nodeId, { scheduleId: sid }); res.json(scheduleOverview(cur.nodeId));
 });
 infraRouter.get("/nodes/:id/state-periods", requireFullTech, (req, res) => res.json({ periods: periodsList(req.params.id) }));
 

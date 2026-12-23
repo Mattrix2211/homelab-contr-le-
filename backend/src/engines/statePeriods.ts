@@ -2,6 +2,7 @@
 import { db } from "../db/client.js";
 import { getSetting } from "./permissions.js";
 import type { Interval } from "./availabilityCore.js";
+import { scheduledOffIntervals } from "./schedules.js";
 
 export const RESUME_KEY = "supervision.resume_grace_minutes";
 /** minutes during which a resource that has just been powered on again is not reported (services, probes and metrics need time to come back); 0 = immediate supervision */
@@ -20,8 +21,10 @@ export function closeStop(nodeId: string, at = Date.now()): number | null {
   db.prepare("INSERT INTO node_state_periods (node_id, kind, started_at, ended_at, reason) VALUES (?, 'resume', ?, ?, 'Reprise de supervision après arrêt volontaire')").run(nodeId, iso(at), iso(end));
   return end;
 }
-export function periodsFor(nodeId: string, now = Date.now()): Interval[] {
-  return (db.prepare("SELECT started_at, ended_at FROM node_state_periods WHERE node_id = ?").all(nodeId) as { started_at: string; ended_at: string | null }[])
+/** declared stops and resume grace + (optional) recurring schedules over the last `lookbackDays` */
+export function periodsFor(nodeId: string, now = Date.now(), lookbackDays = 400): Interval[] {
+  const declared = (db.prepare("SELECT started_at, ended_at FROM node_state_periods WHERE node_id = ?").all(nodeId) as { started_at: string; ended_at: string | null }[])
     .map((p) => ({ from: Date.parse(p.started_at), to: p.ended_at ? Date.parse(p.ended_at) : now }));
+  return [...declared, ...scheduledOffIntervals(nodeId, now - lookbackDays * 86_400_000, now)];
 }
 export function periodsList(nodeId: string) { return db.prepare("SELECT kind, started_at AS startedAt, ended_at AS endedAt, reason FROM node_state_periods WHERE node_id = ? ORDER BY started_at DESC LIMIT 50").all(nodeId); }

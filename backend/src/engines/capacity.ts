@@ -1,5 +1,6 @@
 // Capacity view built ONLY from collectors already in place (Prometheus: node_exporter + cAdvisor; the Docker agent snapshot).
 // No new service, no persistence of time series (they stay in Prometheus). Every figure says where it comes from and how sure it is.
+import { scheduledOffNow } from "./schedules.js";
 import { activeHostDefs } from "./infra.js";
 import { getSetting, setSetting } from "./permissions.js";
 import { prometheusAvailable, promInstanceFor, queryRangeSeries, queryVector } from "../integrations/prometheus.js";
@@ -99,7 +100,7 @@ async function compute(): Promise<CapacityView> {
   const nodeById = new Map(listNodes().map((n) => [n.id, n]));
   const hosts = activeHostDefs().filter((h) => h.ip && h.ip !== "unknown");
   await Promise.all(hosts.map(async (h) => {
-    const stopped = nodeById.get(h.id)?.expected === "stopped";
+    const stopped = nodeById.get(h.id)?.expected === "stopped" || scheduledOffNow(h.id);
     const ts = targetStateOf(h.id);
     // a machine that has no Prometheus target of its own is NOT measured by a guessed address: its state comes from other sources and no capacity is shown
     if (ts === "absent" || ts === "unresolved") { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: "no_target", reason: ts === "absent" || resolutionStatusOf(h.id) === "none" ? "Aucune cible Prometheus : pas de mesure de capacité (son état en ligne vient d’une autre source de supervision)." : "Cible Prometheus à confirmer : aucune mesure n’est utilisée tant que l’association n’est pas validée." }); return; }

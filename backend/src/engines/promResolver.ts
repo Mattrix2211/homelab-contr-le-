@@ -1,6 +1,7 @@
 // B3-05e / lot 2 (I/O half): reads /api/v1/targets, applies the pure matcher of promTargets.ts, remembers confirmed associations.
 // One shared read per 10 s for every consumer (monitoring loop, diagnostic, routes). A Prometheus that does not answer keeps the LAST GOOD
 // resolution for a bounded time (so a short outage does not blank every history) and is reported as unreadable, never as "no target".
+import { scheduledOffNow } from "./schedules.js";
 import { db } from "../db/client.js";
 import { env } from "../config/env.js";
 import { listTargets, setInstanceResolver, type PromTarget } from "../integrations/prometheus.js";
@@ -17,7 +18,7 @@ let inflight: Promise<PromView> | null = null;
 /** resources that can own machine metrics: hosts, and the guests / Docker hosts / VMs the topology knows with an address */
 export function metricResources(): ResHost[] {
   return listNodes().filter((n) => n.type === "host" || (n.type === "device" && ["lxc", "vm", "docker-host"].includes(n.kind)))
-    .map((n) => ({ id: n.id, name: n.name, address: n.address, expected: n.expected }));
+    .map((n) => ({ id: n.id, name: n.name, address: n.address, expected: (n.expected === "stopped" || scheduledOffNow(n.id) ? "stopped" : "running") as typeof n.expected }));
 }
 export function storedAssociations(): Association[] {
   return (db.prepare("SELECT resource_id, instance FROM prom_target_map").all() as { resource_id: string; instance: string }[]).map((r) => ({ resourceId: r.resource_id, instance: r.instance, origin: "manual" as const }));

@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "../db/client.js";
 import { closeStop, openStop } from "./statePeriods.js";
+import { scheduledOffNow } from "./schedules.js";
 import { recreationBase, containerMatches } from "./lifecycle.js";
 import { HOSTS, SERVICES, DOCKER_HOST_ID, type HostDef, type ServiceDef } from "../config/registry.js";
 
@@ -82,7 +83,7 @@ export function dockerHostId(): string { ensureSeeded(); return listNodes().find
 export function isExpectedStopped(id: string, now = Date.now()): boolean {
   const n = db.prepare("SELECT expected, maintenance_until FROM infra_nodes WHERE id = ?").get(id) as { expected: string; maintenance_until: string | null } | undefined;
   if (!n) return false;
-  return n.expected === "stopped" || (!!n.maintenance_until && new Date(n.maintenance_until).getTime() > now);
+  return n.expected === "stopped" || (!!n.maintenance_until && new Date(n.maintenance_until).getTime() > now) || scheduledOffNow(id, now);
 }
 
 export interface NodeInput { groupName?: string | null; type?: NodeType; kind?: string; name?: string; icon?: string | null; role?: string; address?: string; parentId?: string | null; critical?: boolean;
