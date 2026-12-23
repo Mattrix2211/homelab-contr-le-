@@ -6,7 +6,7 @@ import type { Freshness, ReasonCode, ResourceState, Status } from "../../types.j
 export function agoText(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000)); if (s < 90) return `${s} s`;
   const m = Math.round(s / 60); if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60); return h < 48 ? `${h} h ${String(m % 60).padStart(2, "0")}` : `${Math.floor(h / 24)} j ${h % 24} h`;
+  const h = Math.floor(m / 60); return h < 48 ? `${h} h ${String(m % 60).padStart(2, "0")}` : h % 24 === 0 ? `${h / 24} j` : `${Math.floor(h / 24)} j ${h % 24} h`;
 }
 
 export interface StateInput {

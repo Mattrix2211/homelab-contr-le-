@@ -149,7 +149,7 @@ export function DashboardPage({ target, title, above }: { target: Target; title:
   ) : <button type="button" className="btn btn--sm btn--ghost" onClick={startEdit} disabled={!serverCfg}>Personnaliser</button>;
 
   return (
-    <div className="page" ref={pageRef}>
+    <div className="page page--wide" ref={pageRef}>
       <PageHeader title={title} actions={actions} />
       <div className="sr-only" role="status" aria-live="polite">{note}</div>
       {editing && saveError && <div role="alert" className="ds-note ds-note--crit">Enregistrement impossible. <button className="btn btn--sm btn--ghost" onClick={() => { setSaveError(false); setTick((x) => x + 1); }}>Réessayer</button></div>}

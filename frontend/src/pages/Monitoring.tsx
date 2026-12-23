@@ -146,7 +146,7 @@ export function Monitoring() {
   const probeDown = (kumaProbes.data?.instances ?? []).reduce((s, i) => s + i.counts.down + (i.available ? 0 : 1), 0) || (kuma.data?.monitors ?? []).filter((m) => !m.up).length;
 
   return (
-    <div className="page">
+    <div className="page page--wide">
       <PageHeader title="Supervision" actions={<>
           <OpenLinkButton linkKey="grafana" label="Ouvrir dans Grafana" />
         </>} />

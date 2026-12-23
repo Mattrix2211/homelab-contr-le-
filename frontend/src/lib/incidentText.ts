@@ -4,7 +4,7 @@ import type { Incident } from "../api/types";
 export function duration(ms: number): string {
   const m = Math.max(0, Math.round(ms / 60_000));
   if (m < 1) return "moins d’une minute"; if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60); return h < 48 ? `${h} h ${String(m % 60).padStart(2, "0")}` : `${Math.floor(h / 24)} j ${h % 24} h`;
+  const h = Math.floor(m / 60); return h < 48 ? `${h} h ${String(m % 60).padStart(2, "0")}` : h % 24 === 0 ? `${h / 24} j` : `${Math.floor(h / 24)} j ${h % 24} h`;
 }
 export const KIND_LABEL: Record<Incident["kind"], string> = { outage: "Panne", "common-dependency": "Dépendance commune", "probe-disagreement": "Sondes en désaccord" };
 export const STATUS_LABEL: Record<Incident["status"], string> = { open: "Ouvert", acknowledged: "Pris en compte", resolved: "Rétabli" };

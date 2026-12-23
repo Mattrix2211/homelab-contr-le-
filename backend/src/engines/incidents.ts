@@ -33,7 +33,7 @@ function notify(row: IncidentRow, phase: "opened" | "resolved", at: string, memb
 export function humanDuration(ms: number): string {
   const m = Math.max(0, Math.round(ms / 60_000));
   if (m < 1) return "moins d’une minute"; if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60); return h < 48 ? `${h} h ${String(m % 60).padStart(2, "0")}` : `${Math.floor(h / 24)} j ${h % 24} h`;
+  const h = Math.floor(m / 60); return h < 48 ? `${h} h ${String(m % 60).padStart(2, "0")}` : h % 24 === 0 ? `${h / 24} j` : `${Math.floor(h / 24)} j ${h % 24} h`;
 }
 
 /** Applies one tick's candidates to the stored incidents. Pure with respect to its arguments apart from the database and the notifier. */

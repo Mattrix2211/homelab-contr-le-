@@ -547,7 +547,7 @@ button {
 /* checkboxes never shrink inside a flex row (uniform size) */
 .row input[type="checkbox"] { flex: none; }
 /* phone: a row with several actions wraps instead of crushing its title */
-@media (max-width: 640px) { .row { flex-wrap: wrap; } .row__primary { flex: 1 1 150px; } }
+@media (max-width: 900px) { .row { flex-wrap: wrap; } .row__primary { flex: 1 1 200px; } }
 
 /* ---------- Modal / drawer ---------- */
 .overlay {
