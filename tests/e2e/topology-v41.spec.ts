@@ -15,13 +15,19 @@ function infra(extraContainers = 0) {
 }
 const edges = [{ id: 'e1', from: 'c-grafana', to: 'c-prometheus', kind: 'depends_on' }, { id: 'e2', from: 'c-npm', to: 'c-adguardhome', kind: 'depends_on' }, { id: 'e3', from: 'hass', to: 'mqtt', kind: 'depends_on' }];
 
+const posted: any[] = [];
 async function mount(page: Page, nodes: any[]) {
+  const schedules: any[] = [];
   await page.route('**/*', (r) => (new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort()));
   await page.routeWebSocket('**/*', (s) => s.close());
   await page.route((u) => u.pathname.startsWith('/api/'), async (route) => {
     const p = new URL(route.request().url()).pathname; let body: unknown = {};
     if (p === '/api/auth/me') body = { user: { id: 'u', email: 'a@example.invalid', displayName: 'Fictif', role: 'admin', techScope: 'all', techAccess: true }, csrfToken: 'c' };
     else if (p === '/api/infra') body = { nodes, edges, generatedAt: new Date().toISOString(), canManage: true };
+    else if (/^\/api\/infra\/nodes\/[^/]+\/schedules$/.test(p)) {
+      if (route.request().method() === 'POST') { const b = route.request().postDataJSON(); posted.push(b); if (b.kind === 'weekly' && b.days?.length === 0) return route.fulfill({ status: 400, json: { error: 'days_required' } }); schedules.push({ id: schedules.length + 1, nodeId: 'x', label: b.label ?? '', mode: b.mode, kind: b.kind, days: b.days ?? [], start: b.start ?? null, end: b.end ?? null, tz: b.tz ?? 'Europe/Paris', onceFrom: b.onceFrom ?? null, onceTo: b.onceTo ?? null, graceMinutes: b.graceMinutes ?? null, enabled: true, suspendedUntil: null }); return route.fulfill({ status: 201, json: { id: schedules.length } }); }
+      body = { schedules, offNow: false, offUntil: null, next: [], recent: [], graceMinutes: 10, log: [] };
+    }
     else if (p === '/api/infra/lifecycle') body = { obsoleteAfterHours: 72, counts: {}, duplicates: [], items: [], advice: [] };
     else if (p === '/api/hosts') body = { hosts: [] }; else if (p === '/api/services') body = { services: [] };
     else if (p === '/api/events/alerts') body = { alerts: [] }; else if (p === '/api/events') body = { events: [] };
@@ -87,5 +93,17 @@ test.describe('topologie V4.1', () => {
     await expect(nav.getByRole('button', { name: /Docker Alpha/ })).toBeVisible();
     await nav.getByRole('button', { name: 'Détails' }).click(); await expect(page.getByRole('dialog', { name: 'LXC Docker' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+  test('planification : ajout d’un arrêt récurrent depuis la fiche, jours à choisir, fuseau envoyé, liste mise à jour', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 }); await mount(page, infra(0)); posted.length = 0;
+    await page.goto('/infrastructure'); await page.waitForSelector('.topo-card');
+    await page.locator('.topo-card', { hasText: 'Hyperviseur-Alpha' }).click();
+    const sec = page.getByRole('region', { name: 'Planification de la ressource' }); await expect(sec).toBeVisible();
+    await sec.getByRole('button', { name: 'Ajouter un planning' }).click();
+    const dlg = page.getByRole('dialog').last(); await dlg.getByRole('button', { name: 'Ven' }).click(); await dlg.getByRole('button', { name: 'Sam' }).click();
+    await dlg.getByLabel('Libellé (facultatif)').fill('Nuit'); await dlg.getByRole('button', { name: 'Ajouter', exact: true }).click();
+    await expect(sec.getByText(/Nuit/)).toBeVisible({ timeout: 5000 });
+    expect(posted[0]).toMatchObject({ mode: 'off', kind: 'weekly', start: '22:00', end: '07:00' }); expect(typeof posted[0].tz).toBe('string');
+    expect(posted[0].days).toEqual([1, 2, 3, 4, 7]);
   });
 });

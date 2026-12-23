@@ -7,6 +7,7 @@ import { GuestRow } from "../components/GuestRow";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { SkeletonGrid } from "../components/Skeleton";
+import { NodeSchedule } from "../components/NodeSchedule";
 import { TopologyNavigator } from "../components/TopologyNavigator";
 import { TopologyGraph } from "../components/TopologyGraph";
 import { TopologyTree } from "../components/TopologyTree";
@@ -189,6 +190,7 @@ export function Infrastructure() {
           {canFull && open.review === "accepted" && (open.kind === "docker-host" || !!open.meta?.dockerHost) && <DockerHostDeep />}
           {canFull && open.review === "accepted" && open.kind === "container" && <ContainerDeep node={open} />}
           {canFull && open.review === "accepted" && <ResourceHistory key={`h-${open.id}`} nodeId={open.id} name={open.name} />}
+          {canFull && open.review === "accepted" && <NodeSchedule key={`s-${open.id}`} nodeId={open.id} canEdit={canManage} />}
           {canManage && <InfraNodeActions key={open.id} node={open} all={all} onDone={() => setOpenId(null)} />}
         </ResourceDrawer>
       )}

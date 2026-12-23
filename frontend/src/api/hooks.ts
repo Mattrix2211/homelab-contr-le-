@@ -1197,3 +1197,17 @@ export interface HaGroup { key: string; label: string; total: number; unavailabl
 export interface HaHealth { available: boolean; readable?: boolean; error?: string; enrichment?: "complete" | "partial" | "none"; totalEntities?: number; problemEntities?: number; counts?: { unavailable: number; unknown: number; orphan: number }; notObservable?: { disabled: string; unused: string };
   byIntegration?: HaGroup[] | null; byDevice?: HaGroup[]; byDomain?: HaGroup[]; byZone?: HaGroup[]; causes?: { id: string; label: string; count: number; certainty: "certaine" | "probable" | "possible" }[] }
 export function useHaHealth(enabled = true) { return useQuery({ queryKey: ["ha-health"], enabled, queryFn: () => api.get<HaHealth>("/home-assistant/entities-health"), staleTime: 60_000 }); }
+
+// ---- V4.1: optional recurring schedules per resource
+export interface NodeSchedule { id: number; nodeId: string; label: string; mode: "off" | "on"; kind: "weekly" | "once"; days: number[]; start: string | null; end: string | null; tz: string; onceFrom: string | null; onceTo: string | null; graceMinutes: number | null; enabled: boolean; suspendedUntil: string | null }
+export interface ScheduleOverview { schedules: NodeSchedule[]; offNow: boolean; offUntil: string | null; next: { from: string; to: string }[]; recent: { from: string; to: string }[]; graceMinutes: number; log?: { at: string; actor: string; action: string; detail: string; scheduleId: number | null }[] }
+export interface ScheduleInputBody { label?: string; mode: "off" | "on"; kind: "weekly" | "once"; days?: number[]; start?: string; end?: string; tz?: string; onceFrom?: string; onceTo?: string; graceMinutes?: number | null }
+export const useNodeSchedules = (id: string, enabled = true) => useQuery({ queryKey: ["infra", "schedules", id], enabled, queryFn: () => api.get<ScheduleOverview>(`/infra/nodes/${encodeURIComponent(id)}/schedules`), staleTime: 30_000 });
+export function useScheduleActions(nodeId: string) {
+  const qc = useQueryClient(); const done = () => { void qc.invalidateQueries({ queryKey: ["infra"] }); void qc.invalidateQueries({ queryKey: ["incidents"] }); };
+  return {
+    create: useMutation({ mutationFn: (b: ScheduleInputBody) => api.post(`/infra/nodes/${encodeURIComponent(nodeId)}/schedules`, b), onSuccess: done }),
+    patch: useMutation({ mutationFn: ({ id, patch }: { id: number; patch: { enabled?: boolean; suspendedUntil?: string | null } }) => api.patch(`/infra/schedules/${id}`, patch), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: number) => api.delete(`/infra/schedules/${id}`), onSuccess: done }),
+  };
+}
