@@ -83,3 +83,11 @@ Copier **avant** la phrase de passe de sauvegarde (`secrets/backup-passphrase.md
 
 ### Déclarer le M710q volontairement éteint (à faire par vous, pas fait par Squale)
 *Infrastructure › M710q › Arrêt volontaire* (interrupteur) — il disparaît des pannes, de la disponibilité (durée retirée du dénominateur) et des alertes ; une reprise inattendue est signalée. Pour une maintenance temporaire : *Planifier une maintenance* (motif obligatoire).
+
+## V4.1 — points supplémentaires (après installation de la révision V4.1)
+23. **Topologie** : boutons *Arbre / Vertical / Par machine* (choix mémorisé) ; sur écran large, « Par machine » met les machines côte à côte. Recherche : saisir un nom centre la carte. Sur téléphone : onglet *Naviguer* (fil d’Ariane, héberge / dépend de / utilisé par / lié à, logos).
+24. **Centre de notifications** (cloche) : Échap le ferme et rend le focus ; un clic ailleurs (y compris sur le menu latéral) le ferme ; tient dans l’écran du téléphone.
+25. **Planification** (fiche d’une ressource acceptée, administrateur) : ajouter un arrêt récurrent (ex. 22:00 → 07:00, jours choisis, fuseau), un arrêt exceptionnel, des heures de fonctionnement ; suspendre 24 h, désactiver, supprimer ; historique. Vérifier que l’arrêt prévu n’alerte pas et sort du dénominateur de disponibilité. **À essayer d’abord sur une ressource non critique.**
+26. **Compte restreint (Carla)** : un conteneur « remplacé par » ne révèle plus le nom du successeur s’il n’est pas autorisé pour ce compte.
+27. **Pages Cockpit / Supervision** : occupent toute la largeur sur grand écran ; listes de conteneurs lisibles sur tablette.
+28. **Stockage du Raspberry Pi** : voir `STOCKAGE-RASPBERRY-PI.md` — vérifier sur la machine (`findmnt`, `df`) si `/etc/hosts` et `/tmp` sont réellement deux espaces ; la saturation de `mmcblk0p7` (87,4 %) est, elle, mesurée.

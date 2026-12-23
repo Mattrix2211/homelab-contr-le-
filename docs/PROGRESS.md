@@ -224,3 +224,9 @@ Audit, matrice de couverture (≈ 70 exigences), inventaire des anomalies A-01�
 - **Réalisé** : topologie du quotidien, graphiques Recharts comparables (réseau, disques, stockage), couches de stockage, cohérence entre pages (4 écarts de l'archive v2 : cause et correction dans `docs/B3-05E-LIVRAISON.md` §10), protections (hôte, recréation, perte d'intégration), mesures navigateur et backend, doctrine « réutilisation prioritaire » dans `CLAUDE.md`, procédure de recette réelle `docs/RECETTE-REELLE.md`.
 - **Qualification** : voir `docs/SESSION-NUIT-HOMELAB.md` (CI par commit). Rien n'est validé sur l'infrastructure réelle.
 - **Reprise** : `docs/SESSION-NUIT-HOMELAB.md` (prochaine action précise) ; décisions à prendre : `docs/DECISIONS-EN-ATTENTE.md`.
+
+## V4.1 (23/12) — Réalisé / Qualification / Git / Blocages / Suite
+- **Réalisé** : topologie (3 dispositions, navigation, recherche centrée, pleine largeur), centre de notifications corrigé, migration 037 + planification (arrêts récurrents), correction d’une fuite `replacedBy` pour comptes restreints, revue graphique 7 résolutions, cache des fuseaux, test de mise à jour depuis 3467598 et de retour arrière.
+- **Qualification** : voir CI de la dernière révision ; local : e2e 154 passés, vitest ciblés verts. Retour arrière réel (script) non exécuté : démontré par test (archive d’avant mise à jour valide ; code V3 sur base migrée ne perd rien ; seules les données créées après la mise à jour — plannings — sont ignorées).
+- **Blocages** : rien de déployé ni validé sur l’infrastructure réelle ; agent Docker / CPU / mémoire non mesurés.
+- **Suite** : installer la révision, dérouler `RECETTE-REELLE.md` points 23–28 ; décider des changements réels de configuration avec le PO.
