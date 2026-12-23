@@ -78,7 +78,7 @@ await step("cohérence entre les pages", async () => {
   await ensureScenario("functional", admin);
   const cap = (await api("GET", "/capacity", undefined, admin)).json; const nas = cap.disks.filter((d) => /NAS/i.test(d.hostName));
   check("Capacité : le NAS arrêté n’a aucune mesure « en direct » ni prévision", nas.every((d) => d.freshness === "historical" && d.forecast.kind === "unavailable"), JSON.stringify(nas.map((d) => d.freshness)));
-  check("Capacité : une machine sans cible est listée « sans mesure » avec sa raison", cap.unmeasured.some((u) => /PC de jeu/.test(u.hostName) && u.code === "no_target"));
+  check("Capacité : une machine sans cible est listée « sans mesure » avec sa raison", cap.unmeasured.some((u) => /PC de jeu/.test(u.hostName) && u.code === "no_target"), JSON.stringify({ available: cap.available, reason: cap.reason, disks: cap.disks.length, unmeasured: cap.unmeasured.map((u) => `${u.hostName}:${u.code}`), at: cap.checkedAt }));
   const distinct = new Set(cap.disks.filter((d) => d.freshness === "live").map((d) => d.usedPercent)).size;
   check("Capacité : les machines n’ont pas toutes les mêmes valeurs (aucune série partagée)", distinct > 1, String(distinct));
   const ev = (await api("GET", "/events/alerts", undefined, admin)).json; const alerts = ev.alerts ?? ev.events ?? [];
