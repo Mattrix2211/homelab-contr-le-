@@ -98,7 +98,7 @@ export function CapacityPanel() {
         <Ranking title="Conteneurs · CPU" unit="%" r={data.topCpu} />
         <Ranking title="Conteneurs · mémoire" unit="Mio" r={data.topRam} />
       </div>
-      <div className="text-tertiary" style={{ fontSize: 12.5 }} data-testid="capacity-storage-note">Plus gros consommateurs de stockage : non mesurable aujourd’hui. {data.topStorage.reason}</div>
+      <div className="text-tertiary" style={{ fontSize: 12.5 }} data-testid="capacity-storage-note">Plus gros consommateurs de stockage : non mesurable<InfoButton title="Pourquoi ce n’est pas mesuré">{data.topStorage.reason}</InfoButton></div>
     </div>
   );
 }

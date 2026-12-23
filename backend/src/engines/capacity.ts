@@ -34,7 +34,7 @@ export function setCapacityThresholds(t: Partial<CapacityThresholds>, by: string
 export interface DiskCapacity { hostId: string; hostName: string; mountpoint: string; /** file system → device → what the device is (physical partition, logical volume, pool, share…) */ layer: StorageLayer; alsoMountedAt: string[]; /** measured by node_exporter (Prometheus); null = not reported, never zero */ sizeBytes: number | null; usedBytes: number | null; availBytes: number | null; source: string; usedPercent: number | null; forecast: Forecast; trend: ReturnType<typeof consumptionTrend>; level: "ok" | "warning" | "critical";
   freshness: "live" | "historical"; lastSampleAt: string | null; voluntaryStop: boolean }
 /** A machine for which no capacity can be shown, and why (no Prometheus target, voluntary stop, unreadable source…) — never a blank, never zero. */
-export interface Unmeasured { hostId: string; hostName: string; reason: string; code: "no_target" | "voluntary_stop" | "no_series" | "unreadable" | "stale" }
+export interface Unmeasured { hostId: string; hostName: string; reason: string; code: "no_target" | "target_down" | "voluntary_stop" | "no_series" | "unreadable" | "stale" }
 export interface Consumer { name: string; value: number }
 export interface CapacityView {
   checkedAt: string; thresholds: CapacityThresholds;
@@ -120,7 +120,7 @@ async function compute(): Promise<CapacityView> {
         base.disks.push({ hostId: h.id, hostName: h.name, layer: classifyFs(s.metric), alsoMountedAt: [], sizeBytes: null, usedBytes: null, availBytes: null, source: "node_exporter (Prometheus), dernière mesure connue", mountpoint: s.metric.mountpoint ?? "?", usedPercent: Math.round(last.v * 10) / 10, forecast: unavailableForecast(stopped ? "Machine arrêtée volontairement : aucune prévision, dernière mesure connue seulement." : "Aucune mesure récente : aucune prévision, dernière mesure connue seulement."), trend: null, level: "ok", freshness: "historical", lastSampleAt: new Date(last.t * 1000).toISOString(), voluntaryStop: stopped }); }
       if (old.some((s) => s.samples.length)) return;
     }
-    if (fs.length === 0) { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: stopped ? "voluntary_stop" : "no_series", reason: stopped ? "Arrêt volontaire : aucune mesure sur la période." : "La cible répond mais ne fournit aucune mesure de disque (node_filesystem_*)." }); return; }
+    if (fs.length === 0) { base.unmeasured.push({ hostId: h.id, hostName: h.name, code: stopped ? "voluntary_stop" : ts === "down" || ts === "stale" ? "target_down" : "no_series", reason: stopped ? "Arrêt volontaire : aucune mesure sur la période." : ts === "down" || ts === "stale" ? "La cible Prometheus ne répond plus : aucune mesure de disque sur la période (si la machine est éteinte volontairement, déclarez-le dans Infrastructure)." : "La cible répond mais ne fournit aucune mesure de disque (node_filesystem_*)." }); return; }
     const now = Date.now() / 1000;
     const lastOf = (rows: unknown, m: Record<string, string>): number | null => { const r = (rows as { metric: Record<string, string>; samples: { t: number; v: number }[] }[] | undefined)?.find((x) => x.metric.mountpoint === m.mountpoint && x.metric.device === m.device); const v = r?.samples.at(-1)?.v; return typeof v === "number" && Number.isFinite(v) ? v : null; };
     const hostDisks: DiskCapacity[] = [];

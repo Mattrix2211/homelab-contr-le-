@@ -412,7 +412,7 @@ export interface CapacityTrend { recentAvg: number; priorAvg: number; delta: num
 export interface CapacityView {
   checkedAt: string; thresholds: CapacityThresholds; available: boolean; reason: string | null;
   disks: { hostId: string; hostName: string; mountpoint: string; layer?: { kind: string; label: string; device: string; fstype: string }; alsoMountedAt?: string[]; sizeBytes?: number | null; usedBytes?: number | null; availBytes?: number | null; source?: string; usedPercent: number | null; forecast: CapacityForecast; trend: CapacityTrend | null; level: "ok" | "warning" | "critical"; freshness: "live" | "historical"; lastSampleAt: string | null; voluntaryStop: boolean }[];
-  unmeasured: { hostId: string; hostName: string; reason: string; code: "no_target" | "voluntary_stop" | "no_series" | "unreadable" | "stale" }[];
+  unmeasured: { hostId: string; hostName: string; reason: string; code: "no_target" | "target_down" | "voluntary_stop" | "no_series" | "unreadable" | "stale" }[];
   hostTrends: { hostId: string; hostName: string; metric: "cpu" | "ram"; trend: CapacityTrend }[];
   topCpu: { source: "cadvisor" | "agent" | "none"; items: { name: string; value: number }[] };
   topRam: { source: "cadvisor" | "agent" | "none"; items: { name: string; value: number }[] };

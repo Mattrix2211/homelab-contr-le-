@@ -89,6 +89,8 @@ export function CockpitMachines(_p: WidgetProps) {
             {open.tempC !== undefined && <DrawerMetricRow label="Température" value={`${Math.round(open.tempC)}°C`} />}
             <DrawerMetricRow label="Actif depuis" value={formatUptime(open.uptimeSeconds)} />
           </div>
+          {/* the panel is a summary: the full sheet (hosted resources, history, relations, planning) lives in Infrastructure */}
+          <div className="drawer__section"><Link className="btn btn--sm btn--primary" to="/infrastructure" state={{ focus: open.id }} data-testid="open-in-infra">Ouvrir dans l’infrastructure</Link></div>
         </ResourceDrawer>
       )}
     </>
