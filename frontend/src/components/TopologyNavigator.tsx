@@ -9,7 +9,7 @@ import { StateBadge, StatusBadge } from "./StatusBadge";
 export function TopologyNavigator({ nodes, edges, visible, selectedId, onSelect }: { nodes: InfraNode[]; edges: InfraEdge[]; visible?: Set<string>; selectedId: string | null; onSelect: (id: string) => void }) {
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const shown = (n: InfraNode) => !visible || visible.has(n.id);
-  const roots = useMemo(() => buildForest(nodes).map((t) => t.node).filter(shown), [nodes, visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const roots = useMemo(() => buildForest(nodes).map((t) => t.node).filter(shown), [nodes, visible]);
   const [focusId, setFocusId] = useState<string | null>(null);
   const focus = focusId ? byId.get(focusId) ?? null : null;
   const path = useMemo(() => { const out: InfraNode[] = []; for (let c = focus, g = 0; c && g < 20; c = c.parentId ? byId.get(c.parentId) ?? null : null, g++) out.unshift(c); return out; }, [focus, byId]);
