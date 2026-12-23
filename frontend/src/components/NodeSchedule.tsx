@@ -18,7 +18,8 @@ export function NodeSchedule({ nodeId, canEdit }: { nodeId: string; canEdit: boo
   const tz0 = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris"; } catch { return "Europe/Paris"; } })();
   const [f, setF] = useState({ kind: "off-weekly", days: [1, 2, 3, 4, 5, 6, 7] as number[], start: "22:00", end: "07:00", tz: tz0, from: localInput(new Date()), to: localInput(new Date(Date.now() + 7 * 86_400_000)), grace: "", label: "" });
   const run = async (p: Promise<unknown>, ok: string) => { try { await p; push("success", ok); } catch (e) { push("error", e instanceof Error ? e.message : "Impossible d’enregistrer"); throw e; } };
-  if (q.isLoading || !q.data) return null;
+  // a malformed or unexpected answer (older server, proxy error page) must never take the resource sheet down: show nothing
+  if (q.isLoading || !q.data || !Array.isArray((q.data as { schedules?: unknown }).schedules)) return null;
   const o = q.data; const [mode, kind] = f.kind.split("-") as ["off" | "on", "weekly" | "once"];
   const body = (): ScheduleInputBody => ({ label: f.label || undefined, mode, kind, ...(kind === "weekly" ? { days: f.days, start: f.start, end: f.end, tz: f.tz } : { onceFrom: new Date(f.from).toISOString(), onceTo: new Date(f.to).toISOString() }), graceMinutes: f.grace === "" ? null : Number(f.grace) });
   return (
