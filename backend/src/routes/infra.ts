@@ -7,7 +7,7 @@ import { filterSnapshot, filterTopology, isFullTech, requireFullTech } from "../
 import { CONTAINER_SERIES, HOST_SERIES, isPeriod, resourceSeries } from "../engines/seriesCatalog.js";
 import { promInstanceFor, type PromTarget } from "../integrations/prometheus.js";
 import { clearAssociation, currentPromView, refreshPromView, resolvedInstance, setAssociation } from "../engines/promResolver.js";
-import { DEFAULT_OBSOLETE_AFTER_HOURS, LIFECYCLE_LABEL, adviceFor, duplicateGroups, lifecycleOf } from "../engines/lifecycle.js";
+import { DEFAULT_OBSOLETE_AFTER_HOURS, LIFECYCLE_LABEL, adviceFor, liveContainerName, duplicateGroups, lifecycleOf } from "../engines/lifecycle.js";
 import { allProtections } from "../engines/protection.js";
 import { RESUME_KEY, periodsList, resumeGraceMinutes } from "../engines/statePeriods.js";
 import { getSetting, setSetting } from "../engines/permissions.js";
@@ -73,7 +73,8 @@ infraRouter.get("/:id/series", requireFullTech, async (req, res) => {
     return res.status(404).json({ error: "no_prometheus_target", message: "Aucune cible Prometheus n’est associée à cette ressource : associez-la dans Administration › Prometheus" });
   }
   if (n.kind === "container" || (n.type === "service" && (n.meta as any).containerNames?.length)) {
-    const cname = ((n.meta as any).containerNames?.[0] as string | undefined) ?? n.name;
+    const configured = ((n.meta as any).containerNames as string[] | undefined)?.length ? (n.meta as any).containerNames as string[] : [n.name];
+    const cname = liveContainerName(configured, getSnapshot().containers);
     return res.json({ kind: "container", ...(await resourceSeries(CONTAINER_SERIES, cname, period, compare)) });
   }
   return res.status(404).json({ error: "no_series", message: "Aucun historique pour ce type de ressource" });

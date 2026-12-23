@@ -8,7 +8,7 @@ import { Skeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../store/auth";
 import { InfoButton } from "../components/InfoButton";
-import { formatMb, formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
+import { formatImage, formatMb, formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
 
 type Filter = "all" | "running" | "stopped" | "unhealthy" | "updates";
 
@@ -152,7 +152,7 @@ export function Services() {
       </div>
 
       {open && (
-        <ResourceDrawer title={open.name} subtitle={open.image} status={open.status} onClose={() => setOpenId(null)}>
+        <ResourceDrawer title={open.name} subtitle={formatImage(open.image)} status={open.status} onClose={() => setOpenId(null)}>
           <div className="drawer__section">
             <div className="metric-row" style={{ padding: "6px 0", borderBottom: "1px solid var(--color-border)" }}>
               <span className="metric-row__label">CPU</span>

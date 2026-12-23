@@ -38,7 +38,8 @@ export function InfraNodeActions({ node, all, onDone }: { node: InfraNode; all: 
         <button className="btn btn--sm btn--ghost" onClick={() => open("merge")}>Doublon…</button>
       </div>
       <div style={{ marginTop: 12 }}>
-        <Switch label="Arrêt volontaire" checked={node.expected === "stopped"} onChange={(v) => void run(v ? { expected: "stopped" } : { expected: "running" }, v ? "Arrêt volontaire enregistré" : "Reprise de la supervision").catch(() => undefined)} />
+        <div className="ds-switchrow"><span id="vol-stop-l">Arrêt volontaire</span>
+        <Switch label="Arrêt volontaire" checked={node.expected === "stopped"} onChange={(v) => void run(v ? { expected: "stopped" } : { expected: "running" }, v ? "Arrêt volontaire enregistré" : "Reprise de la supervision").catch(() => undefined)} /></div>
         <div className="ds-note">Une ressource arrêtée volontairement n’est jamais comptée comme une panne.</div>
       </div>
 

@@ -1,3 +1,4 @@
+import { formatImage } from "../lib/format";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSearch } from "../api/hooks";
@@ -78,7 +79,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
               {data.containers.map((c) => (
                 <div key={c.id} className="palette__item" onClick={() => go("/services")}>
                   <span>{c.name}</span>
-                  <span className="text-tertiary mono" style={{ fontSize: 11 }}>{c.image}</span>
+                  <span className="text-tertiary mono" style={{ fontSize: 11 }}>{formatImage(c.image)}</span>
                 </div>
               ))}
             </>

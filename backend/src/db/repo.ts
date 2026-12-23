@@ -197,6 +197,9 @@ export const eventsRepo = {
       )
       .all();
   },
+  activeAlertSources(prefix: string): string[] {
+    return (db.prepare(`SELECT DISTINCT source FROM events WHERE category = 'alert' AND active = 1 AND source LIKE ?`).all(`${prefix}%`) as { source: string }[]).map((r) => r.source);
+  },
   resolveAlertsBySource(source: string) {
     db.prepare(
       `UPDATE events SET active = 0, resolved_at = datetime('now')

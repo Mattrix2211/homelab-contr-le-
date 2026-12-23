@@ -1,5 +1,5 @@
 import type { ContainerInfo } from "../api/types";
-import { formatMb, formatPercent, formatUptime } from "../lib/format";
+import { formatImage, formatMb, formatPercent, formatUptime } from "../lib/format";
 import { StatusBadge } from "./StatusBadge";
 import { ActionButton } from "./ActionButton";
 import { useContainerAction } from "../api/hooks";
@@ -28,7 +28,7 @@ export function ContainerRow({
             Mise à jour
           </span>
         )}
-        <div className="row__secondary mono">{container.image}</div>
+        <div className="row__secondary mono">{formatImage(container.image)}</div>
         {container.replacedBy && <div className="row__secondary" data-testid="replaced-by">Ancienne instance, remplacée par {container.replacedBy} · ni panne ni arrêt volontaire</div>}
         {guard && <div className="row__secondary" data-testid="guard-reason">{guard.kind === "protected" ? guard.reason : "Arrêt et redémarrage indisponibles : Squale n’est pas encore sûr de ne pas s’interrompre lui-même (voir Administration › Protections)."}</div>}
       </div>

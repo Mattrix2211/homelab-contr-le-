@@ -35,7 +35,10 @@ export const fsDisplayName = (mountpoint: string, layer: { device: string }) => 
 
 /** The same file system reached through different device labels (a bind mount seen as another block device, an overlay over the root disk) reports
  *  EXACTLY the same size and free space: a distinct disk practically never does. Merge those, keep the shortest mount point, list the others. Needs both figures. */
-export interface FsEntry { mountpoint: string; layer: { fstype: string }; sizeBytes: number | null; availBytes: number | null; alsoMountedAt: string[] }
+/** When two device labels describe one file system, the support is the most specific one (a real partition beats a label like zram or an unknown device). */
+const LAYER_RANK: Record<string, number> = { physical_partition: 0, logical_volume: 1, pool_dataset: 1, network_share: 2, unknown: 3, virtual: 4 };
+const rankOf = (l: { kind?: string }) => LAYER_RANK[l.kind ?? "unknown"] ?? 3;
+export interface FsEntry { mountpoint: string; layer: { fstype: string; kind?: string }; sizeBytes: number | null; availBytes: number | null; alsoMountedAt: string[] }
 export function mergeSameFs<T extends FsEntry>(entries: T[]): T[] {
   const out: T[] = []; const by = new Map<string, T>();
   for (const e of entries) {
@@ -43,6 +46,7 @@ export function mergeSameFs<T extends FsEntry>(entries: T[]): T[] {
     const key = `${e.layer.fstype}|${e.sizeBytes}|${e.availBytes}`; const have = by.get(key);
     if (!have) { by.set(key, e); out.push(e); continue; }
     const [keep, drop] = (e.mountpoint.length < have.mountpoint.length || (isTechnicalMount(have.mountpoint) && !isTechnicalMount(e.mountpoint))) ? [e, have] : [have, e];
+    if (rankOf(drop.layer) < rankOf(keep.layer)) keep.layer = drop.layer as typeof keep.layer;   // the mount point stays the readable one, the support is the most specific label
     keep.alsoMountedAt = [...new Set([...keep.alsoMountedAt, drop.mountpoint, ...drop.alsoMountedAt])].filter((m) => m !== keep.mountpoint);
     if (keep !== have) { out[out.indexOf(have)] = keep; by.set(key, keep); }
   }

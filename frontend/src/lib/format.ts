@@ -87,3 +87,11 @@ export function averageMeasured(values: Array<number | undefined | null>): numbe
 export function formatRatio(part: number, total: number): string {
   return total > 0 ? `${part}/${total}` : "—";
 }
+
+/** An image Docker only knows by its digest ("sha256:759e…", no repository tag — typical of images pulled by a Compose file or pruned of their tag) is unreadable:
+ *  say what it is, keep the short digest for whoever needs it. A tagged image is returned unchanged. */
+export function formatImage(image?: string): string {
+  if (!image) return "—";
+  const m = /^(?:sha256:)?([0-9a-f]{64})$/i.exec(image);
+  return m ? `image sans nom · ${m[1].slice(0, 12)}` : image;
+}

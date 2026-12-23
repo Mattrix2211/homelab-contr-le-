@@ -60,6 +60,15 @@ export const containerMatches = (containerName: string, configured: string): boo
   return !!n && (c === n || c.includes(n));
 };
 
+/** The container whose Prometheus series describe a resource: the one the live monitoring matches (same rule), so a service configured as "frigate" whose running container is
+ *  "frigate-old-old" is charted from the container that really runs. An exact name wins, then a running one; with no match the first configured name is kept (a truthful empty chart). */
+export function liveContainerName(configured: string[], containers: { name: string; state?: string; status?: string }[]): string {
+  const hits = containers.filter((c) => configured.some((n) => containerMatches(c.name, n)));
+  const exact = hits.find((c) => configured.includes(c.name)); if (exact) return exact.name;
+  const running = hits.find((c) => /running|up/i.test(c.state ?? c.status ?? "")) ?? hits[0];
+  return running?.name ?? configured[0];
+}
+
 /** What to do with a PROPOSED resource, and why — computed, never applied: the operator decides. "certain" = nothing in the data argues against it. */
 export interface AdviceNode { id: string; name: string; kind: string; review: string; parentId: string | null; lifecycle: Lifecycle; absentSince: string | null; meta?: { composeService?: string } }
 export interface Advice { id: string; action: "accept" | "archive" | "check"; certainty: "certain" | "probable" | "to_check"; why: string; matches?: { id: string; name: string }; consequence: string }

@@ -2,7 +2,7 @@ import { useContainerDetail, useDockerSummary, useDockerUsage, useProxmoxOvervie
 import type { InfraNode } from "../api/types";
 import { DrawerMetricRow } from "./ResourceDrawer";
 import { EmptyState } from "./EmptyState";
-import { formatBytes, formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
+import { formatBytes, formatImage, formatPercent, formatRelativeTime, formatUptime } from "../lib/format";
 
 /** Docker: what the engine itself reports about one container (restarts, health, limits, image, volumes, networks). Nothing is derived. */
 export function ContainerDeep({ node }: { node: InfraNode }) {
@@ -14,7 +14,7 @@ export function ContainerDeep({ node }: { node: InfraNode }) {
   return (
     <div className="drawer__section" aria-label="Détail du conteneur">
       <div className="section-title" style={{ marginBottom: 8 }}>Conteneur</div>
-      <DrawerMetricRow label="Image" value={d.image} />
+      <DrawerMetricRow label="Image" value={formatImage(d.image)} />
       <DrawerMetricRow label="Redémarrages" value={`${d.restartCount}${d.restartPolicy ? ` · politique « ${d.restartPolicy} »` : ""}`} />
       <DrawerMetricRow label="Santé" value={d.health ? `${d.health.status}${d.health.failingStreak ? ` · ${d.health.failingStreak} échec(s) de suite` : ""}` : "Aucune sonde de santé"} />
       <DrawerMetricRow label="Démarré" value={d.startedAt ? formatRelativeTime(d.startedAt) : "—"} />

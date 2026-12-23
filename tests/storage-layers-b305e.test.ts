@@ -28,6 +28,11 @@ describe('V4: same file system under two device labels, technical mounts', () =>
     const r = mergeSameFs([e('/etc/hosts', '/dev/mmcblk0p7', 1e10, 1.26e9), e('/tmp', '/dev/zram2', 1e10, 1.26e9)]);
     expect(r).toHaveLength(1); expect(r[0].mountpoint).toBe('/tmp'); expect(r[0].alsoMountedAt).toEqual(['/etc/hosts']);
   });
+  it('the merged entry keeps the readable mount point but the most specific support (a real partition beats a zram label)', () => {
+    const k = (kind: string) => ({ ...e('/x', 'd', 1e10, 1e9), layer: { fstype: 'ext4', device: 'd', kind } });
+    const a = { ...k('unknown'), mountpoint: '/tmp', layer: { fstype: 'ext4', device: '/dev/zram2', kind: 'unknown' } }, b = { ...k('physical_partition'), mountpoint: '/etc/hosts', layer: { fstype: 'ext4', device: '/dev/mmcblk0p7', kind: 'physical_partition' } };
+    const r = mergeSameFs([a, b]); expect(r).toHaveLength(1); expect(r[0].mountpoint).toBe('/tmp'); expect(r[0].layer.device).toBe('/dev/mmcblk0p7');
+  });
   it('different sizes stay two disks (a real saturation is never hidden), and unknown sizes are never merged', () => {
     expect(mergeSameFs([e('/etc/hosts', 'a', 1e10, 1.2e9), e('/tmp', 'b', 2e9, 2.6e8)])).toHaveLength(2);
     expect(mergeSameFs([e('/a', 'a', null, null), e('/b', 'b', null, null)])).toHaveLength(2);
@@ -40,5 +45,16 @@ describe('V4: same file system under two device labels, technical mounts', () =>
     expect(isTechnicalMount('/etc/hosts')).toBe(true); expect(isTechnicalMount('/tmp')).toBe(false); expect(isTechnicalMount('/')).toBe(false);
     expect(fsDisplayName('/etc/hosts', { device: '/dev/mmcblk0p7' })).toBe('partition système /dev/mmcblk0p7');
     expect(fsDisplayName('/data', { device: 'x' })).toBe('/data');
+  });
+});
+
+import { liveContainerName } from '../backend/src/engines/lifecycle.js';
+describe('V4.2: series follow the container the live monitoring matches', () => {
+  it('a service configured as "frigate" is charted from the running "frigate-old-old"', () => {
+    expect(liveContainerName(['frigate'], [{ name: 'adguard', state: 'running' }, { name: 'frigate-old-old', state: 'running' }])).toBe('frigate-old-old');
+  });
+  it('an exact name wins; with no match the configured name is kept (an honest empty chart)', () => {
+    expect(liveContainerName(['grafana'], [{ name: 'grafana-agent', state: 'running' }, { name: 'grafana', state: 'running' }])).toBe('grafana');
+    expect(liveContainerName(['absent'], [{ name: 'other', state: 'running' }])).toBe('absent');
   });
 });

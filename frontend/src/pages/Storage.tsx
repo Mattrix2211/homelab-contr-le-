@@ -17,6 +17,7 @@ import {
   useRemoveBackup,
 } from "../api/hooks";
 import { StorageCard } from "../components/StorageCard";
+import { CapacityPanel } from "../components/CapacityPanel";
 import { HostCard } from "../components/HostCard";
 import { DiskCard } from "../components/DiskCard";
 import { OpenLinkButton } from "../components/OpenLinkButton";
@@ -184,6 +185,9 @@ export function Storage() {
           {storageHosts.map((h) => <HostCard key={h.id} host={h} />)}
         </div>
       ) : null}
+
+      {/* the disks of the machines Squale really measures (M83, Raspberry Pi…): the same figures and forecasts as Supervision, not a second computation */}
+      <CapacityPanel />
 
       {available?.available === false ? (
         <EmptyState

@@ -154,6 +154,9 @@ export const daysPhrase = (range: [number | null, number | null]) => { const lo 
 
 /** Configurable alerts: threshold crossed, or a forecast that is both near AND trustworthy (never on a weak trend). */
 function reconcileCapacityAlerts(v: CapacityView) {
+  // an alert whose file system is no longer a measured disk of its host (merged with another mount point, unmounted) must not stay raised forever
+  const live = new Set(v.disks.map((d) => `capacity:${d.hostId}:${d.mountpoint}`)); const measured = new Set(v.disks.map((d) => d.hostId));
+  for (const a of eventsRepo.activeAlertSources("capacity:")) { const host = a.split(":")[1]; if (measured.has(host) && !live.has(a)) eventsRepo.resolveAlertsBySource(a); }
   for (const d of v.disks) {
     const src = `capacity:${d.hostId}:${d.mountpoint}`;
     if (d.freshness === "historical") { eventsRepo.resolveAlertsBySource(src); continue; }   // an old measure never raises (and clears) nothing: it is only displayed, dated

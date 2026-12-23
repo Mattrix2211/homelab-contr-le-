@@ -16,6 +16,8 @@ export function ProposalsAdvisor({ canEdit }: { canEdit: boolean }) {
   const patch = usePatchInfraNode(); const life = useLifecycleActions(); const { push } = useToast();
   const [confirm, setConfirm] = useState<null | { kind: "accept" | "archive"; ids: string[]; names: string[] }>(null);
   const advice = data?.advice ?? [];
+  // many proposals must not push the map three screens down: from 4 up they are folded behind "Examiner" (the bulk actions stay in the header)
+  const [openList, setOpenList] = useState<boolean | null>(null); const expanded = openList ?? advice.length <= 3;
   const byId = useMemo(() => new Map((data?.items ?? []).map((i) => [i.id, i])), [data]);
   const groups = useMemo(() => {
     const m = new Map<string, Advice[]>();
@@ -37,10 +39,11 @@ export function ProposalsAdvisor({ canEdit }: { canEdit: boolean }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span className="section-title" style={{ margin: 0, flex: 1 }}>{plural(advice.length, "proposition", "propositions")}
           <InfoButton title="Comment Squale propose">Chaque proposition est une ressource vue par la découverte et pas encore validée. Squale indique pourquoi, à quoi elle ressemble parmi vos ressources, ce qu’il recommande et ce que cela change. « Certain » = rien dans les données ne s’y oppose. Rien n’est appliqué sans votre action ; archiver masque seulement, l’historique est conservé et l’archive se restaure.</InfoButton></span>
+        {advice.length > 3 && <button className="btn btn--sm btn--ghost" aria-expanded={expanded} onClick={() => setOpenList(!expanded)}>{expanded ? "Masquer le détail" : "Examiner"}</button>}
         {canEdit && sure("accept").length > 0 && <button className="btn btn--sm btn--primary" onClick={() => setConfirm({ kind: "accept", ids: sure("accept").map((a) => a.id), names: names(sure("accept").map((a) => a.id)) })}>Valider les propositions certaines ({sure("accept").length})</button>}
         {canEdit && sure("archive").length > 0 && <button className="btn btn--sm btn--ghost" onClick={() => setConfirm({ kind: "archive", ids: sure("archive").map((a) => a.id), names: names(sure("archive").map((a) => a.id)) })}>Archiver les anciennes copies ({sure("archive").length})</button>}
       </div>
-      {groups.map(([host, list]) => (
+      {expanded && groups.map(([host, list]) => (
         <div key={host} style={{ marginTop: 10 }}>
           <div className="text-tertiary" style={{ fontSize: 12.5, marginBottom: 4 }}>{host}</div>
           <div className="row-list">
