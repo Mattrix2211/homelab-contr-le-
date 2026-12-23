@@ -48,12 +48,12 @@ Décisions validées : migration 037 (arrêts récurrents) autorisée ; M710q vo
 
 | P | Sujet | État |
 |---|---|---|
-| 1 | Topologie : 3 dispositions (Arbre / Vertical / Par machine), mémorisée ; vue « Naviguer » (fil d'Ariane, héberge / dépend de / utilisé par / lié à, logos) par défaut sur téléphone ; page pleine largeur ; bloc en grille avec un seul trait d'hébergement ; tests `topology-v41` (7) | fait, testé local, **à qualifier en CI** |
-| 2 | Interactions de chaque page Homelab (tests réels) | à faire |
-| 3 | Permissions / non-régression V4 (Carla, propositions, archivage, restauration…) | à faire |
-| 4 | Stockage Raspberry Pi (deux montages du même espace ?) | à faire |
-| 5 | Arrêts récurrents (migration 037) | à faire |
-| 6 | Revue graphique 7 résolutions | à faire |
-| 7 | Performance V3 vs V4 | à faire |
-| 8 | Réutilisation open source | à faire |
-| 9 | Qualification finale + mise à jour depuis 3467598 + retour arrière avec 037 | à faire |
+| 1 | Topologie : 3 dispositions, navigation « Naviguer » (défaut téléphone), recherche avec centrage, pleine largeur | développé, testé localement (8 e2e), vérifié visuellement (captures synthétiques) |
+| 2 | Interactions de chaque page Homelab | testé localement (9 e2e) ; défaut réel corrigé : centre de notifications (Échap, clic extérieur) |
+| 3 | Permissions / non-régression V4 | testé localement (7 tests). **Fuite réelle corrigée** : `replacedBy` révélait à un compte restreint le nom d'un conteneur successeur non autorisé |
+| 4 | Stockage Raspberry Pi | documenté (`docs/STOCKAGE-RASPBERRY-PI.md`) : « deux vraies partitions » **non établi** ; saturation de `mmcblk0p7` réelle |
+| 5 | Arrêts récurrents (migration 037) | développé, testé localement (14 tests, 3 fuseaux), interface dans le panneau ; non validé sur l'infrastructure réelle |
+| 6 | Revue graphique 7 résolutions | faite (test `ux-review-v41`, 56 captures synthétiques) ; corrigés : pages tableau de bord et Supervision en pleine largeur, lignes de liste sur tablette, durées sans « 0 h » |
+| 7 | Performance V3 vs V4.1 | mesurée (`docs/PERFORMANCE-V3-V41.md`) : mise en page topologie ×4 à ×15 ; cache des fuseaux ×10. Agent Docker/CPU/mémoire **non mesurés** |
+| 8 | Réutilisation open source | aucune nouvelle dépendance ; dagre, React Flow, Recharts, simple-icons déjà utilisés |
+| 9 | Qualification finale | test mise à jour depuis 3467598 + retour arrière avec 037 écrit (`tests/update-from-v3.test.ts`) ; **à qualifier en CI sur la révision finale** ; rollback réel non exécuté |
