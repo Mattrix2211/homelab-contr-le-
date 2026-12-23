@@ -3,25 +3,25 @@ import { Background, BackgroundVariant, Handle, MarkerType, MiniMap, Position, R
 import "@xyflow/react/dist/base.css";
 import type { InfraEdge, InfraNode } from "../api/types";
 import { kindLabel, nodeTone, hasProblem } from "../lib/topology";
-import { NODE, autoLayout, dormancy, impactedBy, initialFolds, matchesState, rootProblems, scopeIds, type StateFilter } from "../lib/topologyLayout";
+import { LAYOUT_LABEL, NODE, autoLayout, dormancy, impactedBy, initialFolds, matchesState, rootProblems, scopeIds, type LayoutMode, type StateFilter } from "../lib/topologyLayout";
 import { techIcon, techName } from "../lib/techIcons";
 import { stateLabel } from "./StatusBadge";
 
-interface TopoData extends Record<string, unknown> { sources: boolean; n: InfraNode; tone: "ok" | "warn" | "crit" | "muted"; folded: number; hasKids: boolean; dim: boolean; impacted: boolean; root: boolean; selected: boolean; level: 0 | 1 | 2; onToggle: (id: string) => void; onOpen: (id: string) => void }
+interface TopoData extends Record<string, unknown> { dir: "LR" | "TB"; sources: boolean; n: InfraNode; tone: "ok" | "warn" | "crit" | "muted"; folded: number; hasKids: boolean; dim: boolean; impacted: boolean; root: boolean; selected: boolean; level: 0 | 1 | 2; onToggle: (id: string) => void; onOpen: (id: string) => void }
 type TopoNode = Node<TopoData, "topo">;
 
 const zoomLevel = (zoom: number) => (zoom < 0.45 ? 0 : zoom < 0.85 ? 1 : 2);
 
 /** One resource: logo or equipment icon, name, nature and state; at higher zoom its measured CPU / RAM. The detail follows the zoom, never invents a value. */
 const TopoCard = memo(function TopoCard({ data }: NodeProps<TopoNode>) {
-  const { n, tone, folded, hasKids, dim, impacted, root, selected, level, onToggle, onOpen } = data; const sourcesOn = data.sources === true;
+  const { dir, n, tone, folded, hasKids, dim, impacted, root, selected, level, onToggle, onOpen } = data; const sourcesOn = data.sources === true;
   const icon = techIcon(n);
   const live = n.live;
   const metrics = level >= 2 && live.state === "operational" ? [live.cpuPercent !== undefined ? `CPU ${Math.round(live.cpuPercent)} %` : "", live.ramPercent !== undefined ? `RAM ${Math.round(live.ramPercent)} %` : ""].filter(Boolean).join(" · ") : "";
   return (
     <div className={`topo-card topo-card--${tone}${selected ? " is-selected" : ""}${dim ? " is-dim" : ""}${impacted ? " is-impacted" : ""}${root ? " is-root" : ""}${n.review === "proposed" ? " is-proposed" : ""}`}
       data-node-id={n.id} data-tone={tone}>
-      <Handle type="target" position={Position.Left} isConnectable={false} className="topo-card__h" />
+      <Handle type="target" position={dir === "TB" ? Position.Top : Position.Left} isConnectable={false} className="topo-card__h" />
       <div className="topo-card__main" role="button" tabIndex={0}
       aria-label={`${n.name}, ${kindLabel(n)}, ${live.state ? stateLabel(live.state) : "état inconnu"}${hasKids ? (folded ? ", replié" : "") : ""}`}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(n.id); } else if (hasKids && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); onToggle(n.id); } }}>
@@ -35,10 +35,10 @@ const TopoCard = memo(function TopoCard({ data }: NodeProps<TopoNode>) {
       <span className="topo-card__dot" aria-hidden="true" />
       </div>
       {hasKids && (
-        <button type="button" className="topo-card__fold nodrag nopan" aria-label={`${folded ? "Déplier" : "Replier"} ${n.name}`} aria-expanded={!folded}
+        <button type="button" className={`topo-card__fold nodrag nopan${dir === "TB" ? " is-below" : ""}`} aria-label={`${folded ? "Déplier" : "Replier"} ${n.name}`} aria-expanded={!folded}
           onClick={(e) => { e.stopPropagation(); onToggle(n.id); }}>{folded ? `+${folded}` : "−"}</button>
       )}
-      <Handle type="source" position={Position.Right} isConnectable={false} className="topo-card__h" />
+      <Handle type="source" position={dir === "TB" ? Position.Bottom : Position.Right} isConnectable={false} className="topo-card__h" />
     </div>
   );
 });
@@ -61,13 +61,16 @@ function Inner({ nodes, edges, visible: searchVisible, selectedId, onSelect, can
   const [highlight, setHighlight] = useState(false);
   const [find, setFind] = useState("");
   const [full, setFull] = useState(false);
+  const [mode, setMode] = useState<LayoutMode>(() => { try { const v = localStorage.getItem("squale.topo.layout"); return v === "vertical" || v === "lanes" || v === "tree" ? v : "tree"; } catch { return "tree"; } });
+  const pickMode = (m: LayoutMode) => { setMode(m); try { localStorage.setItem("squale.topo.layout", m); } catch { /* private mode */ } };
+  const [canvasW, setCanvasW] = useState(0);
   const [map, setMap] = useState(false);
   // relation layers: hosting (physical / virtual), application dependency, network link, and the supervision sources shown on each card
   const [layers, setLayers] = useState({ hosting: true, dependency: true, network: true, sources: false });
   const flip = (k: keyof typeof layers) => setLayers((l) => ({ ...l, [k]: !l[k] }));
 
   const toggle = useCallback((id: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
-  const { pos, shown, hiddenKids } = useMemo(() => autoLayout(nodes, collapsed, visible), [nodes, collapsed, visible]);
+  const { pos, shown, hiddenKids, gridTail } = useMemo(() => autoLayout(nodes, collapsed, visible, { mode, width: canvasW }), [nodes, collapsed, visible, mode, canvasW]);
   const techs = useMemo(() => [...new Set(nodes.map(techName))].sort((a, b) => a.localeCompare(b, "fr")), [nodes]);
   const problems = useMemo(() => new Set(nodes.filter(hasProblem).map((n) => n.id)), [nodes]);
   const roots = useMemo(() => rootProblems(nodes), [nodes]);
@@ -79,14 +82,14 @@ function Inner({ nodes, edges, visible: searchVisible, selectedId, onSelect, can
     const p = moved.get(n.id) ?? pos.get(n.id)!;
     const dim = (filtering && !keep(n)) || (highlight && problems.size > 0 && !problems.has(n.id) && !impacted.has(n.id));
     return { id: n.id, type: "topo", position: p, width: NODE.w, height: NODE.h, draggable: true, selectable: false, focusable: false,
-      data: { sources: layers.sources, n, tone: nodeTone(n), folded: hiddenKids.get(n.id) ?? 0, hasKids: collapsed.has(n.id) || nodes.some((c) => c.parentId === n.id && (!visible || visible.has(c.id))), dim, impacted: impacted.has(n.id), root: highlight && roots.has(n.id), selected: selectedId === n.id, level, onToggle: toggle, onOpen: onSelect } };
-  }), [shown, pos, moved, hiddenKids, collapsed, nodes, visible, selectedId, filtering, keep, highlight, problems, impacted, roots, toggle, level, onSelect, layers.sources]);
+      data: { dir: mode === "tree" ? "LR" : "TB", sources: layers.sources, n, tone: nodeTone(n), folded: hiddenKids.get(n.id) ?? 0, hasKids: collapsed.has(n.id) || nodes.some((c) => c.parentId === n.id && (!visible || visible.has(c.id))), dim, impacted: impacted.has(n.id), root: highlight && roots.has(n.id), selected: selectedId === n.id, level, onToggle: toggle, onOpen: onSelect } };
+  }), [mode, shown, pos, moved, hiddenKids, collapsed, nodes, visible, selectedId, filtering, keep, highlight, problems, impacted, roots, toggle, level, onSelect, layers.sources]);
 
   const rfEdges = useMemo<Edge[]>(() => {
     const ids = new Set(shown.map((n) => n.id));
     const out: Edge[] = [];
     const proposed = new Map(nodes.map((n) => [n.id, n.review === "proposed"]));
-    if (layers.hosting) for (const n of shown) if (n.parentId && ids.has(n.parentId)) out.push({ id: `h:${n.id}`, source: n.parentId, target: n.id, type: "smoothstep", className: `topo-edge topo-edge--hosted${proposed.get(n.id) || proposed.get(n.parentId) ? " topo-edge--proposed" : ""}`, data: { rel: "hosted_on" } });
+    if (layers.hosting) for (const n of shown) if (n.parentId && ids.has(n.parentId) && !gridTail.has(n.id)) out.push({ id: `h:${n.id}`, source: n.parentId, target: n.id, type: "smoothstep", className: `topo-edge topo-edge--hosted${proposed.get(n.id) || proposed.get(n.parentId) ? " topo-edge--proposed" : ""}`, data: { rel: "hosted_on" } });
     for (const e of edges) {
       if (e.kind === "hosted_on" || !ids.has(e.from) || !ids.has(e.to)) continue;
       if ((e.kind === "depends_on" && !layers.dependency) || (e.kind === "connected_to" && !layers.network)) continue;
@@ -94,7 +97,7 @@ function Inner({ nodes, edges, visible: searchVisible, selectedId, onSelect, can
       out.push({ id: e.id, source: e.to, target: e.from, type: "smoothstep", className: `topo-edge topo-edge--${e.kind}${hot ? " is-hot" : ""}`, markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 }, data: { rel: e.kind } });
     }
     return out;
-  }, [shown, nodes, edges, highlight, impacted, problems, layers]);
+  }, [shown, nodes, edges, highlight, impacted, problems, layers, gridTail]);
 
   // fit when the set of displayed resources changes (fold, filter, new resource), never below a readable size
   const sig = shown.map((n) => n.id).join("|");
@@ -107,7 +110,8 @@ function Inner({ nodes, edges, visible: searchVisible, selectedId, onSelect, can
     const x = (W - b.width * z) / 2 - b.x * z, y = b.height * z + 2 * pad > H ? pad - b.y * z : (H - b.height * z) / 2 - b.y * z;
     void rf.setViewport({ x, y, zoom: z }, { duration });
   }, [rf]);
-  useEffect(() => { const t = setTimeout(() => fitReadable(0), 30); return () => clearTimeout(t); }, [sig, fitReadable, full]);
+  useEffect(() => { const t = setTimeout(() => fitReadable(0), 30); return () => clearTimeout(t); }, [sig, fitReadable, full, mode]);
+  useEffect(() => { const el = box.current?.querySelector<HTMLElement>(".topo__canvas"); if (!el) return; const ro = new ResizeObserver(() => setCanvasW(Math.round(el.clientWidth / 0.8 / 100) * 100)); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => {
     const on = () => setFull(document.fullscreenElement === box.current);
     document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on);
@@ -131,6 +135,9 @@ function Inner({ nodes, edges, visible: searchVisible, selectedId, onSelect, can
       <div className="topo__tools">
         <input type="search" className="topo__find" aria-label="Chercher et centrer" placeholder="Centrer sur…" list="topo-names" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submitFind(); }} />
         <datalist id="topo-names">{nodes.slice(0, 300).map((n) => <option key={n.id} value={n.name} />)}</datalist>
+        <div className="seg" role="group" aria-label="Disposition">
+          {(Object.keys(LAYOUT_LABEL) as LayoutMode[]).map((k) => <button key={k} type="button" aria-pressed={mode === k} className={`seg__b${mode === k ? " is-on" : ""}`} onClick={() => pickMode(k)}>{LAYOUT_LABEL[k]}</button>)}
+        </div>
         <div className="seg" role="group" aria-label="Filtrer par état">
           {([["all", "Tout"], ["problems", "Problèmes"], ["operational", "Opérationnel"], ["stopped", "Arrêts"], ["unknown", "Inconnu"]] as [StateFilter, string][]).map(([k, l]) => <button key={k} type="button" className={`seg__b${stateFilter === k ? " is-on" : ""}`} aria-pressed={stateFilter === k} onClick={() => setStateFilter(k)}>{l}</button>)}
         </div>

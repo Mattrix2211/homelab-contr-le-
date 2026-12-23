@@ -7,6 +7,7 @@ import { GuestRow } from "../components/GuestRow";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { SkeletonGrid } from "../components/Skeleton";
+import { TopologyNavigator } from "../components/TopologyNavigator";
 import { TopologyGraph } from "../components/TopologyGraph";
 import { TopologyTree } from "../components/TopologyTree";
 import { InfraNodeActions } from "../components/InfraNodeActions";
@@ -20,7 +21,7 @@ import { useAuth } from "../store/auth";
 import type { InfraEdge } from "../api/types";
 
 const RELATION_LABEL: Record<InfraEdge["kind"], string> = { hosted_on: "hébergé sur", depends_on: "dépend de", connected_to: "relié à" };
-type View = "graph" | "tree" | "relations";
+type View = "graph" | "nav" | "tree" | "relations";
 const inputStyle = { background: "var(--color-background)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-sm)", padding: "6px 10px", color: "var(--color-text-primary)" } as const;
 const ADD_KINDS: { label: string; type: "host" | "service" | "device"; kind: string }[] = [
   { label: "Machine physique", type: "host", kind: "standalone" }, { label: "Hyperviseur", type: "host", kind: "proxmox" }, { label: "Machine virtuelle", type: "device", kind: "vm" },
@@ -36,7 +37,7 @@ export function Infrastructure() {
   const discover = useInfraDiscover(), patch = usePatchInfraNode(), create = useCreateInfraNode();
   const { push } = useToast();
   const [openId, setOpenId] = useState<string | null>(() => ((useLocation().state as { focus?: string } | null)?.focus ?? null));
-  const [view, setView] = useState<View>(() => (typeof window !== "undefined" && window.innerWidth < 760 ? "tree" : "graph"));
+  const [view, setView] = useState<View>(() => (typeof window !== "undefined" && window.innerWidth < 760 ? "nav" : "graph"));
   const [q, setQ] = useState("");
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -70,11 +71,12 @@ export function Infrastructure() {
   }
 
   return (
-    <div className="page">
+    <div className={`page${view === "graph" ? " page--wide" : ""}`}>
       <div className="page__header">
         <div className="page__title">Infrastructure</div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} role="group" aria-label="Affichage">
           <button className={`btn btn--sm ${view === "graph" ? "btn--primary" : "btn--ghost"}`} aria-pressed={view === "graph"} onClick={() => setView("graph")}>Graphe</button>
+          <button className={`btn btn--sm ${view === "nav" ? "btn--primary" : "btn--ghost"}`} aria-pressed={view === "nav"} onClick={() => setView("nav")}>Naviguer</button>
           <button className={`btn btn--sm ${view === "tree" ? "btn--primary" : "btn--ghost"}`} aria-pressed={view === "tree"} onClick={() => setView("tree")}>Hiérarchie</button>
           <button className={`btn btn--sm ${view === "relations" ? "btn--primary" : "btn--ghost"}`} aria-pressed={view === "relations"} onClick={() => setView("relations")}>Relations</button>
         </div>
@@ -106,6 +108,8 @@ export function Infrastructure() {
         <EmptyState title="Aucun résultat" description="Aucune ressource ne correspond à ce filtre." />
       ) : view === "graph" ? (
         <TopologyGraph nodes={nodes} edges={edges} visible={visible} selectedId={openId} onSelect={setOpenId} canManage={canManage} onMove={(id, layout) => patch.mutate({ id, patch: { layout } })} />
+      ) : view === "nav" ? (
+        <TopologyNavigator nodes={nodes} edges={edges} visible={visible} selectedId={openId} onSelect={setOpenId} />
       ) : view === "tree" ? (
         <div className="card" style={{ padding: 0 }}><TopologyTree nodes={nodes} visible={visible} selectedId={openId} onSelect={setOpenId} /></div>
       ) : edges.length === 0 ? (

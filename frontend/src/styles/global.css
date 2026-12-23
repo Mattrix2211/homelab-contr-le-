@@ -1196,3 +1196,17 @@ input[type="color"]:focus-visible { outline: 2px solid var(--color-signal); outl
 .schart__dot { fill: var(--btn-primary-bg, var(--color-signal)); stroke: var(--color-background); stroke-width: 2; }
 .schart__read { min-height: 16px; font: 400 11.5px var(--font-mono); color: var(--color-text-secondary); }
 @media (min-width: 1100px) { .drawer .schart-grid { grid-template-columns: minmax(0, 1fr); } }
+.topo-card__fold.is-below { right: auto; left: 50%; top: auto; bottom: -11px; transform: translateX(-50%); }
+.tnav { display: flex; flex-direction: column; gap: 12px; }
+.tnav__crumbs { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; font-size: 13px; }
+.tnav__crumb { background: none; border: 0; padding: 6px 4px; color: var(--color-text-secondary); cursor: pointer; font: inherit; min-height: 32px; }
+.tnav__crumb[aria-current="page"] { color: var(--color-text-primary); font-weight: 600; }
+.tnav__focus { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md, 10px); background: var(--color-background); }
+.tnav__focus-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 160px; }
+.tnav__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.tnav__row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; min-height: 52px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 10px; color: inherit; cursor: pointer; font: inherit; }
+.tnav__row:hover, .tnav__row:focus-visible { border-color: var(--btn-primary-bg, var(--color-signal)); outline: none; }
+.tnav__icon { flex: none; width: 28px; height: 28px; fill: var(--color-text-secondary); } .tnav__icon.is-brand { fill: var(--color-text-primary); }
+.tnav__text { display: flex; flex-direction: column; min-width: 0; flex: 1; } .tnav__name { font-weight: 600; overflow-wrap: anywhere; } .tnav__kind { font-size: 12px; color: var(--color-text-tertiary); }
+.tnav__chev { font-size: 20px; color: var(--color-text-tertiary); }
+.page--wide { max-width: none; }

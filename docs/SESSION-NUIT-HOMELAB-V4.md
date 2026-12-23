@@ -40,3 +40,20 @@ Aucune action sur l'infrastructure réelle (lecture seule via GET et l'interface
 - Revue UX multi-résolutions complète (7 tailles) : non faite ; seuls les 3 contextes du panneau et les e2e existants.
 - Autres calques (`NotificationCenter`, menus) : jugés non concernés par lecture du code, pas testés un par un.
 - Performances : aucune mesure dédiée.
+
+---
+# V4.1 (mission de reprise, 23/12) — journal de progression
+Contraintes : pilotage par téléphone, rien de physique ; opérations nécessitant une confirmation indisponible = consignées ici. Aucun déploiement réel, aucune modification de l'infrastructure.
+Décisions validées : migration 037 (arrêts récurrents) autorisée ; M710q volontairement arrêté ; Glances/Homarr retirés ; Garmin MCP conservé ; `frigate-old-old` = Frigate actif. Les changements de configuration réelle se feront avec le PO plus tard.
+
+| P | Sujet | État |
+|---|---|---|
+| 1 | Topologie : 3 dispositions (Arbre / Vertical / Par machine), mémorisée ; vue « Naviguer » (fil d'Ariane, héberge / dépend de / utilisé par / lié à, logos) par défaut sur téléphone ; page pleine largeur ; bloc en grille avec un seul trait d'hébergement ; tests `topology-v41` (7) | fait, testé local, **à qualifier en CI** |
+| 2 | Interactions de chaque page Homelab (tests réels) | à faire |
+| 3 | Permissions / non-régression V4 (Carla, propositions, archivage, restauration…) | à faire |
+| 4 | Stockage Raspberry Pi (deux montages du même espace ?) | à faire |
+| 5 | Arrêts récurrents (migration 037) | à faire |
+| 6 | Revue graphique 7 résolutions | à faire |
+| 7 | Performance V3 vs V4 | à faire |
+| 8 | Réutilisation open source | à faire |
+| 9 | Qualification finale + mise à jour depuis 3467598 + retour arrière avec 037 | à faire |

@@ -4,7 +4,30 @@ import type { InfraEdge, InfraNode } from "../api/types";
 import { buildForest, hasProblem } from "./topology";
 
 export const NODE = { w: 252, h: 70 };
-const GAP = 20, MIN_LEAVES = 5;
+const GAP = 20, MIN_LEAVES = 5, LANE_GAP = 48;
+/** dagre on a sub-set of the shown resources; childless siblings are packed into one grid block. Positions are top-left corners, relative to the sub-graph. */
+function placeGraph(list: InfraNode[], ids: Set<string>, rankdir: "LR" | "TB"): { pos: Map<string, { x: number; y: number }>; w: number; h: number } {
+  const g = new dagre.graphlib.Graph();
+  g.setGraph({ rankdir, nodesep: 20, ranksep: rankdir === "LR" ? 96 : 56, marginx: 12, marginy: 12 });
+  g.setDefaultEdgeLabel(() => ({}));
+  const blocks = leafBlocks(list, ids);
+  const inBlock = new Map<string, { blk: string; i: number; cols: number }>();
+  for (const [p, b] of blocks) b.leaves.forEach((l, i) => inBlock.set(l.id, { blk: p, i, cols: b.cols }));
+  for (const n of list) if (!inBlock.has(n.id)) g.setNode(n.id, { width: NODE.w, height: NODE.h });
+  for (const [p, b] of blocks) { g.setNode(`blk:${p}`, { width: b.w, height: b.h }); g.setEdge(p, `blk:${p}`); }
+  for (const n of list) if (!inBlock.has(n.id) && n.parentId && ids.has(n.parentId) && n.parentId !== n.id) g.setEdge(n.parentId, n.id);
+  dagre.layout(g);
+  const pos = new Map<string, { x: number; y: number }>();
+  for (const n of list) {
+    const ib = inBlock.get(n.id);
+    if (ib) { const bd = g.node(`blk:${ib.blk}`); pos.set(n.id, { x: bd.x - bd.width / 2 + (ib.i % ib.cols) * (NODE.w + GAP), y: bd.y - bd.height / 2 + Math.floor(ib.i / ib.cols) * (NODE.h + GAP) }); }
+    else { const d = g.node(n.id); pos.set(n.id, { x: d.x - NODE.w / 2, y: d.y - NODE.h / 2 }); }
+  }
+  let minX = Infinity, minY = Infinity, maxX = 0, maxY = 0; for (const p of pos.values()) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x + NODE.w); maxY = Math.max(maxY, p.y + NODE.h); }
+  if (!pos.size) return { pos, w: 0, h: 0 };
+  for (const p of pos.values()) { p.x -= minX; p.y -= minY; }
+  return { pos, w: maxX - minX, h: maxY - minY };
+}
 /** parents whose shown children are ALL leaves (and at least MIN_LEAVES of them): columns grow with the count (2 → 4), never more than 4 */
 function leafBlocks(shown: InfraNode[], ids: Set<string>): Map<string, { leaves: InfraNode[]; cols: number; w: number; h: number }> {
   const kids = new Map<string, InfraNode[]>(); for (const n of shown) if (n.parentId && ids.has(n.parentId) && n.parentId !== n.id) kids.set(n.parentId, [...(kids.get(n.parentId) ?? []), n]);
@@ -20,7 +43,9 @@ function leafBlocks(shown: InfraNode[], ids: Set<string>): Map<string, { leaves:
 }
 
 /** Hosting hierarchy is the layout skeleton (parent → child). Manual positions (node.layout) always win over the computed ones. */
-export function autoLayout(nodes: InfraNode[], collapsedIds: Set<string>, visible?: Set<string>): { pos: Map<string, { x: number; y: number }>; shown: InfraNode[]; hiddenKids: Map<string, number> } {
+export type LayoutMode = "tree" | "vertical" | "lanes";
+export const LAYOUT_LABEL: Record<LayoutMode, string> = { tree: "Arbre", vertical: "Vertical", lanes: "Par machine" };
+export function autoLayout(nodes: InfraNode[], collapsedIds: Set<string>, visible?: Set<string>, opts: { mode?: LayoutMode; width?: number } = {}): { pos: Map<string, { x: number; y: number }>; shown: InfraNode[]; hiddenKids: Map<string, number>; gridTail: Set<string> } {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const hiddenKids = new Map<string, number>();
   const shown: InfraNode[] = [];
@@ -34,28 +59,27 @@ export function autoLayout(nodes: InfraNode[], collapsedIds: Set<string>, visibl
   };
   const countAll = (t: ReturnType<typeof buildForest>[number]): number => t.children.reduce((s, c) => s + 1 + countAll(c), 0);
   for (const t of buildForest(nodes)) walk(t, false);
-  const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "LR", nodesep: 20, ranksep: 96, marginx: 12, marginy: 12 });
-  g.setDefaultEdgeLabel(() => ({}));
   const ids = new Set(shown.map((n) => n.id));
-  // A host with many childless resources would give a tall, one-card-wide column and leave the width unused. Those leaves are laid out as ONE block (a grid whose
-  // column count follows their number) that dagre treats as a single node, so neighbouring blocks can never overlap; each leaf is then placed inside its block.
-  const blocks = leafBlocks(shown, ids);
-  const inBlock = new Map<string, { blk: string; i: number; cols: number }>();
-  for (const [p, b] of blocks) b.leaves.forEach((l, i) => inBlock.set(l.id, { blk: p, i, cols: b.cols }));
-  for (const n of shown) if (!inBlock.has(n.id)) g.setNode(n.id, { width: NODE.w, height: NODE.h });
-  for (const [p, b] of blocks) { g.setNode(`blk:${p}`, { width: b.w, height: b.h }); g.setEdge(p, `blk:${p}`); }
-  for (const n of shown) if (!inBlock.has(n.id) && n.parentId && ids.has(n.parentId) && n.parentId !== n.id) g.setEdge(n.parentId, n.id);
-  dagre.layout(g);
-  const pos = new Map<string, { x: number; y: number }>();
-  for (const n of shown) {
-    const ib = inBlock.get(n.id);
-    const d = ib ? (() => { const bd = g.node(`blk:${ib.blk}`); return { x: bd.x - bd.width / 2 + (ib.i % ib.cols) * (NODE.w + GAP) + NODE.w / 2, y: bd.y - bd.height / 2 + Math.floor(ib.i / ib.cols) * (NODE.h + GAP) + NODE.h / 2 }; })() : g.node(n.id);
-    const manual = (n as InfraNode & { layout?: { x: number; y: number } | null }).layout;
-    pos.set(n.id, manual && Number.isFinite(manual.x) && Number.isFinite(manual.y) ? { x: manual.x, y: manual.y } : { x: d.x - NODE.w / 2, y: d.y - NODE.h / 2 });
+  const local = new Map<string, { x: number; y: number }>();
+  const manualOf = (n: InfraNode) => (n as InfraNode & { layout?: { x: number; y: number } | null }).layout;
+  const rootOf = (n: InfraNode): string => { let c = n; for (let g = 0; g < 20 && c.parentId && ids.has(c.parentId); g++) c = shown.find((x) => x.id === c.parentId) ?? c; return c.id; };
+  if (opts.mode === "lanes") {
+    // one lane per root machine, each laid out top-down; lanes are packed in rows so the whole canvas width is used (a wide screen shows several machines side by side)
+    const groups = new Map<string, InfraNode[]>(); for (const n of shown) groups.set(rootOf(n), [...(groups.get(rootOf(n)) ?? []), n]);
+    const lanes = [...groups.values()].map((list) => placeGraph(list, new Set(list.map((n) => n.id)), "TB"));
+    const area = lanes.reduce((t, l) => t + (l.w + LANE_GAP) * (l.h + LANE_GAP), 0);
+    const target = Math.max(opts.width ?? 0, Math.max(...lanes.map((l) => l.w)), Math.sqrt(area * 1.9));
+    let x = 0, y = 0, rowH = 0;
+    for (const l of lanes) { if (x > 0 && x + l.w > target) { x = 0; y += rowH + LANE_GAP; rowH = 0; } for (const [id, p] of l.pos) local.set(id, { x: p.x + x, y: p.y + y }); x += l.w + LANE_GAP; rowH = Math.max(rowH, l.h); }
+  } else {
+    for (const [id, p] of placeGraph(shown, ids, opts.mode === "vertical" ? "TB" : "LR").pos) local.set(id, p);
   }
+  const pos = new Map<string, { x: number; y: number }>();
+  for (const n of shown) { const m = manualOf(n); pos.set(n.id, m && Number.isFinite(m.x) && Number.isFinite(m.y) ? { x: m.x, y: m.y } : local.get(n.id)!); }
+  // inside a grid block only the first card keeps its hosting line: the others share it (the block sits right next to its host)
+  const gridTail = new Set<string>(); for (const b of leafBlocks(shown, ids).values()) b.leaves.slice(1).forEach((l) => gridTail.add(l.id));
   void byId;
-  return { pos, shown, hiddenKids };
+  return { pos, shown, hiddenKids, gridTail };
 }
 
 /** Everything that depends on, or is hosted by, a failing resource (transitively) — the incident's visible blast radius. Only relations that actually exist are followed. */
