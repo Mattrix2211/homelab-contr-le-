@@ -91,3 +91,9 @@ Copier **avant** la phrase de passe de sauvegarde (`secrets/backup-passphrase.md
 26. **Compte restreint (Carla)** : un conteneur « remplacé par » ne révèle plus le nom du successeur s’il n’est pas autorisé pour ce compte.
 27. **Pages Cockpit / Supervision** : occupent toute la largeur sur grand écran ; listes de conteneurs lisibles sur tablette.
 28. **Stockage du Raspberry Pi** : voir `STOCKAGE-RASPBERRY-PI.md` — vérifier sur la machine (`findmnt`, `df`) si `/etc/hosts` et `/tmp` sont réellement deux espaces ; la saturation de `mmcblk0p7` (87,4 %) est, elle, mesurée.
+
+## V4.2 — points supplémentaires
+29. **Infrastructure** : avec beaucoup de propositions, la carte est visible dès l'ouverture ; « Examiner » déplie la liste.
+30. **Alertes disque du Raspberry Pi** : une seule alerte ; la fiche de capacité nomme la partition réelle (pas un libellé zram).
+31. **Fiche Frigate › Historique** : courbes présentes (suivent `frigate-old-old`).
+32. **Réseau** : plus de « Aucun hôte proxy » au chargement. **Stockage** : disques des machines mesurées. **Cockpit** : panneau machine › « Ouvrir dans l'infrastructure ».

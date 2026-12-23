@@ -25,3 +25,6 @@ Mission : recette réelle (lecture seule) de la V4.1 installée (ee1717e), puis 
 - A5 libellé visible « Arrêt volontaire » ; A6 page Stockage = Capacité des machines mesurées ; A8 `formatImage` (images sans nom lisibles).
 - Tests : `tests/e2e/recette-v42.spec.ts` (4), `storage-layers-b305e` (+3). Playwright complet local : 159 passés.
 - **Limite d’environnement** : Node 22 absent, `better-sqlite3` ne se compile pas sous Node 24 → tests backend avec base et `tsc` backend vérifiés **uniquement en CI** (pas de téléchargement d’outil sans votre accord).
+- Corrections complémentaires : A7 corrigé (NPM était bien raccordé ; « Aucun hôte proxy » = état vide pendant le chargement, indicateur ajouté pour NPM et WireGuard) ; message Prometheus M710q ; lien panneau machine → fiche ; note de stockage en ⓘ.
+- Reste (décision/limite) : Zigbee2MQTT/Mosquitto/Matterbridge « Non configuré » alors que le diagnostic HA voit le pont ; sondes Kuma de ressources retirées encore comptées ; 2ᵉ instance Kuma à raccorder par vous.
+- CI : 0c57001 qualification ✔ installation ✔ ; dernière révision poussée avec le déclencheur de recette.

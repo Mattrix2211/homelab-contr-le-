@@ -54,4 +54,21 @@ test.describe('recette réelle V4.2', () => {
     await page.route((u) => u.pathname === '/api/administration/me', (r) => r.fulfill({ json: { permissions: { 'logs.view': true, 'proxmox.actions': false }, proxmoxActionsEnabled: false } }));
     await page.goto('/services'); await expect(page.getByText('image sans nom · aaaaaaaaaaaa')).toBeVisible(); await expect(page.getByText('sha256:' + 'a'.repeat(64))).toHaveCount(0);
   });
+  test('A7 — Réseau : pas de « Aucun hôte proxy » tant que la réponse de NPM n’est pas arrivée', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockApi(page, lab());
+    await page.route((u) => u.pathname === '/api/administration/me', (r) => r.fulfill({ json: { permissions: { 'logs.view': true, 'proxmox.actions': false }, proxmoxActionsEnabled: false } }));
+    let release: () => void = () => undefined; const gate = new Promise<void>((res) => { release = res; });
+    await page.route((u) => u.pathname === '/api/network/npm/proxies', async (r) => { await gate; await r.fulfill({ json: { available: true, proxies: [{ id: 1, domainNames: ['app.exemple.invalid'], enabled: true, forwardHost: 'app', forwardPort: 80, certificateId: null }] } }); });
+    await page.route((u) => u.pathname === '/api/network/npm/certificates', (r) => r.fulfill({ json: { available: true, certificates: [] } }));
+    await page.goto('/network'); await expect(page.getByText('Nginx Proxy Manager').first()).toBeVisible();
+    await page.waitForTimeout(500); await expect(page.getByText('Aucun hôte proxy')).toHaveCount(0);
+    release(); await expect(page.getByText('app.exemple.invalid')).toBeVisible(); await expect(page.getByText('Aucun hôte proxy')).toHaveCount(0);
+  });
+  test('Cockpit — le panneau d’une machine renvoie vers sa fiche dans l’infrastructure', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockApi(page, lab()); await page.goto('/homelab');
+    await page.getByRole('button', { name: /Proxmox/ }).first().click();
+    const link = page.getByTestId('open-in-infra'); await expect(link).toBeVisible(); await link.click(); await expect(page).toHaveURL(/\/infrastructure/);
+  });
 });

@@ -5,6 +5,7 @@ import { OpenLinkButton } from "../components/OpenLinkButton";
 import { ActionButton } from "../components/ActionButton";
 import { StatusBadge } from "../components/StatusBadge";
 import { MetricCard } from "../components/MetricCard";
+import { Skeleton } from "../components/Skeleton";
 import { EmptyState } from "../components/EmptyState";
 import { formatBytes, formatPercent, formatRelativeTime } from "../lib/format";
 
@@ -63,6 +64,8 @@ function NpmPanel() {
   const { data: proxiesData } = useNpmProxies();
   const { data: certsData } = useNpmCertificates();
 
+  // never say "no proxy host" before the answer arrived (observed on the real installation: the empty state flashed while 8 hosts were loading)
+  if (!proxiesData) return <div className="card"><div className="section-title" style={{ marginBottom: 12 }}>Nginx Proxy Manager</div><Skeleton height={60} /></div>;
   if (proxiesData?.available === false) {
     return <EmptyState title="API Nginx Proxy Manager non configurée" help="Activez l’intégration Nginx Proxy Manager dans Administration › Intégrations (adresse et identifiants). Réglages d’environnement équivalents : NPM_ENABLED, NPM_URL, NPM_IDENTITY, NPM_SECRET." />;
   }
@@ -115,6 +118,7 @@ function NpmPanel() {
 
 function WireguardPanel() {
   const { data } = useWireguardPeers();
+  if (!data) return <div className="card"><div className="section-title" style={{ marginBottom: 12 }}>VPN — pairs WireGuard</div><Skeleton height={60} /></div>;
   if (data?.available === false) {
     return <EmptyState title="API WireGuard (wg-easy) non configurée" help="Activez l’intégration WireGuard dans Administration › Intégrations (adresse et identifiants). Réglages d’environnement équivalents : WIREGUARD_ENABLED, WIREGUARD_URL, WIREGUARD_PASSWORD." />;
   }
