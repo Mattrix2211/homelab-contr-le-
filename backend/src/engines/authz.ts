@@ -110,7 +110,8 @@ export function filterSnapshotWith<T extends SnapshotLike>(grants: ResourceGrant
     hosts: snap.hosts.filter((h) => v.hosts.has(h.id)).map((h) => (v.contextHosts.has(h.id) ? contextHost(h) : h)),
     services: snap.services.filter((s) => v.services.has(s.id)),
     // stack / networks / volumes describe the layout of the Docker host: full-tech only
-    containers: snap.containers.filter((c) => v.containers.has(c.name) || v.containers.has(c.id)).map(({ stack: _s, networks: _n, volumes: _v, ...c }) => c),
+    // `replacedBy` names ANOTHER container: it is kept only when the successor is visible to this account too (a name is information)
+    containers: snap.containers.filter((c) => v.containers.has(c.name) || v.containers.has(c.id)).map(({ stack: _s, networks: _n, volumes: _v, ...c }) => (c.replacedBy && !v.containers.has(c.replacedBy) ? { ...c, replacedBy: undefined } : c)),
   };
 }
 
