@@ -186,7 +186,7 @@ export function Storage() {
         </div>
       ) : null}
 
-      {/* the disks of the machines Squale really measures (M83, Raspberry Pi…): the same figures and forecasts as Supervision, not a second computation */}
+      {/* the disks of the machines Squale really measures: the same figures and forecasts as Supervision, not a second computation */}
       <CapacityPanel />
 
       {available?.available === false ? (
